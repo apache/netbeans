@@ -33,15 +33,18 @@ import java.awt.event.MouseMotionListener;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.lang.reflect.Field;
-import java.text.MessageFormat;
+import java.util.Map;
 import javax.accessibility.Accessible;
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLayeredPane;
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
+import javax.swing.JToolTip;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -453,21 +456,17 @@ public class AnnotationView extends JComponent implements FoldHierarchyListener,
             final boolean clearModelToViewCache= readAndDestroyClearModelToViewCache();
             
             //Fix for #54193:
-            SwingUtilities.invokeLater(new Runnable() {
-                @Override
-                public void run() {
-                    synchronized (AnnotationView.this) {
-                        if (clearMarksCache) {
-                            data.clear();
-                        }
-                        if (clearModelToViewCache) {
-                            modelToViewCache = null;
-                        }
+            SwingUtilities.invokeLater(() -> {
+                synchronized (AnnotationView.this) {
+                    if (clearMarksCache) {
+                        data.clear();
                     }
-                    
-                    invalidate();
-                    repaint();
+                    if (clearModelToViewCache) {
+                        modelToViewCache = null;
+                    }
                 }
+                invalidate();
+                repaint();
             });
         }
     }
@@ -478,11 +477,8 @@ public class AnnotationView extends JComponent implements FoldHierarchyListener,
     
     private double getComponentHeight() {
         final double[] ret = new double[1];
-        pane.getDocument().render(new Runnable() {
-            @Override
-            public void run() {
-                ret[0] = pane.getUI().getRootView(pane).getPreferredSpan(View.Y_AXIS);
-            }
+        pane.getDocument().render(() -> {
+            ret[0] = pane.getUI().getRootView(pane).getPreferredSpan(View.Y_AXIS);
         });
         return ret[0];
     }
@@ -533,8 +529,8 @@ public class AnnotationView extends JComponent implements FoldHierarchyListener,
         
         // For some reason the offset may become -1; uncomment following line to see that
         offset = Math.max(offset, 0);
-        if (ui instanceof BaseTextUI) {
-            result = ((BaseTextUI) ui).getYFromPos(offset);
+        if (ui instanceof BaseTextUI baseTextUI) {
+            result = baseTextUI.getYFromPos(offset);
         } else {
             Rectangle r = pane.modelToView(offset);
             
@@ -756,14 +752,44 @@ public class AnnotationView extends JComponent implements FoldHierarchyListener,
         checkCursor(e);
     }
 
+    /**
+     * Global delays saved when this view installs its own; {@code null}
+     * while the override is not held.
+     */
+    private record SavedToolTipDelays(int initialDelay, int dismissDelay) {}
+
+    private SavedToolTipDelays savedToolTipDelays;
+
     @Override
     public void mouseExited(MouseEvent e) {
+        restoreToolTipDelays();
         resetCursor();
     }
 
     @Override
     public void mouseEntered(MouseEvent e) {
+        if (savedToolTipDelays == null) {
+            ToolTipManager ttm = ToolTipManager.sharedInstance();
+            savedToolTipDelays = new SavedToolTipDelays(ttm.getInitialDelay(), ttm.getDismissDelay());
+            ttm.setInitialDelay(200);
+            ttm.setDismissDelay(60_000);
+        }
         checkCursor(e);
+    }
+
+    private void restoreToolTipDelays() {
+        if (savedToolTipDelays != null) {
+            ToolTipManager ttm = ToolTipManager.sharedInstance();
+            ttm.setInitialDelay(savedToolTipDelays.initialDelay());
+            ttm.setDismissDelay(savedToolTipDelays.dismissDelay());
+            savedToolTipDelays = null;
+        }
+    }
+
+    @Override
+    public void removeNotify() {
+        restoreToolTipDelays();
+        super.removeNotify();
     }
 
     @Override
@@ -797,50 +823,111 @@ public class AnnotationView extends JComponent implements FoldHierarchyListener,
     }
 
     @Override
+    public Point getToolTipLocation(MouseEvent event) {
+        String text = getToolTipText(event);
+        if (text == null) {
+            return null;
+        }
+        // position left from scrollbar
+        JToolTip tt = new JToolTip();
+        tt.setTipText(text);
+        int offset = (int) (tt.getPreferredSize().width + new JScrollBar().getPreferredSize().getWidth());
+        return new Point(-offset, event.getY());
+    }
+    
+    private String lastToolTipText;
+    private MouseEvent lastMouseEvent;
+
+    @Override
     public String getToolTipText(MouseEvent event) {
+        if (event != lastMouseEvent) {
+            lastMouseEvent = event;
+            lastToolTipText = getToolTipTextImpl(event);
+        }
+        return lastToolTipText;
+    }
+
+    private String getToolTipTextImpl(MouseEvent event) {
         if (ERR.isLoggable(ErrorManager.INFORMATIONAL)) {
             ERR.log(ErrorManager.INFORMATIONAL, "getToolTipText: event=" + event); // NOI18N
         }
         int y = event.getY();
         
+        // document status indicator
         if (y <= topOffset()) {
-            int[] errWar = data.computeErrorsAndWarnings();
-            int errors = errWar[0];
-            int warnings = errWar[1];
+            AnnotationViewData.Stats stats = data.computeAnnotationStatistics();
+            int errors = stats.errors();
+            int warnings = stats.warnings();
             
             if (errors == 0 && warnings == 0) {
-                return NbBundle.getBundle(AnnotationView.class).getString("TP_NoErrors"); // NOI18N
+                return NbBundle.getMessage(AnnotationView.class, "TP_NoErrors"); // NOI18N
             }
+            
+            StringBuilder text = new StringBuilder();
+            text.append("<html>");
+            appendHistogram(text, stats.err_histogram(), GLOBAL_RED);
+            appendHistogram(text, stats.war_histogram(), GLOBAL_YELLOW);
             
             if (errors == 0 && warnings != 0) {
-                return MessageFormat.format(NbBundle.getBundle(AnnotationView.class).getString("TP_X_warning(s)"), new Object[] {Integer.valueOf(warnings)}); // NOI18N
+                text.append(NbBundle.getMessage(AnnotationView.class, "TP_X_warning(s)", warnings)); // NOI18N
+            } else if (errors != 0 && warnings == 0) {
+                text.append(NbBundle.getMessage(AnnotationView.class, "TP_X_error(s)", errors)); // NOI18N
+            } else {
+                text.append(NbBundle.getMessage(AnnotationView.class, "TP_X_error(s)_Y_warning(s)", errors, warnings)); // NOI18N
             }
-            
-            if (errors != 0 && warnings == 0) {
-                return MessageFormat.format(NbBundle.getBundle(AnnotationView.class).getString("TP_X_error(s)"), new Object[] {Integer.valueOf(errors)}); // NOI18N
-            }
-            
-            return MessageFormat.format(NbBundle.getBundle(AnnotationView.class).getString("TP_X_error(s)_Y_warning(s)"), new Object[] {Integer.valueOf(errors), Integer.valueOf(warnings)}); // NOI18N
+            return text.toString();
         }
-        
+
+        // annotation bar
         Mark mark = getMarkForPoint(y);
-        
         if (mark != null) {
             String description = mark.getShortDescription();
-            
             if (description != null) {
-                if (description != null) {
-                    // #122422 - some descriptions are intentionaly a valid HTML and don't want to be escaped
-                    if (description.startsWith(HTML_PREFIX_LOWERCASE) || description.startsWith(HTML_PREFIX_UPPERCASE)) {
-                        return description;
-                    } else {
-                        return "<html><body>" + StringEscapeUtils.escapeHtml(description); // NOI18N
-                    }
+                // #122422 - some descriptions are intentionaly a valid HTML and don't want to be escaped
+                if (description.startsWith(HTML_PREFIX_LOWERCASE) || description.startsWith(HTML_PREFIX_UPPERCASE)) {
+                    return description;
+                } else {
+                    return "<html><body>" + StringEscapeUtils.escapeHtml(description); // NOI18N
                 }
             }
         }
         
         return null;
+    }
+
+    private static void appendHistogram(StringBuilder sb, Map<String, Integer> histogram, Color color) {
+        if (histogram.isEmpty()) {
+            return;
+        }
+        String marker = "<font color=\"" + toHex(color) + "\">&#9632;</font> "; // NOI18N
+        int n = 0;
+        for (Map.Entry<String, Integer> annotation : histogram.entrySet()) {
+            if (n >= 20) {
+                sb.append("(...)<br>");
+                break;
+            }
+            sb.append(marker)
+              .append(annotation.getValue()).append(" ")
+              .append(StringEscapeUtils.escapeHtml(toShortLine(annotation.getKey()))).append("<br>");
+            n++;
+        }
+    }
+
+    private static String toHex(Color c) {
+        return "#%02X%02X%02X".formatted(c.getRed(), c.getGreen(), c.getBlue()); // NOI18N
+    }
+
+    @SuppressWarnings("AssignmentToMethodParameter")
+    private static String toShortLine(String desc) {
+        int cut = desc.indexOf("\n");
+        if (cut != -1) {
+            desc = desc.substring(0, cut);
+        }
+        int max = 200;
+        if (desc.length() > max) {
+            desc = desc.substring(0, max) + "...";
+        }
+        return desc;
     }
     
     private static final String HTML_PREFIX_LOWERCASE = "<html"; //NOI18N

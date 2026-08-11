@@ -47,6 +47,8 @@ import org.netbeans.editor.FontMetricsCache;
 import org.netbeans.lib.editor.util.swing.DocumentUtilities;
 import org.openide.awt.GraphicsUtils;
 import org.openide.util.WeakListeners;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /** GlyphGutter is component for displaying line numbers and annotation
  * glyph icons. Component also allow to "cycle" through the annotations. It
@@ -144,9 +146,15 @@ public class LinesComponent extends JComponent implements javax.accessibility.Ac
     private void createLines() {
         linesList = new LinkedList<>();
         int lineCnt;
-        StyledDocument doc = (StyledDocument)editorPane.getDocument();
-        int lastOffset = doc.getEndPosition().getOffset();
-        lineCnt = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
+        Document document = editorPane.getDocument();
+        if (document instanceof StyledDocument) {
+            lineCnt = DocumentEnd.lastLineIndex((StyledDocument) document);
+        } else {
+            Logger.getLogger(LinesComponent.class.getName()).log(Level.WARNING,
+                    "Line numbers not shown: document is not a StyledDocument ({0})", // NOI18N
+                    document == null ? null : document.getClass().getName());
+            lineCnt = 0;
+        }
         for (int i = 0; i < lineCnt; i++) {
             linesList.add(Integer.toString(i + 1));
         }

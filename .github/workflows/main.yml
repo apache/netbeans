@@ -48,7 +48,7 @@ permissions:
 
 # cancel other PR workflow run in the same head-base group if it exists (e.g. during PR syncs)
 # if this is not a PR run (no github.head_ref and github.base_ref defined), use an UID as group
-concurrency: 
+concurrency:
   group: ${{ github.head_ref || github.run_id }}-${{ github.base_ref }}
   cancel-in-progress: true
 
@@ -64,7 +64,7 @@ env:
 
   # what to build and test, see nbbuild/cluster.properties
   CLUSTER_CONFIG: 'full'
-  
+
   # default java distribution used by the setup-java action across jobs
   # see https://github.com/actions/setup-java#supported-distributions
   # CI requirements:
@@ -148,10 +148,10 @@ jobs:
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -193,7 +193,7 @@ jobs:
           archive: false
           retention-days: 2
           if-no-files-found: error
-          
+
       - name: Create Dev Build
         if: ${{ matrix.java == '21' && contains(github.event.pull_request.labels.*.name, 'ci:dev-build') && success() }}
         run: |
@@ -250,7 +250,7 @@ jobs:
   commit-validation:
     name: CV on ${{ matrix.os }}/JDK ${{ matrix.java }}
     needs: base-build
-    runs-on: ${{ matrix.os }} 
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
       matrix:
@@ -262,10 +262,10 @@ jobs:
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -278,7 +278,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       # tar on MacOS is not aware of zstd "tar --zstd -xf build.tar.zst" doesn't work
       - name: Extract on MacOS
@@ -352,11 +352,11 @@ jobs:
         if: ${{ github.event_name == 'pull_request' && !cancelled() }}
         run: java .github/scripts/CommitHeaderChecker.java ${{ github.server_url }}/${{ github.repository }}/pull/${{ github.event.pull_request.number }}
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         if: ${{ !cancelled() }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -377,7 +377,7 @@ jobs:
         if: ${{ needs.base-build.result == 'success' && !cancelled() }}
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         if: ${{ needs.base-build.result == 'success' && !cancelled() }}
@@ -407,10 +407,10 @@ jobs:
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -422,14 +422,14 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
 
       - name: Test Netbeans Build System
         run: ant $OPTS -Dcluster.config=$CLUSTER_CONFIG localtest
-        
+
       - name: harness/o.n.insane
         run: ant $OPTS -f harness/o.n.insane test
 
@@ -502,7 +502,7 @@ jobs:
 
   build-from-src-zip:
     name: Build ${{ matrix.config }} from src.zip on JDK ${{ matrix.java }}
-    # equals env.test_platform == 'true' 
+    # equals env.test_platform == 'true'
     if: ${{ contains(github.event.pull_request.labels.*.name, 'Platform') || contains(github.event.pull_request.labels.*.name, 'ci:all-tests') || github.event_name != 'pull_request' }}
     needs: base-build
     runs-on: ubuntu-26.04-arm
@@ -514,17 +514,17 @@ jobs:
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -575,7 +575,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -722,7 +722,7 @@ jobs:
         run: ant $OPTS -f ide/languages.hcl test
 
       - name: ide/languages.jflex
-        run: ant $OPTS -f ide/languages.jflex test 
+        run: ant $OPTS -f ide/languages.jflex test
 
       - name: ide/languages.toml
         run: ant $OPTS -f ide/languages.toml test
@@ -917,7 +917,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -1044,14 +1044,14 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
 
       - name: platform/api.htmlui
         run: .github/retry.sh ant $OPTS -f platform/api.htmlui test
-  
+
       - name: platform/htmlui
         run: .github/retry.sh ant $OPTS -f platform/htmlui test
 
@@ -1195,7 +1195,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -1316,10 +1316,10 @@ jobs:
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -1331,10 +1331,24 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
+
+      - name: pre-build background tests
+        run: ant $OPTS -quiet -Dcluster.config=java -Dtest.modules=java/java.source.base,java/refactoring.java test -Dtest.includes=NoTestsJustBuild
+
+      # longest step (~14-16min): start right after the pre-build (see few steps below for second longest step)
+      - name: java.source.base
+        background: true
+        # workaround: own moduleCluster.properties:
+        # ant init updates non-atomically and it is safer to workaround it here than adding complexity to global default.xml to fix something only relevant for a CI optimization
+        run: |
+          mkdir -p $RUNNER_TEMP/mc-java-source-base
+          ant $OPTS -DmoduleCluster.file=$RUNNER_TEMP/mc-java-source-base/moduleCluster.properties -Dtest.config=stable -f java/java.source.base test
+          # java.source.base (unreliable tests)
+          .github/retry.sh ant $OPTS -DmoduleCluster.file=$RUNNER_TEMP/mc-java-source-base/moduleCluster.properties -Dtest.config=unreliable -f java/java.source.base test
 
       - name: api.java
         run: ant $OPTS -f java/api.java test
@@ -1359,6 +1373,13 @@ jobs:
 
       - name: java.editor.base
         run: ant $OPTS -f java/java.editor.base test
+
+      # 2nd longest step (~14-16min): start ~8min in, so it still finishes inside the tail
+      - name: refactoring.java
+        background: true
+        run: |
+          mkdir -p $RUNNER_TEMP/mc-refactoring-java
+          ant $OPTS -DmoduleCluster.file=$RUNNER_TEMP/mc-refactoring-java/moduleCluster.properties -f java/refactoring.java test-unit
 
       - name: java.editor
         run: .github/retry.sh ant $OPTS -f java/java.editor test-unit
@@ -1407,12 +1428,6 @@ jobs:
 
 #      - name: java.source.ant
 #        run: ant $OPTS -f java/java.source.ant test
-
-      - name: java.source.base
-        run: ant $OPTS -Dtest.config=stable -f java/java.source.base test
-
-      - name: java.source.base (unreliable tests)
-        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f java/java.source.base test
 
       - name: java.source.compat8
         run: ant $OPTS -f java/java.source.compat8 test
@@ -1480,14 +1495,15 @@ jobs:
       - name: java.lexer
         run: ant $OPTS -f java/java.lexer test
 
-      - name: refactoring.java
-        run: ant $OPTS -f java/refactoring.java test-unit
-
       - name: form
         run: ant $OPTS -f java/form test-unit
-        
+
       - name: javadoc
         run: ant $OPTS -f java/javadoc test
+
+      # collect the background steps (if this has to wait, check if scheduling can be improved)
+      - name: Wait for all background steps
+        wait-all:
 
       - name: Create Test Summary
         uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2.6
@@ -1497,7 +1513,7 @@ jobs:
 
 
   java-hints-test:
-    name: Java Hints ${{ matrix.config }} on Linux/JDK ${{ matrix.java }}
+    name: Java Hints on Linux/JDK ${{ matrix.java }}
     # equals env.test_java == 'true'
     if: ${{ contains(github.event.pull_request.labels.*.name, 'Java') || contains(github.event.pull_request.labels.*.name, 'ci:all-tests') || github.event_name != 'pull_request' }}
     needs: base-build
@@ -1506,16 +1522,15 @@ jobs:
     strategy:
       matrix:
         java: [ '21', '28-ea' ]
-        config: [ 'batch1', 'batch2' ]
         exclude:
           - java: ${{ github.event_name == 'pull_request' && 'nothing' || '28-ea' }}
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -1527,24 +1542,42 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
 
-      - name: java.hints (unreliable tests)
-        if: ${{ (matrix.config == 'batch2') && success() }}
-        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f java/java.hints test
+      # compile tests + setup test data
+      - name: java.hints test-build
+        run: ant $OPTS -f java/java.hints test-build
 
-      - name: java.hints ${{ matrix.config }}
-        run: ant $OPTS -Dtest.config=${{ matrix.config }} -f java/java.hints test
+      # run the 4 batches concurrently
+      - parallel:
+        - name: java.hints batch1
+          run: |
+            # workaround: own moduleCluster.properties: see comment in java-modules job
+            mkdir -p $RUNNER_TEMP/mc1
+            ant $OPTS -Dtest.config=batch1 -DmoduleCluster.file=$RUNNER_TEMP/mc1/moduleCluster.properties -f java/java.hints batch-test
+        - name: java.hints batch2
+          run: |
+            mkdir -p $RUNNER_TEMP/mc2
+            ant $OPTS -Dtest.config=batch2 -DmoduleCluster.file=$RUNNER_TEMP/mc2/moduleCluster.properties -f java/java.hints batch-test
+        - name: java.hints batch3
+          run: |
+            mkdir -p $RUNNER_TEMP/mc3
+            ant $OPTS -Dtest.config=batch3 -DmoduleCluster.file=$RUNNER_TEMP/mc3/moduleCluster.properties -f java/java.hints batch-test
+        - name: java.hints batch4
+          run: |
+            mkdir -p $RUNNER_TEMP/mc4
+            ant $OPTS -Dtest.config=batch4 -DmoduleCluster.file=$RUNNER_TEMP/mc4/moduleCluster.properties -f java/java.hints batch-test
+
+      - name: java.hints (unreliable tests)
+        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f java/java.hints batch-test
 
       - name: java.hints.declarative
-        if: ${{ (matrix.config == 'batch2') && success() }}
         run: ant $OPTS -f java/java.hints.declarative test
 
       - name: spi.java.hints
-        if: ${{ (matrix.config == 'batch2') && success() }}
         run: ant $OPTS -f java/spi.java.hints test
 
       - name: Create Test Summary
@@ -1584,7 +1617,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -1650,7 +1683,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -1703,7 +1736,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -1867,10 +1900,10 @@ jobs:
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -1882,7 +1915,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -1918,10 +1951,10 @@ jobs:
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -1933,7 +1966,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -1970,10 +2003,10 @@ jobs:
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -1985,7 +2018,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -2019,10 +2052,10 @@ jobs:
       fail-fast: false
     steps:
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -2034,7 +2067,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -2265,10 +2298,10 @@ jobs:
       fail-fast: false
 
     steps:
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -2280,11 +2313,11 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
-        
+
       - name: Setup Env
         run: echo "GIT_TEST_REPO=$HOME/git_test_repo" >> $GITHUB_ENV
 
@@ -2319,7 +2352,7 @@ jobs:
           echo "test.vcs = org.netbeans.modules.versioning.DelegatingVCS" >> ide/versioning.core/test/qa-functional/data/tck.properties
           # Run functional tests for ide/versioning.core module
           ant $OPTS -f ide/versioning.core test-qa-functional
-        
+
       - name: ide/versioning test-qa-functional
         run: |
           # Prepare config file for ide/versioning module
@@ -2359,10 +2392,10 @@ jobs:
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
 
     steps:
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -2374,11 +2407,11 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
-        
+
       - name: Setup Env
         run: |
           echo "OPTS_TEST=-Dtest-unit-sys-prop.mysql.user=root -Dtest-unit-sys-prop.mysql.password=test -Dtest-unit-sys-prop.mysql.host=127.0.0.1" >> $GITHUB_ENV
@@ -2424,15 +2457,15 @@ jobs:
     steps:
 
       - name: Symlink short paths for windows
-        if: contains(matrix.os, 'windows') 
+        if: contains(matrix.os, 'windows')
         run: mklink /d D:\\a\\ws ${{ github.workspace }}
         working-directory: ${{ github.workspace }}
         shell: cmd
 
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -2454,10 +2487,21 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
+
+      - name: pre-build background tests
+        run: ant $OPTS -quiet -Dcluster.config=php -Dtest.modules=php/php.editor test -Dtest.includes=NoTestsJustBuild
+
+      # longest step (~40min): start it first, running concurrently to the rest
+      - name: php.editor
+        background: true
+        run: |
+          # workaround: own moduleCluster.properties: see comment in java-modules job
+          mkdir -p $RUNNER_TEMP/mc-php-editor
+          ant $OPTS -Dtest.config=stable -DmoduleCluster.file=$RUNNER_TEMP/mc-php-editor/moduleCluster.properties -f php/php.editor test
 
       - name: hudson.php
         run: ant $OPTS -f php/hudson.php test
@@ -2506,13 +2550,6 @@ jobs:
       - name: php.doctrine2
         run: ant $OPTS -f php/php.doctrine2 test
 
-      # longest step (~40min)
-      - name: php.editor
-        run: ant $OPTS -Dtest.config=stable -f php/php.editor test
-
-      - name: php.editor (unreliable tests)
-        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f php/php.editor test
-
       - name: php.latte
         run: ant $OPTS -f php/php.latte test
 
@@ -2549,6 +2586,14 @@ jobs:
       - name: spellchecker.bindings.php
         run: ant $OPTS -f php/spellchecker.bindings.php test
 
+      # collect the background php.editor step
+      - name: Wait for all background steps
+        wait-all:
+
+      # after php.editor (stable) finished, so both configs never build the same module concurrently
+      - name: php.editor (unreliable tests)
+        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f php/php.editor test
+
       - name: Create Test Summary
         uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2.6
         if: failure()
@@ -2569,10 +2614,10 @@ jobs:
       fail-fast: false
 
     steps:
-      - name: Set up JDK ${{ matrix.java }} 
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: ${{ matrix.java }} 
+          java-version: ${{ matrix.java }}
           distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
           problem-matcher: false
 
@@ -2584,7 +2629,7 @@ jobs:
       - name: Download Build
         uses: actions/download-artifact@v8
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
 
       - name: Extract
         run: tar --zstd -xf build.tar.zst
@@ -2640,7 +2685,7 @@ jobs:
       - name: Delete Workspace Artifact
         uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6.0.0
         with:
-          name: build.tar.zst 
+          name: build.tar.zst
           useGlob: false
 
       - name: Delete Dev Build Artifact

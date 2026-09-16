@@ -447,8 +447,8 @@ public class DiffPanel extends javax.swing.JPanel implements javax.swing.event.C
     private void initGlobalSizes() {
         StyledDocument doc1 = (StyledDocument) jEditorPane1.getDocument();
         StyledDocument doc2 = (StyledDocument) jEditorPane2.getDocument();
-        int numLines1 = org.openide.text.NbDocument.findLineNumber(doc1, doc1.getEndPosition().getOffset());
-        int numLines2 = org.openide.text.NbDocument.findLineNumber(doc2, doc2.getEndPosition().getOffset());
+        int numLines1 = DocumentEnd.lastLineIndex(doc1);
+        int numLines2 = DocumentEnd.lastLineIndex(doc2);
         int numLines = Math.max(numLines1, numLines2);
         if (numLines < 1) numLines = 1;
         this.totalLines = numLines;
@@ -591,7 +591,7 @@ public class DiffPanel extends javax.swing.JPanel implements javax.swing.event.C
             }
             editor.setDocument(doc);
         }
-        int lastOffset = doc.getEndPosition().getOffset();
+        int lastOffset = DocumentEnd.endOffset(doc);
         int numLines = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
         int numLength = Integer.toString(numLines).length();
         //        textLines.setForeground(numForegroundColor);
@@ -867,8 +867,7 @@ public class DiffPanel extends javax.swing.JPanel implements javax.swing.event.C
     }
     
     private void unhighlight(StyledDocument doc) {
-        int endOffset = doc.getEndPosition().getOffset();
-        int endLine = org.openide.text.NbDocument.findLineNumber(doc, endOffset);
+        int endLine = DocumentEnd.lastLineIndex(doc);
         Style s = doc.addStyle("diff-style(white):1500", null); // NOI18N
         s.addAttribute(StyleConstants.ColorConstants.Background, java.awt.Color.white);
         for(int line = 0; line <= endLine; line++) {
@@ -893,7 +892,7 @@ public class DiffPanel extends javax.swing.JPanel implements javax.swing.event.C
     }
     
     private void addEmptyLines(StyledDocument doc, int line, int numLines) {
-        int lastOffset = doc.getEndPosition().getOffset();
+        int lastOffset = DocumentEnd.endOffset(doc);
         int totLines = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
         //int totLines = doc.getDefaultRootElement().getElementIndex(lastOffset);
         int offset = lastOffset-1;

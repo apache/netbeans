@@ -23,7 +23,6 @@
 
 <licenseinfo>
     <fileset>
-        <file>bundles/package/package.json</file>
         <file>src/org/netbeans/modules/typescript/editor/icon.png</file>
         <license ref="Apache-2.0-ASF" />
         <comment type="COMMENT_UNSUPPORTED" />

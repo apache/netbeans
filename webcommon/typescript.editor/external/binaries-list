@@ -15,5 +15,5 @@
 # specific language governing permissions and limitations
 # under the License.
 
-48304CC9611D4F3B4ACD5A6ABB88689913BFA7A0 typescript-5.6.2.zip
-6895F0456E4B0FE3D857AA7D3F399932A026D060 typescript-language-server-4.3.3.zip
+A20D94DE3DD9A86BA6510FFAA0416110E25A0FD3 org.mvnpm:typescript:6.0.3:sources
+27EA86FD1ED38F947BC3E4BC0407A81C6C24A2C8 org.mvnpm:typescript-language-server:6.1.0:sources

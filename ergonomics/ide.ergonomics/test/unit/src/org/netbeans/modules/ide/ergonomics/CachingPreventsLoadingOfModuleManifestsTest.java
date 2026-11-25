@@ -65,7 +65,7 @@ public class CachingPreventsLoadingOfModuleManifestsTest extends NbTestCase {
             gui(false).
             clusters("ergonomics.*").
             clusters("(?!extra).*").
-            enableModules("ide[0-9]*", ".*").
+            enableModules(BaseClusters.PATTERN, ".*").
             enableClasspathModules(false).
             honorAutoloadEager(true);
         
@@ -103,6 +103,7 @@ public class CachingPreventsLoadingOfModuleManifestsTest extends NbTestCase {
         String p = System.getProperty("manifestParsing");
         assertNotNull("Parsing of manifests during first run is natural", p);
         System.getProperties().remove("manifestParsing");
+        System.getProperties().remove("agenticDataInitialized");
         System.setProperty("no.stacks", "false");
         System.setProperty("counting.off", "false");
     }
@@ -115,6 +116,13 @@ public class CachingPreventsLoadingOfModuleManifestsTest extends NbTestCase {
         String p = System.getProperty("manifestParsing");
         if (p != null) {
             fail("No manifest parsing should happen:\n" + p);
+        }
+        String dirs = System.getProperty("netbeans.dirs", "");
+        boolean agenticPresent = Arrays.stream(dirs.split(File.pathSeparator))
+                .anyMatch(dir -> BaseClusters.isAgenticCluster(new File(dir)));
+        if (agenticPresent) {
+            assertNotNull("Agentic module data was initialized during the second startup",
+                    System.getProperty("agenticDataInitialized"));
         }
     }
 
@@ -145,33 +153,45 @@ public class CachingPreventsLoadingOfModuleManifestsTest extends NbTestCase {
                 return;
             }
             final String m = record.getMessage();
-            if (m != null && m.startsWith("Initialize data")) {
-                Object[] params = record.getParameters();
-                assertNotNull("There are parameters", params);
-                assertEquals("There is just one parameter: " + Arrays.toString(params), 1, params.length);
-                if (params[0] == null) {
-                    // fixed modules are OK
-                    return;
-                }
-                if (isPlatformOrIde((File)params[0])) {
-                    return;
-                }
-                
-                String prev = System.getProperty("manifestParsing");
-                StringWriter sw = new StringWriter();
-                PrintWriter pw = new PrintWriter(sw);
-                if (prev != null) {
-                    pw.append(prev).append("\n");
-                }
-                final String msg = m + ": " + params[0];
-                if (Boolean.getBoolean("no.stacks")) {
-                    pw.print(msg);
-                } else { 
-                    new Exception(msg).printStackTrace(pw);
-                }
-                pw.flush();
-                System.setProperty("manifestParsing", sw.toString());
+            boolean initialize = m != null && m.startsWith("Initialize data");
+            boolean manifest = m != null && m.startsWith("loading manifest of");
+            if (!initialize && !manifest) {
+                return;
             }
+            Object[] params = record.getParameters();
+            assertNotNull("There are parameters", params);
+            assertEquals("There is just one parameter: " + Arrays.toString(params), 1, params.length);
+            if (params[0] == null) {
+                // fixed modules are OK
+                return;
+            }
+            File module = (File) params[0];
+            boolean agentic = BaseClusters.isAgenticModule(module);
+            if (agentic && initialize) {
+                // Enabled agentic modules initialize data at startup, from the cache if it has them:
+                // the manifest is not loaded then.
+                System.setProperty("agenticDataInitialized", "true");
+                return;
+            }
+            // Only the agentic modules are watched for manifest loads; the others for their data.
+            if ((manifest && !agentic) || isPlatformOrIde(module)) {
+                return;
+            }
+
+            String prev = System.getProperty("manifestParsing");
+            StringWriter sw = new StringWriter();
+            PrintWriter pw = new PrintWriter(sw);
+            if (prev != null) {
+                pw.append(prev).append("\n");
+            }
+            final String msg = m + ": " + params[0];
+            if (Boolean.getBoolean("no.stacks")) {
+                pw.print(msg);
+            } else {
+                new Exception(msg).printStackTrace(pw);
+            }
+            pw.flush();
+            System.setProperty("manifestParsing", sw.toString());
         }
 
         @Override

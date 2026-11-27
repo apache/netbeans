@@ -24,8 +24,11 @@ import com.agentclientprotocol.sdk.error.AcpErrorCodes;
 import com.agentclientprotocol.sdk.error.AcpProtocolException;
 import com.agentclientprotocol.sdk.spec.AcpSchema;
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.netbeans.modules.acp.spi.AcpMcpServerProvider;
@@ -175,6 +178,14 @@ public class AcpConnectionTest extends NbTestCase {
         AcpConnection connection = new AcpConnection(descriptor);
         try {
             connection.connect();
+            for (String invalid : Arrays.asList(null, "relative")) {
+                try {
+                    connection.newSession(invalid);
+                    fail("Session creation requires an absolute working directory");
+                } catch (IOException expected) {
+                    assertEquals("An absolute session working directory is required", expected.getMessage());
+                }
+            }
             assertEquals("login", connection.getAuthenticationMethods().get(0).id());
             String cwd = Path.of(getWorkDir().getAbsolutePath(), "auth").toString();
             try {
@@ -209,8 +220,15 @@ public class AcpConnectionTest extends NbTestCase {
                     .build();
             java.util.concurrent.atomic.AtomicBoolean authenticated = new java.util.concurrent.atomic.AtomicBoolean();
             try (var agent = AcpAgent.sync(new StdioAcpAgentTransport())
-                    .initializeHandler(request -> new AcpSchema.InitializeResponse(1, capabilities,
-                            List.of(new AcpSchema.AuthMethodAgent("login", "Sign in", "Test authentication"))))
+                    .initializeHandler(request -> {
+                        var fs = request.clientCapabilities().fs();
+                        if (fs == null || !Boolean.TRUE.equals(fs.readTextFile())
+                                || !Boolean.TRUE.equals(fs.writeTextFile())) {
+                            throw new AcpProtocolException(AcpErrorCodes.INVALID_PARAMS, "Missing filesystem capabilities");
+                        }
+                        return new AcpSchema.InitializeResponse(1, capabilities,
+                                List.of(new AcpSchema.AuthMethodAgent("login", "Sign in", "Test authentication")));
+                    })
                     .authenticateHandler(request -> {
                         authenticated.set(true);
                         return new AcpSchema.AuthenticateResponse();
@@ -224,7 +242,16 @@ public class AcpConnectionTest extends NbTestCase {
                         }
                         return AcpSchema.NewSessionResponse.withGeneratedId();
                     })
-                    .promptHandler((request, context) -> AcpSchema.PromptResponse.endTurn())
+                    .promptHandler((request, context) -> {
+                        String prompt = request.text();
+                        if (prompt != null && prompt.startsWith("roundtrip:")) {
+                            String path = prompt.substring("roundtrip:".length());
+                            context.writeFile(path, context.readFile(path) + " from the client");
+                        } else if (prompt != null && prompt.startsWith("create:")) {
+                            context.writeFile(prompt.substring("create:".length()), "created by the client");
+                        }
+                        return AcpSchema.PromptResponse.endTurn();
+                    })
                     .deleteSessionHandler(request -> new AcpSchema.DeleteSessionResponse())
                     .build()) {
                 agent.run();
@@ -321,12 +348,133 @@ public class AcpConnectionTest extends NbTestCase {
                 List.of(() -> List.of(first), () -> List.of(second)), null));
     }
 
-    public void testReadFileRange() throws Exception {
+    public void testWorkspaceFileAccess() throws Exception {
         clearWorkDir();
-        java.nio.file.Path file = getWorkDir().toPath().resolve("lines.txt");
-        java.nio.file.Files.writeString(file, "one\r\ntwo\nthree");
-        assertEquals("two\n", AcpConnection.readFileRange(file, 2, 1));
-        assertEquals("two\nthree", AcpConnection.readFileRange(file, 2, null));
-        assertEquals("", AcpConnection.readFileRange(file, 5, 1));
+        Path root = getWorkDir().toPath().toRealPath();
+        Path workspace = Files.createDirectory(root.resolve("workspace"));
+        Path lines = Files.writeString(workspace.resolve("lines.txt"), "one\r\ntwo\nthree");
+        Path resolved = AcpWorkspaceFiles.resolve(List.of(workspace), lines, false);
+        Path outside = Files.writeString(root.resolve("outside.txt"), "outside");
+        try {
+            AcpWorkspaceFiles.resolve(List.of(workspace), outside, false);
+            fail("Only session directories are authorized");
+        } catch (AccessDeniedException expected) {
+            assertEquals(outside.toString(), expected.getFile());
+        }
+        assertEquals("two\n", AcpWorkspaceFiles.read(resolved, 2, 1));
+        assertEquals("two\nthree", AcpWorkspaceFiles.read(resolved, 2, null));
+        assertEquals("", AcpWorkspaceFiles.read(resolved, 5, 1));
+        Path newFile = workspace.resolve("new.txt");
+        Path destination = AcpWorkspaceFiles.resolve(List.of(workspace), newFile, true);
+        assertNull(AcpWorkspaceFiles.write(destination, "first"));
+        assertEquals("first", AcpWorkspaceFiles.write(destination, "second"));
+        assertEquals("second", Files.readString(newFile));
+
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        var descriptor = new AcpAgentDescriptor.Builder("workspace-test", AcpAgentDescriptor.TransportType.STDIO)
+                .command(List.of(java, "-cp", System.getProperty("java.class.path"), TestAgent.class.getName()))
+                .build();
+        AcpConnection connection = new AcpConnection(descriptor);
+        try {
+            connection.connect();
+            String session = connection.newSession(workspace.toString());
+            connection.sendPrompt(session, "roundtrip:" + newFile);
+            assertEquals("second from the client", Files.readString(newFile));
+        } finally {
+            connection.close();
+        }
+    }
+
+    public void testPortableWorkspaceFileAccess() throws Exception {
+        clearWorkDir();
+        Path root = getWorkDir().toPath().toRealPath();
+        Path workspace = Files.createDirectory(root.resolve("workspace"));
+        Path file = Files.writeString(workspace.resolve("file.txt"), "one\ntwo\n");
+        assertEquals("two\n", AcpWorkspaceFiles.readPortable(file, 2, 1));
+        assertEquals("one\ntwo\n", AcpWorkspaceFiles.writePortable(file, "updated"));
+        Path created = workspace.resolve("created.txt");
+        assertNull(AcpWorkspaceFiles.writePortable(created, "new"));
+        assertEquals("new", Files.readString(created));
+        try {
+            AcpWorkspaceFiles.readPortable(workspace, 1, null);
+            fail("Directories must not be read as files");
+        } catch (AccessDeniedException expected) {
+            // Expected.
+        }
+        Path link = workspace.resolve("link");
+        try {
+            Files.createSymbolicLink(link, file);
+        } catch (UnsupportedOperationException | IOException | SecurityException ex) {
+            return; // Symbolic links may require privileges on Windows.
+        }
+        try {
+            AcpWorkspaceFiles.writePortable(link, "blocked");
+            fail("Symbolic links must not be written");
+        } catch (AccessDeniedException expected) {
+            assertEquals("updated", Files.readString(file));
+        }
+        Path parentLink = root.resolve("parent-link");
+        Files.createSymbolicLink(parentLink, workspace);
+        try {
+            AcpWorkspaceFiles.readPortable(parentLink.resolve("file.txt"), 1, null);
+            fail("Symbolic link parent directories must be rejected");
+        } catch (AccessDeniedException expected) {
+            // Expected.
+        }
+    }
+
+    public void testNewFileInMissingDirectories() throws Exception {
+        clearWorkDir();
+        Path root = getWorkDir().toPath().toRealPath();
+        Path workspace = Files.createDirectory(root.resolve("workspace"));
+        Path nested = workspace.resolve("src/main/java/example/Foo.java");
+        Path outside = root.resolve("outside/new/Foo.java");
+        try {
+            AcpWorkspaceFiles.resolve(List.of(workspace), outside, true);
+            fail("Directories outside the workspace must not be created");
+        } catch (AccessDeniedException expected) {
+            assertFalse(Files.exists(outside.getParent()));
+        }
+        try {
+            AcpWorkspaceFiles.resolve(List.of(workspace), workspace.resolve("missing/../../outside/Foo.java"), true);
+            fail("Traversal through missing directories must be rejected");
+        } catch (AccessDeniedException expected) {
+            assertFalse(Files.exists(workspace.resolve("missing")));
+        }
+        try {
+            AcpWorkspaceFiles.resolve(List.of(workspace), nested, false);
+            fail("Reads must not create directories");
+        } catch (java.nio.file.NoSuchFileException expected) {
+            assertFalse(Files.exists(nested.getParent()));
+        }
+        Path link = workspace.resolve("outside-link");
+        boolean linkCreated = false;
+        try {
+            Files.createSymbolicLink(link, root);
+            linkCreated = true;
+        } catch (UnsupportedOperationException | IOException | SecurityException ex) {
+            // Symbolic links may require privileges on Windows.
+        }
+        if (linkCreated) {
+            try {
+                AcpWorkspaceFiles.resolve(List.of(workspace), link.resolve("escaped/Foo.java"), true);
+                fail("A symlink to outside the workspace must be rejected");
+            } catch (AccessDeniedException expected) {
+                assertFalse(Files.exists(root.resolve("escaped")));
+            }
+        }
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        var descriptor = new AcpAgentDescriptor.Builder("workspace-create-test", AcpAgentDescriptor.TransportType.STDIO)
+                .command(List.of(java, "-cp", System.getProperty("java.class.path"), TestAgent.class.getName()))
+                .build();
+        AcpConnection connection = new AcpConnection(descriptor);
+        try {
+            connection.connect();
+            String session = connection.newSession(workspace.toString());
+            connection.sendPrompt(session, "create:" + nested);
+            assertEquals("created by the client", Files.readString(nested));
+        } finally {
+            connection.close();
+        }
     }
 }

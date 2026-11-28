@@ -121,13 +121,12 @@ final class GpAuxiliaryProperties implements AuxiliaryProperties {
 
     /**
      * The name of the shared auxiliary data file, brandable via the
-     * module bundle, defaults to {@code .nbgp.properties} (the
-     * {@code .properties} suffix, so that tools recognize the file
-     * type): identical to the name of the marker file
-     * ({@link GenericProject#MARKER_FILE}).
+     * module bundle (kept with the {@code .properties} suffix, so that
+     * tools recognize the file type): identical to the name of the
+     * marker file ({@link GenericProject#MARKER_FILE}).
      */
     @Messages({
-        "LBL_aux_data_file_name=.nbgp.properties",
+        "LBL_aux_data_file_name=nbgp.properties",
     })
     static String dataFileName() {
         return Bundle.LBL_aux_data_file_name();

@@ -771,82 +771,24 @@ public final class OpenProjectList {
         boolean recentProjectsChanged = false;
         int  maxWork = 1000;
         double workForSubprojects = maxWork / (openSubprojects ? 2.0 : 10.0);
-        double currentWork = 0;
-        Collection<Project> projectsToOpen = new LinkedHashSet<Project>();
         
 	if (handle != null) {
 	    handle.switchToDeterminate(maxWork);
 	    handle.progress(0);
 	}
-        
-        Map<Project,Set<? extends Project>> subprojectsCache = new HashMap<Project,Set<? extends Project>>(); // #59098
-        while (!toHandle.isEmpty()) {
-            if (canceled != null && canceled.get()) {
-                break;
-            }
 
-            Project p = toHandle.remove(0);
-            assert p != null;
-            if (!p.getProjectDirectory().isValid()) {
-                StatusDisplayer.getDefault().setStatusText(OpenProjectList_deleted_project(FileUtil.getFileDisplayName(p.getProjectDirectory())));
-                continue;
-            }
-            Set<? extends Project> subprojects = openSubprojects ? subprojectsCache.get(p) : Collections.<Project>emptySet();
-            boolean recurse = true;
-            if (subprojects == null) {
-                ProjectContainerProvider pcp = p.getLookup().lookup(ProjectContainerProvider.class);
-                if (pcp != null) {
-                    if (handle != null) {
-                        handle.progress(OpenProjectList_finding_subprojects(ProjectUtils.getInformation(p).getDisplayName()));
-                    }
-                    ProjectContainerProvider.Result res = pcp.getContainedProjects();
-                    subprojects = res.getProjects();
-                    if (res.isRecursive()) {
-                        recurse = false;
-                    }
-                } else {
-                    SubprojectProvider spp = p.getLookup().lookup(SubprojectProvider.class);
-                    if (spp != null) {
-                        if (handle != null) {
-                            handle.progress(OpenProjectList_finding_subprojects(ProjectUtils.getInformation(p).getDisplayName()));
-                        }
-                        subprojects = spp.getSubprojects();
-                    } else {
-                        subprojects = Collections.emptySet();
-                    }
-                }
-                subprojectsCache.put(p, subprojects);
-            }
-            
-            projectsToOpen.add(p);
-            
-            for (Project sub : subprojects) {
-                assert sub != null;
-                if (sub != null && /** #224592 we need to test for null sub as some subprojectProvider implementations could be faulty and return null and with final releases assert won't fire */
-                    !projectsToOpen.contains(sub) && !toHandle.contains(sub)) {
-                    if (recurse) {
-                        toHandle.add(sub);
-                    } else {
-                        projectsToOpen.add(sub);
-                    }
-                }
-            }
-            
-            double workPerOneProject = (workForSubprojects - currentWork) / (toHandle.size() + 1);
-            int lastState = (int) currentWork;
-            
-            currentWork += workPerOneProject;
-            
-            if (handle != null && lastState < (int) currentWork) {
-                handle.progress((int) currentWork);
-            }
-        }
+        var subprojectsResolver = new SubprojectsResolver();
+        Collection<Project> projectsToOpen = subprojectsResolver.getSubprojectsClosure(
+            toHandle, canceled, openSubprojects, handle,
+            workForSubprojects, 0
+        );
 
         if (projectsToOpen.isEmpty()) {
             return;
         }
         
         double workPerProject = (maxWork - workForSubprojects) / projectsToOpen.size();
+        double currentWork = workForSubprojects;
         
         final List<Project> oldprjs = new ArrayList<Project>();
         final List<Project> newprjs = new ArrayList<Project>();
@@ -920,7 +862,7 @@ public final class OpenProjectList {
             LOAD.exit();
     }
     }
-    
+
     public void close( Project someProjects[], boolean notifyUI) {
         Group act = Group.getActiveGroup();
         close(someProjects, notifyUI, act != null ? act.getName() : null);

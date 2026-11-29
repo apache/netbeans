@@ -56,6 +56,7 @@ import org.netbeans.modules.project.ui.OpenProjectList;
 import org.netbeans.modules.project.ui.OpenProjectListSettings;
 import org.netbeans.modules.project.ui.ProjectTab;
 import org.netbeans.modules.project.ui.ProjectUtilities;
+import org.netbeans.modules.project.ui.SubprojectsResolver;
 import static org.netbeans.modules.project.ui.groups.Bundle.*;
 import org.openide.cookies.CloseCookie;
 import org.openide.filesystems.FileObject;
@@ -471,10 +472,17 @@ public abstract class Group {
     }
 
     /**
-     * The projects (currently) contained in the group.
+     * The projects (currently) contained in the group. This includes all specified
+     * projects as well as <em>required projects</em> when {@link #isSubprojects()}
+     * of the group is on.
      */
-    public Set<Project> getProjects() {
-        return getProjects(null, 0, 0);
+    public final Set<Project> getProjects() {
+        Set<Project> core = getProjects(null, 0, 0);
+        if (isSubprojects()) {
+            var resolver = new SubprojectsResolver();
+            core = resolver.getSubprojectsClosure(core, null, true, null, 0, 0);
+        }
+        return core;
     }
 
     private Set<Project> getProjects(ProgressHandle h, int start, int end) {

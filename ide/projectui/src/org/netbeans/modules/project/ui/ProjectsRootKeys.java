@@ -106,7 +106,7 @@ abstract class ProjectsRootKeys {
                 log(Level.WARNING, i1.project() + ": ProjectInformation.getDisplayName() should not return null!");
                 return -1;
             } else if (n1 != null && n2 == null) {
-                log(Level.WARNING, i1.project() + ": ProjectInformation.getDisplayName() should not return null!");
+                log(Level.WARNING, i2.project() + ": ProjectInformation.getDisplayName() should not return null!");
                 return 1;
             }
             return OpenProjectList.projectByPath().compare(i1.project(), i2.project());

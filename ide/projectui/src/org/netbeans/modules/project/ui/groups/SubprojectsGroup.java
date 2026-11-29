@@ -77,7 +77,9 @@ public class SubprojectsGroup extends Group {
     protected void findProjects(Set<Project> projects, ProgressHandle h, int start, int end) {
         assert !SwingUtilities.isEventDispatchThread();
         Project p = projectForPath(prefs().get(KEY_PATH, null));
-        projects.add(p);
+        if (p != null) {
+            projects.add(p);
+        }
     }
 
     public FileObject getMasterProjectDirectory() {

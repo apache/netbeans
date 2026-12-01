@@ -66,8 +66,6 @@ public class SlowRefreshPreferrableTest extends NbTestCase {
         dir.mkdirs();
         testFolder = FileUtil.toFileObject(dir);
         assertNotNull("Test folder created", testFolder);
-
-        System.setSecurityManager(new FileChangedManager());
     }
 
     public void testRefreshPrefersSuggestedFolders() throws Exception {

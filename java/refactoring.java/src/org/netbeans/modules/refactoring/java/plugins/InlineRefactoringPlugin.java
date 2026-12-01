@@ -410,6 +410,15 @@ public class InlineRefactoringPlugin extends JavaRefactoringPlugin {
         }
 
         @Override
+        public Tree visitMemberReference(MemberReferenceTree node, TreePath p) {
+            Element asElement = asElement(new TreePath(p, node));
+            if (element.equals(asElement)) {
+                isRecursive = true;
+            }
+            return super.visitMemberReference(node, p);
+        }
+
+        @Override
         public Tree visitIdentifier(IdentifierTree node, TreePath p) {
             Element asElement = asElement(new TreePath(p, node));
             if (!node.getName().contentEquals("this") &&

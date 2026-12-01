@@ -2324,7 +2324,9 @@ public class FormatVisitor extends DefaultVisitor {
             addFormatToken(formatTokens);
         }
 
-        boolean addIndent = !isAnonymousClass(node.getExpression())
+        boolean addIndent = 
+                !isAnonymousClass(node.getExpression())
+                && !isMethodCall(node.getExpression())
                 && !(path.size() > 3 && path.get(2) instanceof LambdaFunctionDeclaration && !(path.get(3) instanceof FunctionInvocation)) // #259111 GH-7140
                 && !(node.getExpression() instanceof LambdaFunctionDeclaration) // NETBEANS-4970
                 && !(node.getExpression() instanceof MatchExpression);

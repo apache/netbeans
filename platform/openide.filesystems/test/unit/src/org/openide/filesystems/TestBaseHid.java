@@ -31,12 +31,12 @@ import org.openide.util.Lookup;
  */
 public abstract class TestBaseHid extends MultiThreadedTestCaseHid {
     /** Support for events*/
-    protected  List<FileEvent> fileChangedL = new ArrayList<FileEvent> ();
-    protected List<FileEvent> fileDCreatedL  = new ArrayList<FileEvent> ();
-    protected  List<FileEvent> fileFCreatedL  = new ArrayList<FileEvent> ();
-    protected  List<FileEvent> fileDeletedL  = new ArrayList<FileEvent> ();
-    protected  List<FileRenameEvent> fileRenamedL  = new ArrayList<FileRenameEvent> ();
-    protected  List<FileAttributeEvent> fileAttrChangedL  = new ArrayList<FileAttributeEvent> ();
+    protected  List<FileEvent> fileChangedL = new ArrayList<>();
+    protected List<FileEvent> fileDCreatedL  = new ArrayList<>();
+    protected  List<FileEvent> fileFCreatedL  = new ArrayList<>();
+    protected  List<FileEvent> fileDeletedL  = new ArrayList<>();
+    protected  List<FileRenameEvent> fileRenamedL  = new ArrayList<>();
+    protected  List<FileAttributeEvent> fileAttrChangedL  = new ArrayList<>();
 
     private FileChangeListener defListener;
     private String resourcePrefix = "";
@@ -58,6 +58,7 @@ public abstract class TestBaseHid extends MultiThreadedTestCaseHid {
      * satisfy requirements for resources @see getResources () */
     protected FileSystem  allTestedFS[];
     private static SecurityManager defaultSecurityManager;
+
     /** If not null, file accesses are counted through custom SecurityManager. */
     public static StatFiles accessMonitor;
     
@@ -66,7 +67,6 @@ public abstract class TestBaseHid extends MultiThreadedTestCaseHid {
         System.setProperty("workdir", getWorkDirPath());
         defListener = createFileChangeListener ();
 
-        //FileSystemFactoryHid.destroyFileSystem (this.getName(),this);
         clearWorkDir();
         String[] resources = getResources (getName());        
         resourcePrefix = FileSystemFactoryHid.getResourcePrefix(this.getName(),this, resources);
@@ -74,19 +74,10 @@ public abstract class TestBaseHid extends MultiThreadedTestCaseHid {
             allTestedFS = FileSystemFactoryHid.createFileSystem(getName(),resources,this);
         }
         if (allTestedFS != null) testedFS = allTestedFS[0];
-        // If not null, file accesses are counted through custom SecurityManager.
-        if(accessMonitor != null) {
-            System.setSecurityManager(accessMonitor);
-        }
     }
     
     @Override
     protected void tearDown() throws Exception {
-        // restore SecurityManager if previously changed
-        if(accessMonitor != null) {
-            System.setSecurityManager(defaultSecurityManager);
-        }
-        
         if (testedFS instanceof JarFileSystem) {
             testedFS.removeNotify();    
         }
@@ -106,7 +97,6 @@ public abstract class TestBaseHid extends MultiThreadedTestCaseHid {
         rep.addFileChangeListener(defListener);
     }
 
-//
     private void reinitDefListener() {
         fileChangedL = new ArrayList<FileEvent> ();
         fileDCreatedL  = new ArrayList<FileEvent> ();

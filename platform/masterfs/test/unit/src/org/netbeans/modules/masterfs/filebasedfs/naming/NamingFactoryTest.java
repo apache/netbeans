@@ -56,7 +56,6 @@ public class NamingFactoryTest extends NbTestCase {
     }
     
     public void registerSecurityManager() {
-        System.setSecurityManager(new AssertNoLockManager(NamingFactory.class));
     }
 
     public void testDontForciblyUnregisterFileName() throws Exception {

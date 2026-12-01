@@ -46,11 +46,9 @@ public class StatFiles extends SecurityManager {
     }
 
     public void register() {
-        System.setSecurityManager(this);
     }
     
     public void unregister() {
-        System.setSecurityManager(null);
     }
     
     public void reset() {

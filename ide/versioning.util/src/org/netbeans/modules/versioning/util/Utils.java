@@ -1052,7 +1052,7 @@ public final class Utils {
     public static void logVCSClientEvent(String vcs, String client) {
         String key = "USG_VCS_CLIENT"  + vcs;
         if (checkMetricsKey(key)) return;
-        LogRecord rec = new LogRecord(Level.INFO, "USG_VCS_CLIENT");
+        LogRecord rec = new LogRecord(Level.FINE, "USG_VCS_CLIENT");
         rec.setParameters(new Object[] { vcs, client });
         rec.setLoggerName(METRICS_LOG.getName());
         METRICS_LOG.log(rec);
@@ -1068,7 +1068,7 @@ public final class Utils {
         String repositoryIdent = getKnownRepositoryFor(repositoryUrl);
         String key = "USG_VCS_REPOSITORY" + vcs + repositoryIdent; //NOI18N
         if (checkMetricsKey(key)) return;
-        LogRecord rec = new LogRecord(Level.INFO, "USG_VCS_REPOSITORY"); //NOI18N
+        LogRecord rec = new LogRecord(Level.FINE, "USG_VCS_REPOSITORY"); //NOI18N
         rec.setParameters(new Object[] { vcs, repositoryIdent });
         rec.setLoggerName(METRICS_LOG.getName());
         METRICS_LOG.log(rec);
@@ -1082,7 +1082,7 @@ public final class Utils {
     public static void logVCSActionEvent(String vcs) {
         String key = "USG_VCS_ACTION"  + vcs;
         if (checkMetricsKey(key)) return;
-        LogRecord rec = new LogRecord(Level.INFO, "USG_VCS_ACTION");
+        LogRecord rec = new LogRecord(Level.FINE, "USG_VCS_ACTION");
         rec.setParameters(new Object[] { vcs });
         rec.setLoggerName(METRICS_LOG.getName());
         METRICS_LOG.log(rec);
@@ -1104,7 +1104,7 @@ public final class Utils {
         if (command == null) {
             command = "UNKNOWN"; //NOI18N
         }
-        LogRecord rec = new LogRecord(Level.INFO, "USG_VCS_CMD"); //NOI18N
+        LogRecord rec = new LogRecord(Level.FINE, "USG_VCS_CMD"); //NOI18N
         String cmdType = external ? "EXTERNAL" : "INTERNAL";
         rec.setResourceBundle(NbBundle.getBundle(Utils.class));
         rec.setResourceBundleName(Utils.class.getPackage().getName() + ".Bundle"); //NOI18N

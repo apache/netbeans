@@ -740,10 +740,8 @@ public class APTUtils implements ChangeListener, PropertyChangeListener {
             "javax.lang.model.",
             "javax.tools.",
             "com.sun.source.",
-            "com.sun.tools.classfile.",
             "com.sun.tools.javac.",
-            "com.sun.tools.doclint.",
-            "com.sun.tools.javap."
+            "com.sun.tools.doclint."
     );
 
     private static final class BypassOpenIDEUtilClassLoader extends ClassLoader {

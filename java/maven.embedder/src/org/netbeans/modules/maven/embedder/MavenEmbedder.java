@@ -37,17 +37,18 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.apache.maven.DefaultMaven;
 import org.apache.maven.Maven;
+import org.apache.maven.RepositoryUtils;
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.InvalidRepositoryException;
+import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.artifact.handler.manager.ArtifactHandlerManager;
 import org.apache.maven.artifact.repository.ArtifactRepository;
-import org.apache.maven.artifact.repository.ArtifactRepositoryFactory;
 import org.apache.maven.artifact.repository.ArtifactRepositoryPolicy;
+import org.apache.maven.artifact.repository.LegacyLocalRepositoryManager;
 import org.apache.maven.artifact.repository.layout.DefaultRepositoryLayout;
 import org.apache.maven.artifact.resolver.ArtifactNotFoundException;
 import org.apache.maven.artifact.resolver.ArtifactResolutionException;
-import org.apache.maven.artifact.resolver.ArtifactResolutionRequest;
-import org.apache.maven.artifact.resolver.ArtifactResolutionResult;
-import org.apache.maven.artifact.resolver.ArtifactResolver;
+import org.apache.maven.artifact.versioning.VersionRange;
+import org.apache.maven.bridge.MavenRepositorySystem;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenExecutionRequest;
@@ -70,7 +71,6 @@ import org.apache.maven.project.ProjectBuilder;
 import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
 import org.apache.maven.project.ProjectBuildingResult;
-import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Proxy;
 import org.apache.maven.settings.Repository;
@@ -98,11 +98,15 @@ import org.openide.util.Exceptions;
 import org.openide.util.BaseUtilities;
 import org.eclipse.aether.repository.Authentication;
 import org.eclipse.aether.DefaultRepositorySystemSession;
+import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.impl.VersionResolver;
 import org.eclipse.aether.internal.impl.EnhancedLocalRepositoryManagerFactory;
 import org.eclipse.aether.repository.LocalRepository;
+import org.eclipse.aether.repository.LocalRepositoryManager;
 import org.eclipse.aether.repository.NoLocalRepositoryManagerException;
+import org.eclipse.aether.resolution.ArtifactRequest;
+import org.eclipse.aether.resolution.ArtifactResult;
 import org.eclipse.aether.util.repository.AuthenticationBuilder;
 import org.eclipse.aether.util.repository.DefaultAuthenticationSelector;
 import org.eclipse.aether.util.repository.DefaultMirrorSelector;
@@ -116,10 +120,14 @@ import org.netbeans.modules.maven.embedder.impl.NbVersionResolver2;
 public final class MavenEmbedder {
 
     private static final Logger LOG = Logger.getLogger(MavenEmbedder.class.getName());
+    private static final String LOCAL_REPO_ID = "local";
+    private static final File DEFAULT_USER_LOCAL_REPOSITORY = new File(new File(System.getProperty("user.home"), ".m2"), "repository");
     private final PlexusContainer plexus;
     private final DefaultMaven maven;
     private final ProjectBuilder projectBuilder;
-    private final RepositorySystem repositorySystem;
+    private final MavenRepositorySystem mavenRepositorySystem;
+    private final ArtifactHandlerManager artifactHandlerManager;
+    private final RepositorySystem resolverSystem;
     private final MavenExecutionRequestPopulator populator;
     private final SettingsBuilder settingsBuilder;
     private final EmbedderConfiguration embedderConfiguration;
@@ -135,7 +143,9 @@ public final class MavenEmbedder {
         plexus = configuration.getContainer();
         this.maven = (DefaultMaven) plexus.lookup(Maven.class);
         this.projectBuilder = plexus.lookup(ProjectBuilder.class);
-        this.repositorySystem = plexus.lookup(RepositorySystem.class);
+        this.mavenRepositorySystem = plexus.lookup(MavenRepositorySystem.class);
+        this.artifactHandlerManager = plexus.lookup(ArtifactHandlerManager.class);
+        this.resolverSystem = plexus.lookup(RepositorySystem.class);
         this.settingsBuilder = plexus.lookup(SettingsBuilder.class);
         this.populator = plexus.lookup(MavenExecutionRequestPopulator.class);
         settingsDecrypter = plexus.lookup(SettingsDecrypter.class);
@@ -165,13 +175,27 @@ public final class MavenEmbedder {
     }
 
     public ArtifactRepository getLocalRepository() {
+        String localRepositoryPath = getSettings().getLocalRepository();
+        if (localRepositoryPath != null) {
+            return createLocalRepository(FileUtil.normalizeFile(new File(localRepositoryPath)));
+        }
+        return createLocalRepository(DEFAULT_USER_LOCAL_REPOSITORY);
+    }
+
+    private ArtifactRepository createLocalRepository(File localRepository) {
         try {
-            String localRepositoryPath = getSettings().getLocalRepository();
-            if (localRepositoryPath != null) {
-                return repositorySystem.createLocalRepository(FileUtil.normalizeFile(new File(localRepositoryPath)));
-            }
-            return repositorySystem.createDefaultLocalRepository();
-        } catch (InvalidRepositoryException ex) {
+            // same arguments as MavenRepositorySystem.createLocalRepository, which ignores its request parameter
+            return mavenRepositorySystem.createRepository(
+                    "file://" + localRepository.toURI().getRawPath(),
+                    LOCAL_REPO_ID,
+                    true,
+                    ArtifactRepositoryPolicy.UPDATE_POLICY_ALWAYS,
+                    true,
+                    ArtifactRepositoryPolicy.UPDATE_POLICY_ALWAYS,
+                    ArtifactRepositoryPolicy.CHECKSUM_POLICY_IGNORE);
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
             // can't happen
             throw new IllegalStateException(ex);
         }
@@ -217,7 +241,7 @@ public final class MavenEmbedder {
             //now update the UNOWNED marker for FOQ at root of the local repository.
             String localRep = settings.getLocalRepository();
             if (localRep == null) {
-                localRep = RepositorySystem.defaultUserLocalRepository.getAbsolutePath();
+                localRep = DEFAULT_USER_LOCAL_REPOSITORY.getAbsolutePath();
             }
             URI localRepU = BaseUtilities.toURI(FileUtil.normalizeFile(new File(localRep)));
             synchronized (lastLocalRepositoryLock) {
@@ -358,19 +382,29 @@ public final class MavenEmbedder {
     }
 
     public Artifact createArtifactWithClassifier(@NonNull String groupId, @NonNull String artifactId, @NonNull String version, String type, String classifier) {
-        return repositorySystem.createArtifactWithClassifier(groupId, artifactId, version, type, classifier);
+        return newArtifact(groupId, artifactId, version, null, type, classifier);
     }
 
     public Artifact createArtifact(@NonNull String groupId, @NonNull String artifactId, @NonNull String version, @NonNull String packaging) {
-         return repositorySystem.createArtifact(groupId,  artifactId,  version,  packaging);
+         return newArtifact(groupId, artifactId, version, null, packaging, null);
     }
 
     public Artifact createArtifact(@NonNull String groupId, @NonNull String artifactId, @NonNull String version, String scope, String type) {
-         return repositorySystem.createArtifact( groupId,  artifactId,  version,   scope,  type);
+         return newArtifact(groupId, artifactId, version, scope, type, null);
     }
 
     public Artifact createProjectArtifact(@NonNull String groupId, @NonNull String artifactId, @NonNull String version) {
-        return repositorySystem.createProjectArtifact(groupId, artifactId, version);
+        return newArtifact(groupId, artifactId, version, null, "pom", null);
+    }
+
+    /**
+     * Builds the artifact the way the former legacy artifact factory did: the version becomes a fixed
+     * {@link VersionRange}, the handler comes from the type, and the scope is used as given.
+     */
+    private Artifact newArtifact(String groupId, String artifactId, String version, String scope, String type, String classifier) {
+        VersionRange versionRange = version != null ? VersionRange.createFromVersion(version) : null;
+        return new DefaultArtifact(groupId, artifactId, versionRange, scope, type, classifier,
+                artifactHandlerManager.getArtifactHandler(type), false);
     }
     
     
@@ -382,11 +416,18 @@ public final class MavenEmbedder {
      */
     public ArtifactRepository createRemoteRepository(String url, String id) {
         setUpLegacySupport();
-        ArtifactRepositoryFactory fact = lookupComponent(ArtifactRepositoryFactory.class);
-        assert fact!=null : "ArtifactRepositoryFactory component not found in maven";
         ArtifactRepositoryPolicy snapshotsPolicy = new ArtifactRepositoryPolicy(true, ArtifactRepositoryPolicy.UPDATE_POLICY_ALWAYS, ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN);
         ArtifactRepositoryPolicy releasesPolicy = new ArtifactRepositoryPolicy(true, ArtifactRepositoryPolicy.UPDATE_POLICY_ALWAYS, ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN);
-        return fact.createArtifactRepository(id, url, new DefaultRepositoryLayout(), snapshotsPolicy, releasesPolicy);
+        ArtifactRepository repository = MavenRepositorySystem.createArtifactRepository(id, url, new DefaultRepositoryLayout(), snapshotsPolicy, releasesPolicy);
+        // inject mirror, proxy and authentication from the session, as the former legacy repository factory did
+        RepositorySystemSession session = lookupComponent(LegacySupport.class).getRepositorySession();
+        if (session != null && !LOCAL_REPO_ID.equals(repository.getId())) {
+            List<ArtifactRepository> repositories = Collections.singletonList(repository);
+            mavenRepositorySystem.injectMirror(session, repositories);
+            mavenRepositorySystem.injectProxy(session, repositories);
+            mavenRepositorySystem.injectAuthentication(session, repositories);
+        }
+        return repository;
     }
     
 
@@ -403,17 +444,14 @@ public final class MavenEmbedder {
     @Deprecated(forRemoval = true)
     public void resolve(Artifact sources, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository) throws ArtifactResolutionException, ArtifactNotFoundException {
         setUpLegacySupport();
-        ArtifactResolutionRequest req = new ArtifactResolutionRequest();
-        req.setLocalRepository(localRepository);
-        req.setRemoteRepositories(remoteRepositories);
-        req.setArtifact(sources);
-        req.setOffline(isOffline());
-        ArtifactResolutionResult result = repositorySystem.resolve(req);
-        normalizePath(sources);
-        // XXX check result for exceptions and throw them now?
-        for (Exception ex : result.getExceptions()) {
+        try {
+            resolveWithResolver(sources, remoteRepositories, localRepository);
+        } catch (ArtifactNotFoundException ex) {
+            // not reported, as before
+        } catch (ArtifactResolutionException ex) {
             LOG.log(Level.FINE, null, ex);
         }
+        normalizePath(sources);
     }
     
     /**
@@ -435,8 +473,62 @@ public final class MavenEmbedder {
         // even in ArtifactResolutionResult: resolve(ArtifactResolutionRequest request) catches the exception and
         // swallows ArtifactNotFoundException.
         // The existing calling code that handles these exception cannot work, in fact, when using resolve(ArtifactResolutionRequest request) API.
-        lookupComponent(ArtifactResolver.class).resolveAlways(toResolve, remoteRepositories, localRepository);
+        resolveWithResolver(toResolve, remoteRepositories, localRepository);
         normalizePath(toResolve);
+    }
+
+    /**
+     * Resolves the artifact with Maven Resolver, in the way the former legacy artifact resolver did, using the
+     * session set up by {@link #setUpLegacySupport}. Does not force an update: the legacy
+     * {@code resolveAlways} did the same as its plain {@code resolve}.
+     */
+    private void resolveWithResolver(Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository) throws ArtifactResolutionException, ArtifactNotFoundException {
+        RepositorySystemSession session = LegacyLocalRepositoryManager.overlay(
+                localRepository, lookupComponent(LegacySupport.class).getRepositorySession(), resolverSystem);
+        if (artifact == null) {
+            return;
+        }
+        if (Artifact.SCOPE_SYSTEM.equals(artifact.getScope())) {
+            File systemFile = artifact.getFile();
+            if (systemFile == null) {
+                throw new ArtifactNotFoundException("System artifact: " + artifact + " has no file attached", artifact);
+            }
+            if (!systemFile.exists()) {
+                throw new ArtifactNotFoundException("System artifact: " + artifact + " not found in path: " + systemFile, artifact);
+            }
+            if (!systemFile.isFile()) {
+                throw new ArtifactNotFoundException("System artifact: " + artifact + " is not a file: " + systemFile, artifact);
+            }
+            artifact.setResolved(true);
+            return;
+        }
+        if (artifact.isResolved()) {
+            return;
+        }
+        ArtifactResult result;
+        try {
+            ArtifactRequest artifactRequest = new ArtifactRequest();
+            artifactRequest.setArtifact(RepositoryUtils.toArtifact(artifact));
+            artifactRequest.setRepositories(RepositoryUtils.toRepos(remoteRepositories));
+
+            // Maven 2.x quirk: an artifact always points at the local repo, regardless whether resolved or not
+            LocalRepositoryManager lrm = session.getLocalRepositoryManager();
+            String path = lrm.getPathForLocalArtifact(artifactRequest.getArtifact());
+            artifact.setFile(new File(lrm.getRepository().getBasedir(), path));
+
+            result = resolverSystem.resolveArtifact(session, artifactRequest);
+        } catch (org.eclipse.aether.resolution.ArtifactResolutionException ex) {
+            if (ex.getCause() instanceof org.eclipse.aether.transfer.ArtifactNotFoundException) {
+                // the public equivalent of the protected constructor that takes the artifact
+                throw new ArtifactNotFoundException(ex.getMessage(), artifact.getGroupId(), artifact.getArtifactId(),
+                        artifact.getVersion(), artifact.getType(), artifact.getClassifier(), remoteRepositories,
+                        artifact.getDownloadUrl(), artifact.getDependencyTrail(), ex);
+            }
+            throw new ArtifactResolutionException(ex.getMessage(), artifact, remoteRepositories, ex);
+        }
+        artifact.selectVersion(result.getArtifact().getVersion());
+        artifact.setFile(result.getArtifact().getFile());
+        artifact.setResolved(true);
     }
 
     //TODO possibly rename.. build sounds like something else..

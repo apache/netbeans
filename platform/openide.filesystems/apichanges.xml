@@ -25,6 +25,24 @@
         <apidef name="filesystems">Filesystems API</apidef>
     </apidefs>
     <changes>
+        <change id="fileobject.topath">
+            <api name="filesystems"/>
+            <summary>FileObject.toPath</summary>
+            <version major="9" minor="51"/>
+            <date day="10" month="12" year="2026"/>
+            <author login="jtulach"/>
+            <compatibility addition="yes" semantic="compatible" binary="incompatible">
+                The method is introduced as <code>final</code> to enforce
+                its compatibility guarantees. However adding a <code>final</code>
+                method into a subclassable class isn't 100% binary compatible.
+            </compatibility>
+            <description>
+                New <a href="@TOP@/org/openide/filesystems/FileObject.html#toPath()">FileObject.toPath()</a> method
+                is added to further straighten the relation of file object and
+                JDK's NIO <code>Path</code>.
+            </description>
+            <class name="FileObject" package="org.openide.filesystems"/>
+        </change>
         <change id="fileobject.outputstream.contract">
             <api name="filesystems"/>
             <summary>FileObject output streams truncate on open and reject writes after close</summary>

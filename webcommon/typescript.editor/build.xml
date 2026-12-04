@@ -23,9 +23,13 @@
     <description>Builds, tests, and runs the project org.netbeans.modules.typescript.editor</description>
     <import file="../../nbbuild/templates/projectized.xml"/>
     <target name="-release.files" depends="projectized.-release.files">
-        <mkdir dir="${cluster}/typescript-lsp/node_modules"/>
-        <unzip dest="${cluster}/typescript-lsp/node_modules">
-            <fileset dir="external" includes="*.zip" />
+        <mkdir dir="${cluster}/typescript-lsp/node_modules/typescript"/>
+        <mkdir dir="${cluster}/typescript-lsp/node_modules/typescript-language-server"/>
+        <unzip dest="${cluster}/typescript-lsp/node_modules/typescript" src="external/typescript-6.0.3-sources.jar">
+            <cutdirsmapper dirs="1"/>
+        </unzip>
+        <unzip dest="${cluster}/typescript-lsp/node_modules/typescript-language-server" src="external/typescript-language-server-6.1.0-sources.jar">
+            <cutdirsmapper dirs="1"/>
         </unzip>
     </target>
 </project>

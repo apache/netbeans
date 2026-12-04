@@ -131,11 +131,11 @@ public class WireIOTest extends TestCase {
     }
 
     private static WireIO createWireForSend(ByteArrayOutputStream bytes) throws IOException {
-        return new WireIO(null, new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+        return WireIO.create(null, new ByteArrayInputStream(bytes.toByteArray()));
     }
 
     private static WireIO createWireForResponse(ByteArrayOutputStream bytes) throws IOException {
-        return new WireIO(new ObjectOutputStream(bytes), null);
+        return WireIO.create(bytes, null);
     }
 
     private Object roundTripSimpleResponse(boolean yes, String errorMessage) throws IOException {

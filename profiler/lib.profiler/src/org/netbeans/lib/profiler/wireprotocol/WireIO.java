@@ -20,8 +20,10 @@
 package org.netbeans.lib.profiler.wireprotocol;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.OutputStream;
 
 
 /**
@@ -53,10 +55,18 @@ public class WireIO {
 
     //~ Constructors -------------------------------------------------------------------------------------------------------------
 
-    public WireIO(ObjectOutputStream pout, ObjectInputStream pin) {
+    private WireIO(ObjectOutputStream pout, ObjectInputStream pin) {
         out = pout;
         in = pin;
     }
+
+
+    public static WireIO create(OutputStream outputStream, InputStream inputStream) throws IOException {
+        ObjectOutputStream oos = outputStream == null ? null : new ObjectOutputStream(outputStream);
+        ObjectInputStream ois = inputStream == null ? null : new ObjectInputStream(inputStream);
+        return new WireIO(oos, ois);
+    }
+
 
     //~ Methods ------------------------------------------------------------------------------------------------------------------
 
@@ -347,5 +357,14 @@ public class WireIO {
 
     public long wasAlive() {
         return wasAlive;
+    }
+
+    public void close() throws IOException {
+        if (in != null) {
+            in.close();
+        }
+        if (out != null) {
+            out.close();
+        }
     }
 }

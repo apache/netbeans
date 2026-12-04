@@ -1485,8 +1485,13 @@ public class ServerTest extends NbTestCase {
         LanguageServer server = serverLauncher.getRemoteProxy();
         InitializeParams initParams = new InitializeParams();
         // options as another editor's client would send them: no nbcodeCapabilities
-        initParams.setInitializationOptions(new JsonParser().parse(
-                "{ settings: { java: { format: { enabled: true } } } }").getAsJsonObject());
+        initParams.setInitializationOptions(JsonParser.parseString("""
+        { settings: {
+            java: {
+             format: { enabled: true }
+            }
+        } }
+        """).getAsJsonObject());
         initParams.setRootUri(toURI(getWorkDir()));
         InitializeResult result = server.initialize(initParams).get();
         assertNotNull(result);

@@ -988,6 +988,9 @@ jobs:
         if: ${{ matrix.java == '21' || matrix.java == '25' }}
         run: ant $OPTS -f java/gradle.dependencies test
 
+      - name: java/bld
+        run: ant $OPTS -f java/bld test
+
       # TODO next are JDK 25 incompatibe steps
       - name: java/java.mx.project
         if: ${{ matrix.java == '21' }}

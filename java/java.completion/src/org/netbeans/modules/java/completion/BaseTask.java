@@ -599,11 +599,19 @@ abstract class BaseTask extends UserTask {
             String initText = controller.getText().substring(initPos, upToOffset ? offset : (int) sourcePositions.getEndPosition(tree));
             if (initText.length() > 0) {
                 final SourcePositions[] sp = new SourcePositions[1];
-                final AssignmentTree assign = (AssignmentTree) tu.parseExpression(((VariableTree) parent).getName() + " = " + initText, sp);
-                int compensationOffset = (int) (-sp[0].getStartPosition(assign.getExpression()));
+                String requiredArrayType;
+                if (tree.getKind() == Kind.NEW_ARRAY && ((NewArrayTree) tree).getType() == null) {
+                    TreePath varTypePath = new TreePath(path.getParentPath(), ((VariableTree) parent).getType());
+                    requiredArrayType = "new " + controller.getTypeUtilities().getTypeName(controller.getTrees().getTypeMirror(varTypePath), TypeUtilities.TypeNameOptions.PRINT_FQN);
+                } else {
+                    requiredArrayType = "";
+                }
+                String assignmentPrefix = ((VariableTree) parent).getName() + " = " + requiredArrayType;
+                final AssignmentTree assign = (AssignmentTree) tu.parseExpression(assignmentPrefix + initText, sp);
+                int compensationOffset = -assignmentPrefix.length();
                 sourcePositions = new SourcePositionsImpl(assign, sourcePositions, sp[0], initPos, upToOffset ? offset : -1, compensationOffset);
                 path = tu.pathFor(new TreePath(pPath, assign), offset, sourcePositions);
-                if (upToOffset && sp[0].getEndPosition(assign.getExpression()) + initPos > offset) {
+                if (upToOffset && sp[0].getEndPosition(assign.getExpression()) + compensationOffset + initPos > offset) {
                     scope = tu.reattributeTreeTo(assign, scope, path.getLeaf());
                 } else {
                     tu.reattributeTree(assign, scope);

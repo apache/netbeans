@@ -42,10 +42,8 @@ public class NbCodeClientCapabilitiesTest extends NbTestCase {
 
     @Test
     public void testNoInitializeParams() {
-        final NbCodeClientCapabilities caps = NbCodeClientCapabilities.get(null);
-        assertNotNull("Always getting the defaults", caps);
-        assertDefaults(caps);
-        assertNotNull("Official capabilities are never null", caps.getClientCapabilities());
+        NbCodeClientCapabilities caps = NbCodeClientCapabilities.get(null);
+        assertNull("No the defaults for no initialize params", caps);
     }
 
     @Test

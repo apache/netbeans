@@ -112,29 +112,33 @@ public class WireIOTest extends TestCase {
 
     private Object roundTripSimpleCommand(int type) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        new WireIO(new DataOutputStream(bytes), null).sendSimpleCommand(type);
-        return new WireIO(null, new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())))
-                .receiveCommandOrResponse();
+        createWireForResponse(bytes).sendSimpleCommand(type);
+        return createWireForSend(bytes).receiveCommandOrResponse();
     }
 
     private Object roundTripComplexCommand(Command command) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        new WireIO(new DataOutputStream(bytes), null).sendComplexCommand(command);
-        return new WireIO(null, new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())))
-                .receiveCommandOrResponse();
+        createWireForResponse(bytes).sendComplexCommand(command);
+        return createWireForSend(bytes).receiveCommandOrResponse();
     }
 
     private Object roundTripComplexResponse(Response response) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        new WireIO(new DataOutputStream(bytes), null).sendComplexResponse(response);
-        return new WireIO(null, new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())))
-                .receiveCommandOrResponse();
+        createWireForResponse(bytes).sendComplexResponse(response);
+        return createWireForSend(bytes).receiveCommandOrResponse();
+    }
+
+    private static WireIO createWireForSend(ByteArrayOutputStream bytes) {
+        return new WireIO(null, new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+    }
+
+    private static WireIO createWireForResponse(ByteArrayOutputStream bytes) {
+        return new WireIO(new DataOutputStream(bytes), null);
     }
 
     private Object roundTripSimpleResponse(boolean yes, String errorMessage) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        new WireIO(new DataOutputStream(bytes), null).sendSimpleResponse(yes, errorMessage);
-        return new WireIO(null, new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())))
-                .receiveCommandOrResponse();
+        createWireForResponse(bytes).sendSimpleResponse(yes, errorMessage);
+        return createWireForSend(bytes).receiveCommandOrResponse();
     }
 }

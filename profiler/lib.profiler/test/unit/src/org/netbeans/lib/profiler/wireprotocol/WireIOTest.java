@@ -21,13 +21,14 @@ package org.netbeans.lib.profiler.wireprotocol;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Date;
+import java.lang.management.ManagementFactory;
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
+import javax.management.openmbean.CompositeData;
 import junit.framework.TestCase;
 import org.netbeans.lib.profiler.global.CommonConstants;
-import org.netbeans.lib.profiler.server.system.ThreadDump;
 
 public class WireIOTest extends TestCase {
 
@@ -144,7 +145,17 @@ public class WireIOTest extends TestCase {
     }
 
     private static ThreadDumpResponse createThreadDumpResponse() {
-        ThreadDump.initialize(false);
-        return new ThreadDumpResponse(false, new Date(27), ThreadDump.takeThreadDump());
+        try {
+            MBeanServer server = ManagementFactory.getPlatformMBeanServer();
+            ObjectName threading = new ObjectName(ManagementFactory.THREAD_MXBEAN_NAME);
+            CompositeData[] threads = (CompositeData[]) server.invoke(
+                    threading,
+                    "getThreadInfo",
+                    new Object[] { new long[] { Thread.currentThread().getId() }, Integer.MAX_VALUE },
+                    new String[] { "[J", "int" });
+            return new ThreadDumpResponse(false, new Date(27), threads);
+        } catch (Exception ex) {
+            throw new AssertionError(ex);
+        }
     }
 }

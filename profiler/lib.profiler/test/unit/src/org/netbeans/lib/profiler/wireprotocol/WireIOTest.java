@@ -24,9 +24,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.util.Date;
+import java.lang.management.ManagementFactory;
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
+import javax.management.openmbean.CompositeData;
 import junit.framework.TestCase;
 import org.netbeans.lib.profiler.global.CommonConstants;
 
@@ -94,7 +96,7 @@ public class WireIOTest extends TestCase {
             new GetClassIdResponse(true, 21),
             new HeapHistogramResponse(new Date(22), new String[] { "name" }, new int[] { 23 },
                                       new int[] { 24 }, new long[] { 25 }, new long[] { 26 }),
-            new ThreadDumpResponse(true, new Date(27), new Object[0]),
+            createThreadDumpResponse(),
             new GetClassFileBytesResponse(new byte[][] { { 28 } })
         };
 
@@ -142,5 +144,20 @@ public class WireIOTest extends TestCase {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         createWireForResponse(bytes).sendSimpleResponse(yes, errorMessage);
         return createWireForSend(bytes).receiveCommandOrResponse();
+    }
+
+    private static ThreadDumpResponse createThreadDumpResponse() {
+        try {
+            MBeanServer server = ManagementFactory.getPlatformMBeanServer();
+            ObjectName threading = new ObjectName(ManagementFactory.THREAD_MXBEAN_NAME);
+            CompositeData[] threads = (CompositeData[]) server.invoke(
+                    threading,
+                    "getThreadInfo",
+                    new Object[] { new long[] { Thread.currentThread().getId() }, Integer.MAX_VALUE },
+                    new String[] { "[J", "int" });
+            return new ThreadDumpResponse(false, new Date(27), threads);
+        } catch (Exception ex) {
+            throw new AssertionError(ex);
+        }
     }
 }

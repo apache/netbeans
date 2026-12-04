@@ -19,12 +19,15 @@
 package org.netbeans.modules.java.hints;
 
 import java.util.prefs.Preferences;
-import org.netbeans.api.editor.mimelookup.MimeLookup;
+import javax.swing.text.Document;
 import org.netbeans.junit.NbTestCase;
-import org.netbeans.modules.editor.java.JavaKit;
+import org.netbeans.modules.editor.indent.spi.CodeStylePreferences;
 import org.netbeans.modules.java.hints.test.api.HintTest;
 import org.netbeans.modules.java.ui.FmtOptions;
+import org.openide.filesystems.FileObject;
 import org.openide.util.NbBundle;
+import org.openide.util.NbPreferences;
+import org.openide.util.lookup.ServiceProvider;
 
 /**
  * @author mbien
@@ -35,13 +38,21 @@ public class OrganizeMembersTest extends NbTestCase {
         super(name);
     }
     
+    private static Preferences codeStylePrefs; //XXX: does not allow parallel test execution
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();
-        HintTest.create(); // initializes lookup (stolen from bugs.TinyTest)
-        MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE)
-                  .lookup(Preferences.class)
-                  .putBoolean(FmtOptions.sortMembersInGroups, true);
+        HintTest.create();
+        codeStylePrefs = NbPreferences.root().node("test/java/organizemembers/codestyle");
+        codeStylePrefs.clear();
+        codeStylePrefs.putBoolean(FmtOptions.sortMembersInGroups, true);
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        codeStylePrefs = null;
+        super.tearDown();
     }
 
     @Override
@@ -128,6 +139,16 @@ public class OrganizeMembersTest extends NbTestCase {
                 }
                 """
             );
+    }
+
+    @ServiceProvider(service=CodeStylePreferences.Provider.class)
+    public static final class CodeStyleProvider implements CodeStylePreferences.Provider {
+        @Override public Preferences forFile(FileObject file, String mimeType) {
+            return codeStylePrefs;
+        }
+        @Override public Preferences forDocument(Document doc, String mimeType) {
+            return codeStylePrefs;
+        }
     }
 
 }

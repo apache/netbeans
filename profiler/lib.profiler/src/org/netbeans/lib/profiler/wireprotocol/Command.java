@@ -19,8 +19,6 @@
 
 package org.netbeans.lib.profiler.wireprotocol;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -215,9 +213,9 @@ public class Command {
         this.type = type;
     }
 
-    void readObject(DataInputStream in) throws IOException {
+    void readObject(ObjectInputStream in) throws IOException {
     }
 
-    void writeObject(DataOutputStream out) throws IOException {
+    void writeObject(ObjectOutputStream out) throws IOException {
     }
 }

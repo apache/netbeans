@@ -24,6 +24,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.Date;
 import junit.framework.TestCase;
 import org.netbeans.lib.profiler.global.CommonConstants;
@@ -128,12 +130,12 @@ public class WireIOTest extends TestCase {
         return createWireForSend(bytes).receiveCommandOrResponse();
     }
 
-    private static WireIO createWireForSend(ByteArrayOutputStream bytes) {
-        return new WireIO(null, new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
+    private static WireIO createWireForSend(ByteArrayOutputStream bytes) throws IOException {
+        return new WireIO(null, new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())));
     }
 
-    private static WireIO createWireForResponse(ByteArrayOutputStream bytes) {
-        return new WireIO(new DataOutputStream(bytes), null);
+    private static WireIO createWireForResponse(ByteArrayOutputStream bytes) throws IOException {
+        return new WireIO(new ObjectOutputStream(bytes), null);
     }
 
     private Object roundTripSimpleResponse(boolean yes, String errorMessage) throws IOException {

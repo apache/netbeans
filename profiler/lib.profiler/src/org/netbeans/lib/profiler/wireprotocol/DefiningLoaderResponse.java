@@ -19,8 +19,6 @@
 
 package org.netbeans.lib.profiler.wireprotocol;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -65,11 +63,11 @@ public class DefiningLoaderResponse extends Response {
         return "DefiningLoaderResponse, loaderId: " + loaderId + ", " + super.toString(); // NOI18N
     }
 
-    void readObject(DataInputStream in) throws IOException {
+    void readObject(ObjectInputStream in) throws IOException {
         loaderId = in.readInt();
     }
 
-    void writeObject(DataOutputStream out) throws IOException {
+    void writeObject(ObjectOutputStream out) throws IOException {
         out.writeInt(loaderId);
     }
 }

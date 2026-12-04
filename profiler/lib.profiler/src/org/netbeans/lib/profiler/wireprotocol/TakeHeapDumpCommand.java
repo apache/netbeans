@@ -19,8 +19,6 @@
 
 package org.netbeans.lib.profiler.wireprotocol;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -58,11 +56,11 @@ public class TakeHeapDumpCommand extends Command {
         return super.toString() + ", outputFile: " + outputFile; // NOI18N
     }
 
-    void readObject(DataInputStream in) throws IOException {
+    void readObject(ObjectInputStream in) throws IOException {
         outputFile = in.readUTF();
     }
 
-    void writeObject(DataOutputStream out) throws IOException {
+    void writeObject(ObjectOutputStream out) throws IOException {
         out.writeUTF(outputFile);
     }
 }

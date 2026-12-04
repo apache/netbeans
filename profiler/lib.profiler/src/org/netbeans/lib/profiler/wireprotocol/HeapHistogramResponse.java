@@ -19,8 +19,6 @@
 
 package org.netbeans.lib.profiler.wireprotocol;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -83,7 +81,7 @@ public class HeapHistogramResponse extends Response {
         return bytes;
     }
 
-    void readObject(DataInputStream in) throws IOException {
+    void readObject(ObjectInputStream in) throws IOException {
         long t = in.readLong();
         time = new Date(t);
         int len = in.readInt();
@@ -113,7 +111,7 @@ public class HeapHistogramResponse extends Response {
         }
     }
 
-    void writeObject(DataOutputStream out) throws IOException {
+    void writeObject(ObjectOutputStream out) throws IOException {
         out.writeLong(time.getTime());
         out.writeInt(newNames.length);
         for (int i = 0; i < newNames.length; i++) {

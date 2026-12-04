@@ -19,8 +19,6 @@
 
 package org.netbeans.lib.profiler.wireprotocol;
 
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -84,7 +82,7 @@ public class ClassLoadedCommand extends Command {
                + ((classFileBytes == null) ? "null" : ("" + classFileBytes.length)); // NOI18N
     }
 
-    void readObject(DataInputStream in) throws IOException {
+    void readObject(ObjectInputStream in) throws IOException {
         className = in.readUTF();
         thisAndParentLoaderData = new int[3];
 
@@ -104,7 +102,7 @@ public class ClassLoadedCommand extends Command {
         threadInCallGraph = in.readBoolean();
     }
 
-    void writeObject(DataOutputStream out) throws IOException {
+    void writeObject(ObjectOutputStream out) throws IOException {
         out.writeUTF(className);
 
         for (int i = 0; i < 3; i++) {

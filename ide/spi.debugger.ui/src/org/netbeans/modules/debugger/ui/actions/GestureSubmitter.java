@@ -54,7 +54,7 @@ class GestureSubmitter {
     }
 
     private static void log(String type, List<String> params) {
-        LogRecord record = new LogRecord(Level.INFO, type);
+        LogRecord record = new LogRecord(Level.FINE, type);
         record.setResourceBundle(NbBundle.getBundle(GestureSubmitter.class));
         record.setResourceBundleName(GestureSubmitter.class.getPackage().getName() + ".Bundle"); // NOI18N
         record.setLoggerName(USG_LOGGER.getName());

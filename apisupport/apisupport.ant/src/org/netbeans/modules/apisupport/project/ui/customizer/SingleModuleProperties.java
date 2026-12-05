@@ -1048,7 +1048,7 @@ public final class SingleModuleProperties extends ModuleProperties {
             return;
         }
 
-        LogRecord rec = new LogRecord(Level.CONFIG, msg);
+        LogRecord rec = new LogRecord(Level.FINE, msg);
         rec.setParameters(cnbs.toArray(new String[0]));
         rec.setResourceBundleName(SingleModuleProperties.class.getPackage().getName() + ".Bundle"); // NOI18N
         rec.setResourceBundle(NbBundle.getBundle(SingleModuleProperties.class));

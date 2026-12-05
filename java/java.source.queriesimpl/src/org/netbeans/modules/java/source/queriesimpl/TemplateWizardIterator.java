@@ -108,7 +108,7 @@ class TemplateWizardIterator implements WizardDescriptor.AsynchronousInstantiati
         FileObject template = set.iterator().next();
         if (wiz instanceof TemplateWizard) {
             Logger logger = Logger.getLogger("org.netbeans.ui.metrics.form"); // NOI18N
-            LogRecord rec = new LogRecord(Level.INFO, "USG_FORM_CREATED"); // NOI18N
+            LogRecord rec = new LogRecord(Level.FINE, "USG_FORM_CREATED"); // NOI18N
             rec.setLoggerName(logger.getName());
             rec.setParameters(new Object[] { ((TemplateWizard)wiz).getTemplate().getName() });
             logger.log(rec);

@@ -50,7 +50,7 @@ public class Installer implements Runnable {
     public void run() {
         for (Map.Entry<String,Integer> entry : mimeTypes.entrySet()) {
             Logger logger = Logger.getLogger("org.netbeans.ui.metrics.editor"); //NOI18N
-            LogRecord rec = new LogRecord(Level.INFO, "USG_EDITOR_MIME_TYPE"); //NOI18N
+            LogRecord rec = new LogRecord(Level.FINE, "USG_EDITOR_MIME_TYPE"); //NOI18N
             rec.setParameters(new Object[] { entry.getKey(), entry.getValue() });
             rec.setLoggerName(logger.getName());
             logger.log(rec);

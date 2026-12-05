@@ -658,7 +658,7 @@ public class FormModel
             if (commit && undoRedoRecording && compoundEdit.isSignificant()) {
                 if (!formModifiedLogged) {
                     Logger logger = Logger.getLogger("org.netbeans.ui.metrics.form"); // NOI18N
-                    LogRecord rec = new LogRecord(Level.INFO, "USG_FORM_MODIFIED"); // NOI18N
+                    LogRecord rec = new LogRecord(Level.FINE, "USG_FORM_MODIFIED"); // NOI18N
                     rec.setLoggerName(logger.getName());
                     logger.log(rec);
                     formModifiedLogged = true;
@@ -1055,7 +1055,7 @@ public class FormModel
         if (undoRedoRecording && oldValue != newValue) {
             if (!bindingModifiedLogged) {
                 Logger logger = Logger.getLogger("org.netbeans.ui.metrics.form"); // NOI18N
-                LogRecord rec = new LogRecord(Level.INFO, "USG_FORM_BINDING_MODIFIED"); // NOI18N
+                LogRecord rec = new LogRecord(Level.FINE, "USG_FORM_BINDING_MODIFIED"); // NOI18N
                 rec.setLoggerName(logger.getName());
                 logger.log(rec);
                 bindingModifiedLogged = true;

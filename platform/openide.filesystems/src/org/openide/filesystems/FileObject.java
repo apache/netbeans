@@ -30,6 +30,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.Charset;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -47,6 +48,31 @@ import org.openide.util.Lookup.Result;
 /** This is the base for all implementations of file objects on a filesystem.
 * Provides basic information about the object (its name, parent,
 * whether it exists, etc.) and operations on it (move, delete, etc.).
+*
+* <h4>Relation to NIO's {@link Path}</h4>
+*
+* The original, late 90-ties, idea behind {@link FileObject} was to abstract
+* away from {@link File}'s direct representation of files on host operating system
+* filesystem only and provide a generic mechanism to represent files
+* inside of {@link JarFileSystem JAR archives}, {@link FileUtil#createMemoryFileSystem() memory},
+* {@link XMLFileSystem encoded in XML} and combined intrinsicly as
+* {@link MultiFileSystem sandwitch layers} (an idea later promoted by
+* <a href="https://docs.docker.com/engine/storage/drivers/overlayfs-driver/">Docker Overlay FS</a>).
+* At that time there was no such abstraction in the Java itself.
+* <p>
+* Such an abstraction appeared only years later in JDK7 with the introduction
+* of {@link Path}. Since then there was a <em>duality of abstractions</em>
+* where {@link FileObject} and the JDK's own file like abstraction co-existed
+* next to each other without a deeper integration. That's changed in version 9.50
+* of the FileSystem API with the {@link FileUtil#toPath} method being enhanced
+* to be able to convert <strong>any file object</strong> to {@link Path}.
+* There is a 1:1 relation between {@link FileObject} and {@link Path}
+* since then.
+* <p>
+* To further straighten the synergy between {@link FileObject} and {@link Path}
+* a highly visible method {@link #toPath()} has been added in version 9.51. Prefer
+* {@link #toPath()} whenever passing file object into Java NIO subsystem or
+* 3rd party libraries based on the NIO's {@link Path} concept.
 *
 * @author Jaroslav Tulach, Petr Hamernik, Ian Formanek
 */
@@ -1256,6 +1282,22 @@ public abstract class FileObject extends Object implements Serializable, Lookup.
     */
     public final URL toURL() {
         return computeURL();
+    }
+
+    /** Provides tight connection with {@link Path} concept. Each {@link FileObject}
+     * is capable to represent itself as the Java's <em>file like abstraction</em> -
+     * e.g. the {@link Path}. Such a path may represent use the underlaying
+     * implementation, if available, or it can be a <em>virtualized path implementation</em>
+     * fully delegating its opertions back to {@code this} file object.
+     * <p>
+     * The implementation of this method delegates to {@link FileUtil#toPath}.
+     *
+     * @return non-{@code null} instance of path equivalent for {@code this} file object
+     * @since 9.51
+     * @see FileUtil#toPath
+     */
+    public final Path toPath() {
+        return FileUtil.toPath(this);
     }
 
     URL computeURL() {

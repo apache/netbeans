@@ -116,6 +116,7 @@ import org.eclipse.lsp4j.Location;
 import org.eclipse.lsp4j.MarkupContent;
 import org.eclipse.lsp4j.MessageActionItem;
 import org.eclipse.lsp4j.MessageParams;
+import org.eclipse.lsp4j.MessageType;
 import org.eclipse.lsp4j.ParameterInformation;
 import org.eclipse.lsp4j.Position;
 import org.eclipse.lsp4j.ProgressParams;
@@ -1443,6 +1444,83 @@ public class ServerTest extends NbTestCase {
                 "\n" +
                 "This is constructor level Javadoc\n" +
                 "\n");
+    }
+
+    /**
+     * A plain LSP client, not the NetBeans VS Code extension, sends initialization
+     * options without the {@code nbcodeCapabilities} element. The server must
+     * initialize with the default NetBeans capabilities, report indexing through
+     * the standard window/showMessage (no status bar message support) and answer
+     * requests as usual.
+     */
+    public void testInitializeWithoutNbCodeCapabilities() throws Exception {
+        File src = new File(getWorkDir(), "Test.java");
+        src.getParentFile().mkdirs();
+        String code = """
+            /**
+             * Plain client Javadoc.
+             */
+            public class Test {
+                public static void main(String[] args) {
+                    Test t = new Test();
+                }
+            }
+            """;
+        try (Writer w = new FileWriter(src)) {
+            w.write(code);
+        }
+        FileUtil.refreshFor(getWorkDir());
+        CountDownLatch indexingComplete = new CountDownLatch(1);
+        List<MessageParams> shownMessages = Collections.synchronizedList(new ArrayList<>());
+        Launcher<LanguageServer> serverLauncher = createClientLauncherWithLogging(new LspClient() {
+            @Override
+            public void showMessage(MessageParams params) {
+                shownMessages.add(params);
+                if (Server.INDEXING_COMPLETED.equals(params.getMessage())) {
+                    indexingComplete.countDown();
+                }
+            }
+        }, client.getInputStream(), client.getOutputStream());
+        serverLauncher.startListening();
+        LanguageServer server = serverLauncher.getRemoteProxy();
+        InitializeParams initParams = new InitializeParams();
+        // options as another editor's client would send them: no nbcodeCapabilities
+        initParams.setInitializationOptions(JsonParser.parseString("""
+        { settings: {
+            java: {
+             format: { enabled: true }
+            }
+        } }
+        """).getAsJsonObject());
+        initParams.setRootUri(toURI(getWorkDir()));
+        InitializeResult result = server.initialize(initParams).get();
+        assertNotNull(result);
+        assertTrue(result.getCapabilities().getHoverProvider().isLeft() && result.getCapabilities().getHoverProvider().getLeft());
+        assertNotNull(result.getCapabilities().getCompletionProvider());
+        assertTrue("Indexing completion is announced to a plain client through window/showMessage",
+                   indexingComplete.await(2, TimeUnit.MINUTES));
+        MessageParams indexed = shownMessages.stream()
+                                             .filter(m -> Server.INDEXING_COMPLETED.equals(m.getMessage()))
+                                             .findFirst()
+                                             .get();
+        assertEquals(MessageType.Info, indexed.getType());
+        server.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(toURI(src), "java", 0, code)));
+        Hover hover = server.getTextDocumentService().hover(new HoverParams(new TextDocumentIdentifier(toURI(src)), new Position(5, 10))).get();
+        assertNotNull(hover);
+        assertTrue(hover.getContents().isRight());
+        MarkupContent content = hover.getContents().getRight();
+        assertEquals("markdown", content.getKind());
+        assertEquals("""
+            ```
+            public class Test
+            extends Object
+            ```
+
+            Plain client Javadoc.
+
+            """,
+            content.getValue()
+        );
     }
 
     public void testSignatureHelp() throws Exception {

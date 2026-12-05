@@ -22,6 +22,9 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import org.eclipse.lsp4j.ClientCapabilities;
 import org.eclipse.lsp4j.InitializeParams;
+import org.netbeans.api.annotations.common.CheckForNull;
+import org.netbeans.api.annotations.common.NonNull;
+import org.netbeans.api.annotations.common.NullAllowed;
 import org.netbeans.modules.java.lsp.server.Utils;
 
 /**
@@ -180,30 +183,40 @@ public final class NbCodeClientCapabilities {
     }
 
     private NbCodeClientCapabilities withCapabilities(ClientCapabilities caps) {
-        if (caps == null) {
-            caps = new ClientCapabilities();
+        if (caps != null) {
+            this.clientCaps = caps;
+        } else {
+            this.clientCaps = new ClientCapabilities();
         }
-        this.clientCaps = caps;
         return this;
     }
 
-    public static NbCodeClientCapabilities get(InitializeParams initParams) {
+    /**
+     * The NetBeans-specific client capabilities of an initialize request. A
+     * client that sends no {@code initializationOptions}, or options without a
+     * {@code nbcodeCapabilities} element (any plain LSP client), gets the
+     * defaults.
+     *
+     * @param initParams the initialize request's parameters or {@code null}
+     * @return the capabilities based on {@code initParams} or
+     *   {@code null} if the {@coe initParams} are {@code null}
+     */
+    @CheckForNull
+    public static NbCodeClientCapabilities get(@NullAllowed InitializeParams initParams) {
         if (initParams == null) {
             return null;
         }
-        Object ext = initParams.getInitializationOptions();
-        if (!(ext instanceof JsonElement)) {
-            return null;
-        }
-        InitializationExtendedCapabilities root = new GsonBuilder().
-                /*
-                    hypothetically needed for formatting options with Either type
-                registerTypeAdapterFactory(new EitherTypeAdapter.Factory()).
-                */
+        InitializationExtendedCapabilities root =  switch (initParams.getInitializationOptions()) {
+            case JsonElement jsonElement -> new GsonBuilder().
                 create().
-                fromJson((JsonElement)ext, InitializationExtendedCapabilities.class);
-        return root == null ? null : root.getNbcodeCapabilities().withCapabilities(initParams.getCapabilities());
-
+                fromJson(jsonElement, InitializationExtendedCapabilities.class);
+            case null, default -> null;
+        };
+        NbCodeClientCapabilities caps = root == null ? null : root.getNbcodeCapabilities();
+        if (caps == null) {
+            caps = new NbCodeClientCapabilities();
+        }
+        return caps.withCapabilities(initParams.getCapabilities());
     }
 
     public static NbCodeClientCapabilities find(UIContext ui) {

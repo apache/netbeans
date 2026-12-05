@@ -46,6 +46,11 @@ public class NamingFactoryTest extends NbTestCase {
         return s;
     }
 
+    // TODO - SecurityManager has been removed. Clean up the test so this
+    // method is no longer used.
+    public void registerSecurityManager() {
+    }
+
     @Override
     protected void setUp() throws Exception {
         clearWorkDir();
@@ -55,10 +60,6 @@ public class NamingFactoryTest extends NbTestCase {
         assertTrue("Contains Fixed: " + res.getClass(), res.getClass().getName().contains("Fixed"));
     }
     
-    public void registerSecurityManager() {
-        System.setSecurityManager(new AssertNoLockManager(NamingFactory.class));
-    }
-
     public void testDontForciblyUnregisterFileName() throws Exception {
         File f = new File(getWorkDir(), "child.txt");
         f.createNewFile();
@@ -167,31 +168,5 @@ public class NamingFactoryTest extends NbTestCase {
         assertFalse("Oldest file object is no longer valid", dir.isValid());
         assertFalse("Middle file object is no longer valid", file.isValid());
         assertTrue("Newest is valid", newDir.isValid());
-        
-    }
-
-    private static class AssertNoLockManager extends SecurityManager {
-        private final Object LOCK;
-        
-        public AssertNoLockManager(Object lock) {
-            LOCK = lock;
-        }
-        @Override
-        public void checkRead(String string) {
-            assertFalse("No lock", Thread.holdsLock(LOCK));
-        }
-
-        @Override
-        public void checkRead(String string, Object o) {
-            checkRead(string);
-        }
-
-        @Override
-        public void checkPermission(Permission prmsn) {
-        }
-
-        @Override
-        public void checkPermission(Permission prmsn, Object o) {
-        }
     }
 }

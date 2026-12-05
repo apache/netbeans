@@ -45,7 +45,6 @@ public class TwoFileNamesForASingleFileTest extends NbTestCase {
     @Override
     protected void setUp() throws Exception {
         clearWorkDir();
-        System.setSecurityManager(FileChangedManager.getInstance());
     }
     
     public void testTwoFileNames() throws Exception {
@@ -57,6 +56,7 @@ public class TwoFileNamesForASingleFileTest extends NbTestCase {
         assertEquals("Empty is empty", 0, empty.length);
         
         final File n = new File(f, "x.txt");
+        FileChangedManager.getInstance().checkWrite(n.getPath());
         n.createNewFile();
         FileObject fn = FileUtil.toFileObject(f);
         assertNotNull("File object found", fn);
@@ -71,8 +71,10 @@ public class TwoFileNamesForASingleFileTest extends NbTestCase {
             @Override
             public void run() {
                 refresh();
+                FileChangedManager.getInstance().checkDelete(n.getPath());
                 n.delete();
                 none = fo.getChildren();
+                FileChangedManager.getInstance().checkWrite(n.getPath());
                 assertTrue("Directory creation succeeds", n.mkdirs());
                 refresh();
                 one = fo.getChildren();

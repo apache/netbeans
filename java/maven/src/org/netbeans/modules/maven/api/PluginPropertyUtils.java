@@ -37,6 +37,7 @@ import org.apache.maven.artifact.handler.manager.ArtifactHandlerManager;
 import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 import org.apache.maven.artifact.resolver.ArtifactResolutionRequest;
 import org.apache.maven.artifact.resolver.ArtifactResolutionResult;
+import org.apache.maven.artifact.resolver.ArtifactResolver;
 import org.apache.maven.artifact.versioning.InvalidVersionSpecificationException;
 import org.apache.maven.artifact.versioning.VersionRange;
 import org.apache.maven.model.Dependency;
@@ -47,7 +48,6 @@ import org.apache.maven.model.PluginExecution;
 import org.apache.maven.model.ReportPlugin;
 import org.apache.maven.model.ReportSet;
 import org.apache.maven.project.MavenProject;
-import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.settings.Settings;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluationException;
 import org.netbeans.modules.maven.NbMavenProjectImpl;
@@ -831,9 +831,9 @@ public class PluginPropertyUtils {
         Set<Artifact> requiredArtifacts = new LinkedHashSet<>(coordinates.size());
         projectImpl.getEmbedder().setUpLegacySupport();
         ArtifactHandlerManager ahm = projectImpl.getEmbedder().lookupComponent(ArtifactHandlerManager.class);
-        RepositorySystem repos = projectImpl.getEmbedder().lookupComponent(RepositorySystem.class);
+        ArtifactResolver resolver = projectImpl.getEmbedder().lookupComponent(ArtifactResolver.class);
         
-        if (ahm == null || repos == null) {
+        if (ahm == null || resolver == null) {
             // cannot resolve artifacts or dependencies, sorry.
             return null;
         }
@@ -887,7 +887,7 @@ public class PluginPropertyUtils {
                                 .setLocalRepository(projectImpl.getEmbedder().getLocalRepository())
                                 .setRemoteRepositories( mavenProject.getRemoteArtifactRepositories() );
 
-                ArtifactResolutionResult resolutionResult = repos.resolve(request);
+                ArtifactResolutionResult resolutionResult = resolver.resolve(request);
                 // END:copied from maven-compiler-plugin + adapted
                 if (errorsOpt != null) {
                     errorsOpt.addAll(resolutionResult.getMetadataResolutionExceptions());

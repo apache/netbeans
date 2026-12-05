@@ -56,7 +56,7 @@ public class WireIO {
 
     //~ Constructors -------------------------------------------------------------------------------------------------------------
 
-    private WireIO(ObjectOutputStream pout, ObjectInputStream pin) {
+    public WireIO(ObjectOutputStream pout, ObjectInputStream pin) {
         out = pout;
         in = pin;
     }

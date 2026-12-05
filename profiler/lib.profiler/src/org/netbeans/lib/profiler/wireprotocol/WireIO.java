@@ -20,8 +20,11 @@
 package org.netbeans.lib.profiler.wireprotocol;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.ObjectStreamClass;
+import java.io.OutputStream;
 
 
 /**
@@ -57,6 +60,30 @@ public class WireIO {
         out = pout;
         in = pin;
     }
+
+
+    public static WireIO create(OutputStream outputStream, InputStream inputStream) throws IOException {
+        ObjectOutputStream oos = outputStream == null ? null : new ObjectOutputStream(outputStream);
+        ObjectInputStream ois = inputStream == null ? null : new ObjectInputStream(inputStream) {
+            @Override
+            protected ObjectStreamClass readClassDescriptor() throws IOException, ClassNotFoundException {
+                ObjectStreamClass cd = super.readClassDescriptor();
+                if (cd.getName().startsWith("[")) {
+                    return cd;
+                } else if (cd.getName().startsWith("javax.management.openmbean.")) {
+                    return cd;
+                } else if (cd.getName().startsWith("java.util.")) {
+                    return cd;
+                } else if (cd.getName().startsWith("java.lang.")) {
+                    return cd;
+                } else {
+                    throw new IOException("Unsupported class descriptor: " + cd.getName());
+                }
+            }
+        };
+        return new WireIO(oos, ois);
+    }
+
 
     //~ Methods ------------------------------------------------------------------------------------------------------------------
 
@@ -347,5 +374,14 @@ public class WireIO {
 
     public long wasAlive() {
         return wasAlive;
+    }
+
+    public void close() throws IOException {
+        if (in != null) {
+            in.close();
+        }
+        if (out != null) {
+            out.close();
+        }
     }
 }

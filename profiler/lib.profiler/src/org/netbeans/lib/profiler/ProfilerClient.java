@@ -369,8 +369,6 @@ public class ProfilerClient implements CommonConstants {
     private final Object instrumentationLock = new Object(); // To make sure all instrumentation-related operations
                                                        // happen serially
     private final Object responseLock = new Object();
-    private ObjectInputStream socketIn;
-    private ObjectOutputStream socketOut;
     private ProfilerEngineSettings settings;
     private ProfilingSessionStatus status;
     private volatile Response lastResponse;
@@ -771,7 +769,7 @@ public class ProfilerClient implements CommonConstants {
 
     //  public MemoryCallGraphBuilder getMemoryCallGraphBuilder() { return mcgb; }
     public ObjectInputStream getSocketInputStream() {
-        return socketIn;
+        throw new UnsupportedOperationException();
     }
 
     public ProfilingSessionStatus getStatus() {
@@ -1654,8 +1652,7 @@ public class ProfilerClient implements CommonConstants {
             targetVMAlive = false;
             serverListener.shutdown();
             setLastResponse(null); // This is important, in case smb. is waiting for the response
-            socketOut.close();
-            socketIn.close();
+            wireIO.close();
             clientSocket.close();
 
             // This is kind of "black magic", that is needed when we hit "Run" without explicitly terminating
@@ -1714,9 +1711,7 @@ public class ProfilerClient implements CommonConstants {
                     clientSocket = new Socket(host, port);
                     clientSocket.setSoTimeout(0); // ATTENTION: timeout may be found useful eventually...
                     clientSocket.setTcpNoDelay(true); // Necessary at least on Solaris to avoid delays in e.g. readInt() etc.
-                    socketOut = new ObjectOutputStream(clientSocket.getOutputStream());
-                    socketIn = new ObjectInputStream(clientSocket.getInputStream());
-                    wireIO = new WireIO(socketOut, socketIn);
+                    wireIO = WireIO.create(clientSocket.getOutputStream(), clientSocket.getInputStream());
 
                     targetVMAlive = true; // This is in fact an assumption
                     serverListener.startRunning();

@@ -383,8 +383,6 @@ public class ProfilerServer extends Thread implements CommonConstants {
 
     //~ Instance fields ----------------------------------------------------------------------------------------------------------
 
-    private ObjectInputStream socketIn;
-    private ObjectOutputStream socketOut;
     private ServerSocket serverSocket;
     private Socket clientSocket;
     private WireIO wireIO;
@@ -1221,8 +1219,7 @@ public class ProfilerServer extends Thread implements CommonConstants {
         removeInfoFile();
 
         try {
-            socketOut.close();
-            socketIn.close();
+            wireIO.close();
             clientSocket.close();
             serverSocket.close();
         } catch (IOException ex) {
@@ -1257,9 +1254,7 @@ public class ProfilerServer extends Thread implements CommonConstants {
             createInfoFile();
             clientSocket = serverSocket.accept();
             clientSocket.setTcpNoDelay(true); // Necessary at least on Solaris to avoid delays in e.g. readInt() etc.
-            socketIn = new ObjectInputStream(clientSocket.getInputStream());
-            socketOut = new ObjectOutputStream(clientSocket.getOutputStream());
-            wireIO = new WireIO(socketOut, socketIn);
+            wireIO = WireIO.create(clientSocket.getOutputStream(), clientSocket.getInputStream());
             connectionOpen = true;
             System.out.println(CONNECTION_MSG);
             return true;

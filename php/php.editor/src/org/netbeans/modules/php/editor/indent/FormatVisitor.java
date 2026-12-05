@@ -109,6 +109,7 @@ import org.netbeans.modules.php.editor.parser.astnodes.StaticMethodInvocation;
 import org.netbeans.modules.php.editor.parser.astnodes.StaticStatement;
 import org.netbeans.modules.php.editor.parser.astnodes.SwitchCase;
 import org.netbeans.modules.php.editor.parser.astnodes.SwitchStatement;
+import org.netbeans.modules.php.editor.parser.astnodes.ThrowExpression;
 import org.netbeans.modules.php.editor.parser.astnodes.TraitConflictResolutionDeclaration;
 import org.netbeans.modules.php.editor.parser.astnodes.TraitDeclaration;
 import org.netbeans.modules.php.editor.parser.astnodes.TraitMethodAliasDeclaration;
@@ -1295,6 +1296,20 @@ public class FormatVisitor extends DefaultVisitor {
         addAllUntilOffset(node.getEndOffset());
     }
 
+    /**
+     * Whether the expression is a method call that adds the indent of its own
+     * chain, so the statement must not add one more. {@code throw} is an
+     * expression since PHP 8.0, so look at what it throws.
+     */
+    private static boolean isMethodCall(Expression expression) {
+        Expression target = expression;
+        if (target instanceof ThrowExpression) {
+            target = ((ThrowExpression) target).getExpression();
+        }
+        return target instanceof MethodInvocation
+                || target instanceof StaticMethodInvocation;
+    }
+
     @Override
     public void visit(ExpressionStatement node) {
         if (node.getExpression() instanceof FunctionInvocation) {
@@ -1304,8 +1319,7 @@ public class FormatVisitor extends DefaultVisitor {
             if (moveNext() && lastIndex < ts.index()) {
                 addFormatToken(formatTokens); // add the first token of the expression and then add the indentation
                 Expression expression = node.getExpression();
-                boolean addIndent = !(expression instanceof MethodInvocation
-                        || expression instanceof StaticMethodInvocation
+                boolean addIndent = !(isMethodCall(expression)
                         || isAnonymousClass(expression));
                 if (expression instanceof Assignment) {
                     // anonymous classes
@@ -2310,7 +2324,9 @@ public class FormatVisitor extends DefaultVisitor {
             addFormatToken(formatTokens);
         }
 
-        boolean addIndent = !isAnonymousClass(node.getExpression())
+        boolean addIndent = 
+                !isAnonymousClass(node.getExpression())
+                && !isMethodCall(node.getExpression())
                 && !(path.size() > 3 && path.get(2) instanceof LambdaFunctionDeclaration && !(path.get(3) instanceof FunctionInvocation)) // #259111 GH-7140
                 && !(node.getExpression() instanceof LambdaFunctionDeclaration) // NETBEANS-4970
                 && !(node.getExpression() instanceof MatchExpression);

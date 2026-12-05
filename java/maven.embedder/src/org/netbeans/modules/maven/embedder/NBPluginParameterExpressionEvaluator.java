@@ -23,8 +23,6 @@ import java.io.File;
 import java.util.Collections;
 import java.util.Map;
 import org.apache.maven.project.MavenProject;
-import org.apache.maven.project.path.DefaultPathTranslator;
-import org.apache.maven.project.path.PathTranslator;
 import org.apache.maven.settings.Settings;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluationException;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluator;
@@ -41,8 +39,6 @@ import org.codehaus.plexus.util.introspection.ReflectionValueExtractor;
 public class NBPluginParameterExpressionEvaluator 
     implements ExpressionEvaluator
 {
-    private final PathTranslator pathTranslator;
-
     private final MavenProject project;
 
     private final String basedir;
@@ -66,7 +62,6 @@ public class NBPluginParameterExpressionEvaluator
                                                Map<? extends String,? extends String> systemProperties,
                                                Map<? extends String,? extends String> userProperties)
     {
-        this.pathTranslator = new DefaultPathTranslator();
         this.systemProperties = systemProperties;
         this.userProperties = userProperties;
         this.project = project;
@@ -381,7 +376,25 @@ public class NBPluginParameterExpressionEvaluator
     @Override
     public File alignToBaseDirectory( File file )
     {
-        return new File( pathTranslator.alignToBaseDirectory( file.getPath(), new File(basedir) ) );
+        // same logic as Maven's own PluginParameterExpressionEvaluator.alignToBaseDirectory(File)
+        if ( file != null )
+        {
+            if ( file.isAbsolute() )
+            {
+                // path was already absolute, just normalize file separator and we're done
+            }
+            else if ( file.getPath().startsWith( File.separator ) )
+            {
+                // drive-relative Windows path, don't align with project directory but with drive root
+                file = file.getAbsoluteFile();
+            }
+            else
+            {
+                // an ordinary relative path, align with project directory
+                file = new File( new File( basedir, file.getPath() ).toURI().normalize() ).getAbsoluteFile();
+            }
+        }
+        return file;
     }
 
 

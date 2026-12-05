@@ -64,6 +64,7 @@ import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuilder;
 import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
+import org.eclipse.aether.RepositorySystemSession.CloseableSession;
 import org.netbeans.api.annotations.common.CheckForNull;
 import org.netbeans.api.annotations.common.NonNull;
 import org.netbeans.api.annotations.common.NullAllowed;
@@ -394,13 +395,14 @@ public final class NbMavenProjectImpl implements Project {
         request.setRemoteRepositories(project.getRemoteArtifactRepositories());
         DefaultMaven maven = (DefaultMaven) embedder.lookupComponent(Maven.class);
         
-        request.setRepositorySession(maven.newRepositorySession(req));
-
-        if (project.getParentFile() != null) {
-            req.setPom(project.getParentFile());
-            parent = MavenProjectCache.loadOriginalMavenProjectInternal(embedder, req);
-        } else if (project.getModel().getParent() != null) {
-            parent = builder.build(project.getParentArtifact(), request).getProject();
+        try (CloseableSession session = (CloseableSession) maven.newRepositorySession(req)) {
+            request.setRepositorySession(session);
+            if (project.getParentFile() != null) {
+                req.setPom(project.getParentFile());
+                parent = MavenProjectCache.loadOriginalMavenProjectInternal(embedder, req);
+            } else if (project.getModel().getParent() != null) {
+                parent = builder.build(project.getParentArtifact(), request).getProject();
+            }
         }
         //clear the project building request, it references multiple Maven Models via the RepositorySession cache
         //is not used in maven itself, most likely used by m2e only..

@@ -36,6 +36,7 @@ import org.apache.maven.model.Dependency;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystem;
+import org.eclipse.aether.RepositorySystemSession.CloseableSession;
 import org.eclipse.aether.artifact.ArtifactTypeRegistry;
 import org.eclipse.aether.collection.CollectRequest;
 import org.eclipse.aether.collection.DependencyCollectionException;
@@ -77,29 +78,29 @@ public class DependencyTreeFactory {
 
         embedder.setUpLegacySupport();
 
-        DefaultRepositorySystemSession session = new DefaultRepositorySystemSession(embedder.newRepositorySession());
-        // The session from Maven already has the ConflictResolver, selectors, manager and traverser
-        // configured. Verbose mode keeps conflict losers in the graph so they can be reported as omitted.
-        session.setConfigProperty(ConflictResolver.CONFIG_PROP_VERBOSE, true);
-
-        ArtifactTypeRegistry stereotypes = session.getArtifactTypeRegistry();
-        CollectRequest request = new CollectRequest();
-        request.setRootArtifact(RepositoryUtils.toArtifact(project.getArtifact()));
-        request.setRepositories(RepositoryUtils.toRepos(project.getRemoteArtifactRepositories()));
-        for (Dependency dependency : project.getDependencies()) {
-            request.addDependency(RepositoryUtils.toDependency(dependency, stereotypes));
-        }
-        if (project.getDependencyManagement() != null) {
-            for (Dependency dependency : project.getDependencyManagement().getDependencies()) {
-                request.addManagedDependency(RepositoryUtils.toDependency(dependency, stereotypes));
+        try (CloseableSession closeableSession = embedder.newRepositorySession()) {
+            DefaultRepositorySystemSession session = new DefaultRepositorySystemSession(closeableSession);
+            // The session from Maven already has the ConflictResolver, selectors, manager and traverser
+            // configured. Verbose mode keeps conflict losers in the graph so they can be reported as omitted.
+            session.setConfigProperty(ConflictResolver.CONFIG_PROP_VERBOSE, true);
+            ArtifactTypeRegistry stereotypes = session.getArtifactTypeRegistry();
+            CollectRequest request = new CollectRequest();
+            request.setRootArtifact(RepositoryUtils.toArtifact(project.getArtifact()));
+            request.setRepositories(RepositoryUtils.toRepos(project.getRemoteArtifactRepositories()));
+            for (Dependency dependency : project.getDependencies()) {
+                request.addDependency(RepositoryUtils.toDependency(dependency, stereotypes));
             }
-        }
-
-        try {
-            DependencyNode root = repositorySystem.collectDependencies(session, request).getRoot();
-            return createDependencyTree(root, project.getArtifact(), createResolvingArtifactFilter(scopes));
-        } catch (DependencyCollectionException exception) {
-            throw new MavenExecutionException("Dependency tree scan failed", exception);
+            if (project.getDependencyManagement() != null) {
+                for (Dependency dependency : project.getDependencyManagement().getDependencies()) {
+                    request.addManagedDependency(RepositoryUtils.toDependency(dependency, stereotypes));
+                }
+            }
+            try {
+                DependencyNode root = repositorySystem.collectDependencies(session, request).getRoot();
+                return createDependencyTree(root, project.getArtifact(), createResolvingArtifactFilter(scopes));
+            } catch (DependencyCollectionException exception) {
+                throw new MavenExecutionException("Dependency tree scan failed", exception);
+            }
         }
     }
 

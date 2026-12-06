@@ -34,13 +34,18 @@ import java.util.Properties;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.apache.maven.DefaultMaven;
+import org.apache.maven.Maven;
 import org.apache.maven.artifact.Artifact;
+import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.ReportPlugin;
+import org.apache.maven.model.building.ModelBuildingRequest;
 import org.apache.maven.project.MavenProject;
-import org.apache.maven.project.MavenProjectBuilder;
+import org.apache.maven.project.ProjectBuilder;
 import org.apache.maven.project.ProjectBuildingException;
+import org.apache.maven.project.ProjectBuildingRequest;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.modules.maven.api.Constants;
@@ -213,11 +218,11 @@ public class AuxPropsImpl implements AuxiliaryProperties, PropertyChangeListener
 
                 List<Dependency> deps = plug.getDependencies();
                 final MavenEmbedder online = EmbedderFactory.getOnlineEmbedder();
-                online.setUpLegacySupport();
 
-                //TODO: check alternative for deprecated maven components
-                final MavenProjectBuilder builder = online.lookupComponent(MavenProjectBuilder.class);
-                assert builder !=null : "MavenProjectBuilder component not found in maven";
+                final ProjectBuilder builder = online.lookupComponent(ProjectBuilder.class);
+                assert builder !=null : "ProjectBuilder component not found in maven";
+                final DefaultMaven maven = (DefaultMaven) online.lookupComponent(Maven.class);
+                assert maven !=null : "DefaultMaven component not found in maven";
 
                 for (Dependency d : deps) {
                     final Artifact projectArtifact = online.createArtifactWithClassifier(d.getGroupId(), d.getArtifactId(), d.getVersion(), d.getType(), d.getClassifier());
@@ -232,8 +237,14 @@ public class AuxPropsImpl implements AuxiliaryProperties, PropertyChangeListener
                                 try {
                                     //TODO add progress bar.
                                     // XXX does online.resolve(...) not suffice?
-                                    online.setUpLegacySupport();
-                                    builder.buildFromRepository(projectArtifact, p.getMavenProject().getRemoteArtifactRepositories(), online.getLocalRepository());
+                                    MavenExecutionRequest req = online.createMavenExecutionRequest();
+                                    ProjectBuildingRequest request = req.getProjectBuildingRequest();
+                                    request.setValidationLevel(ModelBuildingRequest.VALIDATION_LEVEL_MINIMAL);
+                                    request.setProcessPlugins(false);
+                                    request.setResolveDependencies(false);
+                                    request.setRemoteRepositories(p.getMavenProject().getRemoteArtifactRepositories());
+                                    request.setRepositorySession(maven.newRepositorySession(req));
+                                    builder.build(projectArtifact, true, request);
                                     synchronized (AuxPropsImpl.this) {
                                         recheck = true;
                                     }

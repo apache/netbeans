@@ -99,6 +99,7 @@ import org.openide.util.BaseUtilities;
 import org.eclipse.aether.repository.Authentication;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystemSession;
+import org.eclipse.aether.RepositorySystemSession.CloseableSession;
 import org.eclipse.aether.impl.VersionResolver;
 import org.eclipse.aether.internal.impl.EnhancedLocalRepositoryManagerFactory;
 import org.eclipse.aether.repository.LocalRepository;
@@ -262,15 +263,15 @@ public final class MavenEmbedder {
         }
         File pomFile = req.getPom();
         MavenExecutionResult result = new DefaultMavenExecutionResult();
-        try {
+        try (CloseableSession session = (CloseableSession) maven.newRepositorySession(req)) {
             ProjectBuildingRequest configuration = req.getProjectBuildingRequest();
             configuration.setValidationLevel(ModelBuildingRequest.VALIDATION_LEVEL_MINIMAL);
             configuration.setResolveDependencies(true);
-            configuration.setRepositorySession(maven.newRepositorySession(req));
+            configuration.setRepositorySession(session);
             ProjectBuildingResult projectBuildingResult = projectBuilder.build(pomFile, configuration);
             result.setProject(projectBuildingResult.getProject());
             result.setDependencyResolutionResult(projectBuildingResult.getDependencyResolutionResult());
-        } catch (ProjectBuildingException 
+        } catch (ProjectBuildingException
                 | IllegalArgumentException ex) { // "Invalid Collect Request" from DefaultRepositorySystemValidator (when parent pom not in repo?)
             //don't add the exception here. this should come out as a build marker, not fill
             //the error logs with msgs
@@ -292,29 +293,30 @@ public final class MavenEmbedder {
         ProjectBuildingRequest configuration = req.getProjectBuildingRequest();
         configuration.setValidationLevel(ModelBuildingRequest.VALIDATION_LEVEL_MINIMAL);
         configuration.setResolveDependencies(true);
-        configuration.setRepositorySession(maven.newRepositorySession(req));
-
-        try {
-            projectBuildingResults = projectBuilder.build(poms, true, configuration);
-        } catch (ProjectBuildingException ex) {
-            //don't add the exception here. this should come out as a build marker, not fill
-            //the error logs with msgs
-            List<ProjectBuildingResult> pbrs = ex.getResults();
-            if(pbrs != null) {
-                for (ProjectBuildingResult pbr : pbrs) {
-                    if(!pbr.getProblems().isEmpty()) {
-                        // exception holds info about all problematic projects
+        try (CloseableSession session = (CloseableSession) maven.newRepositorySession(req)) {
+            configuration.setRepositorySession(session);
+            try {
+                projectBuildingResults = projectBuilder.build(poms, true, configuration);
+            } catch (ProjectBuildingException ex) {
+                //don't add the exception here. this should come out as a build marker, not fill
+                //the error logs with msgs
+                List<ProjectBuildingResult> pbrs = ex.getResults();
+                if (pbrs != null) {
+                    for (ProjectBuildingResult pbr : pbrs) {
+                        if (!pbr.getProblems().isEmpty()) {
+                            // exception holds info about all problematic projects
+                            DefaultMavenExecutionResult r = new DefaultMavenExecutionResult();
+                            results.put(pbr.getPomFile(), r.addException(ex));
+                        } else {
+                            setResult(pbr, results);
+                        }
+                    }
+                } else {
+                    for (File f : poms) {
                         DefaultMavenExecutionResult r = new DefaultMavenExecutionResult();
-                        results.put(pbr.getPomFile(), r.addException(ex));
-                    } else {
-                        setResult(pbr, results);
+                        results.put(f, r.addException(ex));
                     }
                 }
-            } else {
-                for (File f : poms) {
-                    DefaultMavenExecutionResult r = new DefaultMavenExecutionResult();
-                    results.put(f, r.addException(ex));                
-                } 
             }
         }
 
@@ -446,19 +448,21 @@ public final class MavenEmbedder {
         }
         MavenExecutionRequest request = createMavenExecutionRequest();
         req.setProcessPlugins(false);
-        req.setRepositorySession(maven.newRepositorySession(request));
-        ProjectBuildingResult res = projectBuilder.build(art, req);
-        normalizePaths(res.getProject());
-        return res;
+        try (CloseableSession session = (CloseableSession) maven.newRepositorySession(request)) {
+            req.setRepositorySession(session);
+            ProjectBuildingResult res = projectBuilder.build(art, req);
+            normalizePaths(res.getProject());
+            return res;
+        }
     }
 
     /**
      * A fully configured repository session, resolving the reactor projects from the workspace.
      */
-    RepositorySystemSession newRepositorySession() {
+    CloseableSession newRepositorySession() {
         MavenExecutionRequest request = createMavenExecutionRequest();
         request.setWorkspaceReader(new NbWorkspaceReader(versionResolver, null));
-        return maven.newRepositorySession(request);
+        return (CloseableSession) maven.newRepositorySession(request);
     }
 
     public MavenExecutionResult execute(MavenExecutionRequest req) {

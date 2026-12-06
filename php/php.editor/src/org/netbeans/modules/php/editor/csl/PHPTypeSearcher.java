@@ -64,7 +64,8 @@ public class PHPTypeSearcher implements IndexSearcher {
     @Override
     public Set<? extends Descriptor> getSymbols(Project project, String textForQuery, Kind originalkind, Helper helper) {
         // XXX: use PHP specific path ids
-        EnumSet<Kind> regexpKinds = EnumSet.of(Kind.CAMEL_CASE, Kind.CASE_INSENSITIVE_CAMEL_CASE,  Kind.CASE_INSENSITIVE_REGEXP);
+        EnumSet<Kind> regexpKinds = EnumSet.of(Kind.REGEXP, Kind.CAMEL_CASE,
+                Kind.CASE_INSENSITIVE_CAMEL_CASE, Kind.CASE_INSENSITIVE_REGEXP);
         EnumSet<Kind> insensitiveKinds = EnumSet.of(Kind.CASE_INSENSITIVE_CAMEL_CASE,  Kind.CASE_INSENSITIVE_REGEXP, Kind.CASE_INSENSITIVE_PREFIX);
         // PHP isn't Java so we may need to overrule the chosen kind
         // in case the query looks like it may be a camel-case/wildcard pattern
@@ -126,7 +127,8 @@ public class PHPTypeSearcher implements IndexSearcher {
     @Override
     public Set<? extends Descriptor> getTypes(Project project, String textForQuery, Kind originalkind, Helper helper) {
         // XXX: use PHP specific path ids
-        EnumSet<Kind> regexpKinds = EnumSet.of(Kind.CAMEL_CASE, Kind.CASE_INSENSITIVE_CAMEL_CASE,  Kind.CASE_INSENSITIVE_REGEXP);
+        EnumSet<Kind> regexpKinds = EnumSet.of(Kind.REGEXP, Kind.CAMEL_CASE,
+                Kind.CASE_INSENSITIVE_CAMEL_CASE, Kind.CASE_INSENSITIVE_REGEXP);
         EnumSet<Kind> insensitiveKinds = EnumSet.of(Kind.CASE_INSENSITIVE_CAMEL_CASE,  Kind.CASE_INSENSITIVE_REGEXP, Kind.CASE_INSENSITIVE_PREFIX);
         // PHP isn't Java so we may need to overrule the chosen kind
         // in case the query looks like it may be a camel-case/wildcard pattern

@@ -40,6 +40,7 @@ import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
 import org.apache.maven.project.ProjectBuildingResult;
 import org.apache.maven.repository.RepositorySystem;
+import org.eclipse.aether.RepositorySystemSession.CloseableSession;
 import org.netbeans.modules.maven.embedder.tree.DependencyNode;
 import org.netbeans.api.annotations.common.CheckForNull;
 import org.netbeans.api.annotations.common.NonNull;
@@ -66,7 +67,9 @@ import org.netbeans.modules.maven.model.Utilities;
 import org.netbeans.modules.maven.model.pom.POMModel;
 import org.netbeans.modules.maven.model.pom.POMModelFactory;
 import org.netbeans.modules.maven.repository.dependency.AddAsDependencyAction;
+
 import static org.netbeans.modules.maven.repository.ui.Bundle.*;
+
 import org.netbeans.modules.xml.xam.ModelSource;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
@@ -216,9 +219,11 @@ public final class ArtifactMultiViewFactory implements ArtifactViewerFactory {
         ProjectBuildingRequest configuration = req.getProjectBuildingRequest();
         configuration.setValidationLevel(ModelBuildingRequest.VALIDATION_LEVEL_MINIMAL);
         configuration.setResolveDependencies(true);
-        configuration.setRepositorySession(maven.newRepositorySession(req));
-        ProjectBuildingResult projectBuildingResult = bldr.build(artifact, configuration);
-        return projectBuildingResult.getProject();    
+        try (CloseableSession session = (CloseableSession) maven.newRepositorySession(req)) {
+            configuration.setRepositorySession(session);
+            ProjectBuildingResult projectBuildingResult = bldr.build(artifact, configuration);
+            return projectBuildingResult.getProject();
+        }
     }
     
     private static final String MAVEN_TC_PROPERTY = "mvn_tc_id";

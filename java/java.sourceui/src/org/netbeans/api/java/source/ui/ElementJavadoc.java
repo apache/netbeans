@@ -970,7 +970,16 @@ public class ElementJavadoc {
         if (doc != null) {
             final TreePath path = info.getDocTrees().getPath(element);                    
             List<? extends DocTree> body = doc.getFullBody();
-            List<? extends DocTree> tags = doc.getBlockTags();
+            List<DocTree> tags = new ArrayList<>();
+            tags.addAll(doc.getBlockTags());
+            //search for inline {@returns tag, and add it also as a block tag if present:
+            new DocTreeScanner<>() {
+                @Override
+                public Object visitReturn(ReturnTree node, Object p) {
+                    tags.add(node);
+                    return super.visitReturn(node, p);
+                }
+            }.scan(body, null);
             AtomicBoolean inheritedDocNeeded = new AtomicBoolean(false);
             Map<Object, StringBuilder> inheritedDoc = null;
             Function<ExecutableElement, Map<Object, StringBuilder>> funct = method -> {
@@ -1391,6 +1400,12 @@ public class ElementJavadoc {
                     sb.append("</code>"); //NOI18N
                     break;
                 case COMMENT:
+                    break;
+                case RETURN:
+                    ReturnTree returnTag = (ReturnTree)tag;
+                    List<? extends DocTree> description = returnTag.getDescription();
+                    CharSequence renderedDescription = inlineTags(description, docPath, doc, trees, null);
+                    sb.append(NbBundle.getMessage(ElementJavadoc.class, "JCD-returns-inline", renderedDescription));
                     break;
                 default:
                     sb.append("<code>"); //NOI18N

@@ -178,6 +178,20 @@ public class ElementJavadocTest extends NbTestCase {
         assertEquals(expectedJavadoc, actualJavadoc);
     }
     
+    public void testReturnInlineTag() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test {
+                        /**
+                         * {@return some value.}
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.<p><b>Returns:</b><blockquote>some value.</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
     
     
 }

@@ -18,7 +18,12 @@
  */
 package org.openide.util.io;
 
+import java.io.Externalizable;
 import java.io.IOException;
+import java.io.ObjectInput;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutput;
+import java.io.ObjectOutputStream;
     import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -49,6 +54,29 @@ public class NbMarshalledObjectTest {
     }
 
 
+    @Test
+    public void readViaExternalizableReplacer() throws Exception {
+        MockClassWithExternalizableReplacer data = new MockClassWithExternalizableReplacer();
+        data.meaning = 6 * 7;
+        NbMarshalledObject mo = new NbMarshalledObject(data);
+
+        MockClassWithExternalizableReplacer copy = mo.get(MockClassWithExternalizableReplacer.class);
+        assertNotNull(copy);
+        assertEquals(42, copy.meaning);
+    }
+
+    @Test
+    public void readViaExternalizableReplacerWithSubclass() throws Exception {
+        MockClassWithExternalizableSubclass data = new MockClassWithExternalizableSubclass();
+        data.meaning = 6 * 6;
+        NbMarshalledObject mo = new NbMarshalledObject(data);
+
+        MockClassWithExternalizableSubclass copy = mo.get(MockClassWithExternalizableSubclass.class);
+        assertNotNull(copy);
+        assertEquals(36, copy.meaning);
+    }
+
+
     public static class MockClassWithReplacer implements java.io.Serializable {
         static final long serialVersionUID = 1L;
 
@@ -63,5 +91,54 @@ public class NbMarshalledObjectTest {
                 return new MockClassWithReplacer();
             }
         }
+    }
+
+    public static class MockClassWithExternalizableReplacer implements java.io.Externalizable {
+        static final long serialVersionUID = 1L;
+
+        Object meaning;
+
+        private Object writeReplace() {
+            return new ExternalizableReplacer(this);
+        }
+
+        @Override
+        public void writeExternal(ObjectOutput out) throws IOException {
+            out.writeObject(meaning);
+        }
+
+        @Override
+        public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {
+            meaning = in.readObject();
+        }
+
+        private static final class ExternalizableReplacer implements java.io.Serializable {
+            static final long serialVersionUID = 1L;
+            private java.io.Externalizable ex;
+
+            private ExternalizableReplacer(java.io.Externalizable ex) {
+                this.ex = ex;
+            }
+
+            private void writeObject(ObjectOutputStream oos)
+            throws IOException, ClassNotFoundException {
+                oos.writeUTF(ex.getClass().getName());
+                ex.writeExternal(oos);
+            }
+
+            private void readObject(ObjectInputStream ois) throws IOException, ReflectiveOperationException {
+                String className = ois.readUTF();
+                assertNull(ex);
+                ex = (Externalizable) Class.forName(className).getConstructor().newInstance();
+                ex.readExternal(ois);
+            }
+
+            private Object readResolve() {
+                return ex;
+            }
+        }
+    }
+
+    public static final class MockClassWithExternalizableSubclass extends MockClassWithExternalizableReplacer {
     }
 }

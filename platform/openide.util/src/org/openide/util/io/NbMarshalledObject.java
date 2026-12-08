@@ -21,6 +21,7 @@ package org.openide.util.io;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.Externalizable;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -122,8 +123,12 @@ public final class NbMarshalledObject implements Serializable {
                     if (type.isAssignableFrom(clazz)) {
                         firstClassVerified = true;
                     } else {
-                        if (clazz.getDeclaringClass() == type) {
+                        if (clazz.getDeclaringClass() != null && clazz.getDeclaringClass().isAssignableFrom(type)) {
                             // support replacer-like pattern
+                            if (Externalizable.class.isAssignableFrom(type)) {
+                                // no additional checks for externalizable classes
+                                firstClassVerified = true;
+                            }
                         } else {
                             throw new IOException("Expecting " + type.getName() + " but got " + clazz.getName());
                         }

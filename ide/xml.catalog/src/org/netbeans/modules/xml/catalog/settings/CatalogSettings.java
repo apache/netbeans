@@ -317,7 +317,7 @@ public final class CatalogSettings implements Externalizable {
             NbMarshalledObject marshaled = (NbMarshalledObject) in.readObject(); //IN marshalled object
             try {
                 CatalogReader catalogObject = marshaled.get(CatalogReader.class);
-                if (! mountedCatalogs.contains(catalogObject)) {
+                if (catalogObject != null && !mountedCatalogs.contains(catalogObject)) {
                     mountedCatalogs.add(catalogObject);
 
                     // add listener to the catalog

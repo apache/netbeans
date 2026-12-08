@@ -23,6 +23,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.Externalizable;
 import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.ObjectStreamClass;
@@ -113,22 +115,20 @@ public final class NbMarshalledObject implements Serializable {
         }
 
         ByteArrayInputStream bin = new ByteArrayInputStream(objBytes);
-        try (ObjectInputStream ois = new NbObjectInputStream(bin) {
+        try (var ois = new NbObjectInputStream(bin) {
             private boolean firstClassVerified;
+            private Class<?> waitingForInstanceOf;
 
             @Override
             protected Class<?> resolveClass(ObjectStreamClass v) throws IOException, ClassNotFoundException {
                 Class<?> clazz = super.resolveClass(v);
-                if (!firstClassVerified) {
+                if (waitingForInstanceOf == null && !firstClassVerified) {
                     if (type.isAssignableFrom(clazz)) {
                         firstClassVerified = true;
                     } else {
                         if (clazz.getDeclaringClass() != null && clazz.getDeclaringClass().isAssignableFrom(type)) {
                             // support replacer-like pattern
-                            if (Externalizable.class.isAssignableFrom(type)) {
-                                // no additional checks for externalizable classes
-                                firstClassVerified = true;
-                            }
+                            waitingForInstanceOf = clazz.getDeclaringClass();
                         } else {
                             throw new IOException("Expecting " + type.getName() + " but got " + clazz.getName());
                         }
@@ -136,8 +136,25 @@ public final class NbMarshalledObject implements Serializable {
                 }
                 return clazz;
             }
+
+            @Override
+            protected Object resolveObject(Object obj) throws IOException {
+                if (waitingForInstanceOf != null && waitingForInstanceOf.isInstance(obj)) {
+                    // enable checks again
+                    waitingForInstanceOf = null;
+                }
+                return obj;
+            }
         }) {
             Object raw = ois.readObject();
+            if (ois.waitingForInstanceOf != null) {
+                throw new InvalidObjectException(
+                    "Waiting for "
+                    + ois.waitingForInstanceOf.getName()
+                    + " instance, but none found when returning "
+                    + raw.getClass().getName()
+                );
+            }
             return type.cast(raw);
         } catch (RuntimeException weird) {
             // Probably need to know what the bad ser actually was.

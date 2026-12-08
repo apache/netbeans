@@ -20,10 +20,12 @@ package org.openide.util.io;
 
 import java.io.Externalizable;
 import java.io.IOException;
+import java.io.InvalidObjectException;
 import java.io.ObjectInput;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutput;
 import java.io.ObjectOutputStream;
+import java.io.Serializable;
     import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -74,6 +76,19 @@ public class NbMarshalledObjectTest {
         MockClassWithExternalizableSubclass copy = mo.get(MockClassWithExternalizableSubclass.class);
         assertNotNull(copy);
         assertEquals(36, copy.meaning);
+    }
+
+    @Test
+    public void unrelatedReplaceIsDetected() throws Exception {
+        MockWrongReplace data = new MockWrongReplace();
+        NbMarshalledObject mo = new NbMarshalledObject(data);
+
+        try {
+            Object copy = mo.get(MockWrongReplace.class);
+            fail("Nothing shall be returned, but was: " + copy);
+        } catch (InvalidObjectException ex) {
+            assertTrue(ex.getMessage(), ex.getMessage().contains("Waiting for org.openide.util.io.NbMarshalledObjectTest$MockWrongReplace instance, but"));
+        }
     }
 
 
@@ -140,5 +155,22 @@ public class NbMarshalledObjectTest {
     }
 
     public static final class MockClassWithExternalizableSubclass extends MockClassWithExternalizableReplacer {
+    }
+
+    public static final class MockWrongReplace implements Serializable {
+        static final long serialVersionUID = 1L;
+
+        private Object writeReplace() {
+            return new WrongReplace();
+        }
+
+        private static final class WrongReplace implements Serializable {
+            static final long serialVersionUID = 1L;
+
+            private Object readResolve() {
+                // completely unrelated object
+                return new MockClassWithReplacer();
+            }
+        }
     }
 }

@@ -38,7 +38,7 @@ public class DataLoaderTest extends NbTestCase {
         // #51118 - loader is not deserialized correctly.
         XMLDataObject.Loader loader = new XMLDataObject.Loader();
         NbMarshalledObject marsh = new NbMarshalledObject(loader);
-        XMLDataObject.Loader loader2 = (XMLDataObject.Loader)marsh.get();
+        XMLDataObject.Loader loader2 = marsh.get(XMLDataObject.Loader.class);
     }
 
 }

@@ -101,7 +101,7 @@ public abstract class ServiceType extends Object implements Serializable, HelpCt
             try {
                 org.openide.util.io.NbMarshalledObject m = new org.openide.util.io.NbMarshalledObject(this);
 
-                return (ServiceType) m.get();
+                return m.get(ServiceType.class);
             } catch (IOException ex) {
                 anEx = ex;
             } catch (ClassNotFoundException ex) {

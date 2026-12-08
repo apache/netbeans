@@ -313,11 +313,11 @@ public class BasicDataObjectTest extends NbTestCase {
     private void doSerTest (DataObject obj) throws Exception {
         org.openide.util.io.NbMarshalledObject mar = new org.openide.util.io.NbMarshalledObject (obj);
         
-        assertSame ("If my object exists, deserialization returns the same", obj, mar.get ());
+        assertSame ("If my object exists, deserialization returns the same", obj, mar.get (DataObject.class));
         obj.delete ();
         
         try {
-            mar.get ();
+            mar.get(DataObject.class);
             fail ("Deserialization is supposed to fire an exception");
         } catch (java.io.FileNotFoundException ex) {
             // ok

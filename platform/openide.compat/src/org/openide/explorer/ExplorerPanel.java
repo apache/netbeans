@@ -291,8 +291,8 @@ public class ExplorerPanel extends TopComponent implements ExplorerManager.Provi
 
         // --- read all data from main stream, it is OK now ---
         try {
-            manager = (ExplorerManager) obj.get();
-            panels.put(manager, new java.lang.ref.WeakReference<ExplorerPanel>(this));
+            manager = obj.get(ExplorerManager.class);
+            panels.put(manager, new java.lang.ref.WeakReference<>(this));
             initActionMap(null);
             initListening();
         } catch (SafeException se) {

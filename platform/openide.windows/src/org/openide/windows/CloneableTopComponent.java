@@ -120,7 +120,7 @@ public abstract class CloneableTopComponent extends TopComponent implements Exte
         try {
             // clones the component using serialization
             NbMarshalledObject o = new NbMarshalledObject(this);
-            return (CloneableTopComponent) o.get();
+            return o.get(CloneableTopComponent.class);
         } catch (IOException ex) {
             throw new AssertionError(ex);
         } catch (ClassNotFoundException ex) {

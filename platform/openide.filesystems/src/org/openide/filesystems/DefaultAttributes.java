@@ -838,7 +838,8 @@ public class DefaultAttributes extends Object implements AbstractFileSystem.Attr
                 NbMarshalledObject mo = (NbMarshalledObject) o;
 
                 try {
-                    return (mo == null) ? null : mo.get();
+                    // reading any object from the marshalled stream
+                    return (mo == null) ? null : mo.get(Object.class);
                 } catch (IOException e) {
                     ExternalUtil.log("Cannot load attribute " + attrName + " from " + fileName); // NOI18N
                     ExternalUtil.exception(e);

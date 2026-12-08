@@ -39,5 +39,29 @@ public class NbMarshalledObjectTest {
         assertEquals(Long.valueOf(43), correctResult);
     }
 
+    @Test
+    public void readViaReplacer() throws Exception {
+        MockClassWithReplacer data = new MockClassWithReplacer();
+        NbMarshalledObject mo = new NbMarshalledObject(data);
 
+        MockClassWithReplacer copy = mo.get(MockClassWithReplacer.class);
+        assertNotNull(copy);
+    }
+
+
+    public static class MockClassWithReplacer implements java.io.Serializable {
+        static final long serialVersionUID = 1L;
+
+        private Object writeReplace() {
+            return new Replacer();
+        }
+
+        private static final class Replacer implements java.io.Serializable {
+            static final long serialVersionUID = 1L;
+
+            private Object readResolve() {
+                return new MockClassWithReplacer();
+            }
+        }
+    }
 }

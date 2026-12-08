@@ -122,7 +122,11 @@ public final class NbMarshalledObject implements Serializable {
                     if (type.isAssignableFrom(clazz)) {
                         firstClassVerified = true;
                     } else {
-                        throw new IOException("Expecting " + type.getName() + " but got " + clazz.getName());
+                        if (clazz.getDeclaringClass() == type) {
+                            // support replacer-like pattern
+                        } else {
+                            throw new IOException("Expecting " + type.getName() + " but got " + clazz.getName());
+                        }
                     }
                 }
                 return clazz;

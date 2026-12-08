@@ -126,7 +126,7 @@ public final class NbMarshalledObject implements Serializable {
                     if (type.isAssignableFrom(clazz)) {
                         firstClassVerified = true;
                     } else {
-                        if (clazz.getDeclaringClass() != null && clazz.getDeclaringClass().isAssignableFrom(type)) {
+                        if (canBeReplacerFor(clazz, type)) {
                             // support replacer-like pattern
                             waitingForInstanceOf = clazz.getDeclaringClass();
                         } else {
@@ -135,6 +135,20 @@ public final class NbMarshalledObject implements Serializable {
                     }
                 }
                 return clazz;
+            }
+
+            /** Detects "replacer pattern" used in NetBeans code base.
+             * A replacer is an inner class which will then return its declaring class.
+             * This method deals also with subclasses and their replacers.
+             *
+             */
+            private static boolean canBeReplacerFor(Class<?> possibleReplacer, Class<?> targetType) throws SecurityException {
+                Class<?> ownerOfReplacer = possibleReplacer.getDeclaringClass();
+                if (ownerOfReplacer == null) {
+                    return false;
+                } else {
+                    return targetType.isAssignableFrom(ownerOfReplacer);
+                }
             }
 
             @Override

@@ -1175,7 +1175,7 @@ public class BaseFileObjectTestHid extends TestBaseHid{
     
     public void testDeserializationOfMasterFSLeadsToTheSameFileSystem () throws Exception {
         NbMarshalledObject stream = new NbMarshalledObject (testedFS);
-        Object obj = stream.get (FileBasedFileSystem.class);
+        Object obj = stream.get (FileSystem.class);
         assertNotNull(obj);
         //assertSame ("After deserialization it is still the same", testedFS, obj);
     }

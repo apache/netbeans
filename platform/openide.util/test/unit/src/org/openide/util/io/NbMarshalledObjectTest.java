@@ -55,6 +55,15 @@ public class NbMarshalledObjectTest {
         assertNotNull(copy);
     }
 
+    @Test
+    public void readSuperClassViaReplacer() throws Exception {
+        MockClassWithReplacer data = new MockClassWithReplacer();
+        NbMarshalledObject mo = new NbMarshalledObject(data);
+
+        MockSuperClass copy = mo.get(MockSuperClass.class);
+        assertNotNull(copy);
+    }
+
 
     @Test
     public void readViaExternalizableReplacer() throws Exception {
@@ -91,8 +100,10 @@ public class NbMarshalledObjectTest {
         }
     }
 
+    public static abstract class MockSuperClass implements Serializable {
+    }
 
-    public static class MockClassWithReplacer implements java.io.Serializable {
+    public static class MockClassWithReplacer extends MockSuperClass {
         static final long serialVersionUID = 1L;
 
         private Object writeReplace() {

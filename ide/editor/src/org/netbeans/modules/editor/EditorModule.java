@@ -145,9 +145,18 @@ public class EditorModule extends ModuleInstall {
         initAndCheckEditorKitTypeRegistry("text/html", HTMLEditorKit.class.getName()); //NOI18N
         initAndCheckEditorKitTypeRegistry("text/rtf", RTFEditorKit.class.getName()); //NOI18N
         initAndCheckEditorKitTypeRegistry("application/rtf", RTFEditorKit.class.getName()); //NOI18N
-            
+
         // Now hook up to the JDK's editor kit registry
-        // XXX: This all should be removed, see IZ #80110
+        // TODO: This all should be removed, see IZ #80110 or #9523
+        if (!Boolean.parseBoolean(System.getProperty("nb.disable.editorkit.hack", "false" /*TODO true in future*/))) {
+            LOG.log(Level.WARNING, 
+                """
+                Setting content type by mime type String for NetBeans editor kits is no longer supported and will fail on JDK 27 and later, obtain the EditorKit instead:
+                    jtextarea.setContentType("text/x-properties") =>
+                    jtextarea.setEditorKit(CloneableEditorSupport.getEditorKit("text/x-properties"))
+                Set the sytem property 'nb.disable.editorkit.hack=true' to disable this warning.
+                """
+            );
         try {
             Field keyField = JEditorPane.class.getDeclaredField("kitRegistryKey");  // NOI18N
             keyField.setAccessible(true);
@@ -166,21 +175,10 @@ public class EditorModule extends ModuleInstall {
 //            Hashtable kitMapping = (Hashtable)sun.awt.AppContext.getAppContext().get(key);
 //            sun.awt.AppContext.getAppContext().put(key, new HackMap(kitMapping));
         } catch (Throwable t) {
-            if (debug) {
-                LOG.log(Level.WARNING, "Can't hack in to the JEditorPane's registry for kits.", t);
-            } else {
-                LOG.log(Level.WARNING, "Can''t hack in to the JEditorPane''s registry for kits: {0}", new Object[] {t});
-            }
+            LOG.log(Level.WARNING, "Can't hack in to the JEditorPane's registry to replace editor kits.");
         }
-            
-        // Registration of the editor kits to JEditorPane
-//        for (int i = 0; i < replacements.length; i++) {
-//            JEditorPane.registerEditorKitForContentType(
-//                replacements[i].contentType,
-//                replacements[i].newKitClassName,
-//                getClass().getClassLoader()
-//            );
-//        }
+        }
+        // removeme end
 
         // ------------------------------------------------------------
         
@@ -201,7 +199,7 @@ public class EditorModule extends ModuleInstall {
              return;
          }
          
-        final ExClipboard clipboard = (ExClipboard) Lookup.getDefault().lookup(ExClipboard.class);
+        final ExClipboard clipboard = Lookup.getDefault().lookup(ExClipboard.class);
         if (clipboard != null) {
             clipboard.addClipboardListener(ClipboardHistory.getInstance());
         }
@@ -250,6 +248,8 @@ public class EditorModule extends ModuleInstall {
         if (topComponentRegistryListener != null) {
             TopComponent.getRegistry().removePropertyChangeListener(topComponentRegistryListener);
         }
+        
+        // TODO AppContext and kitRegistryKey don't exist anymore in JDK 27+
 
         // unregister our registry
         try {
@@ -308,7 +308,7 @@ public class EditorModule extends ModuleInstall {
                     if (arr == null)
                         continue;
                     for (int i=0; i<arr.length; i++) {
-                        EditorCookie ec = (EditorCookie)arr[i].getCookie(EditorCookie.class);
+                        EditorCookie ec = arr[i].getCookie(EditorCookie.class);
                         if (ec == null)
                             continue;
                         JEditorPane[] pane = ec.getOpenedPanes();
@@ -494,7 +494,7 @@ public class EditorModule extends ModuleInstall {
             if (!MimePath.validate(mimeType)) // #146276 - exclude invalid mime paths
                 return null;
             Lookup lookup = MimeLookup.getLookup(MimePath.parse(mimeType));
-            EditorKit kit = (EditorKit) lookup.lookup(EditorKit.class);
+            EditorKit kit = lookup.lookup(EditorKit.class);
             return kit == null ? null : (EditorKit) kit.clone();
         }
     }

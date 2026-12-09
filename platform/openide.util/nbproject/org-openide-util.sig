@@ -1,5 +1,5 @@
 #Signature file v4.1
-#Version 9.39
+#Version 9.42
 
 CLSS public abstract interface java.io.Closeable
 intf java.lang.AutoCloseable
@@ -259,7 +259,7 @@ CLSS public java.lang.Object
 cons public init()
 meth protected java.lang.Object clone() throws java.lang.CloneNotSupportedException
 meth protected void finalize() throws java.lang.Throwable
- anno 0 java.lang.Deprecated(boolean forRemoval=false, java.lang.String since="9")
+ anno 0 java.lang.Deprecated(boolean forRemoval=true, java.lang.String since="9")
 meth public boolean equals(java.lang.Object)
 meth public final java.lang.Class<?> getClass()
 meth public final void notify()
@@ -390,6 +390,7 @@ meth public {java.util.AbstractMap%1} put({java.util.AbstractMap%0},{java.util.A
 meth public {java.util.AbstractMap%1} remove(java.lang.Object)
 supr java.lang.Object
 hfds keySet,values
+hcls ViewCollection
 
 CLSS public abstract java.util.AbstractSet<%0 extends java.lang.Object>
 cons protected init()
@@ -513,6 +514,7 @@ CLSS public abstract interface java.util.concurrent.Executor
 meth public abstract void execute(java.lang.Runnable)
 
 CLSS public abstract interface java.util.concurrent.ExecutorService
+intf java.lang.AutoCloseable
 intf java.util.concurrent.Executor
 meth public abstract <%0 extends java.lang.Object> java.util.List<java.util.concurrent.Future<{%%0}>> invokeAll(java.util.Collection<? extends java.util.concurrent.Callable<{%%0}>>) throws java.lang.InterruptedException
 meth public abstract <%0 extends java.lang.Object> java.util.List<java.util.concurrent.Future<{%%0}>> invokeAll(java.util.Collection<? extends java.util.concurrent.Callable<{%%0}>>,long,java.util.concurrent.TimeUnit) throws java.lang.InterruptedException
@@ -526,6 +528,7 @@ meth public abstract boolean isTerminated()
 meth public abstract java.util.List<java.lang.Runnable> shutdownNow()
 meth public abstract java.util.concurrent.Future<?> submit(java.lang.Runnable)
 meth public abstract void shutdown()
+meth public void close()
 
 CLSS public abstract interface java.util.concurrent.ScheduledExecutorService
 intf java.util.concurrent.ExecutorService
@@ -938,8 +941,8 @@ meth public void execute(java.lang.Runnable)
 meth public void shutdown()
 meth public void stop()
 supr java.lang.Object
-hfds DEFAULT,SLOW,TOP_GROUP,UNLIMITED,counter,enableStackTraces,finishAwaitingTasks,inParallel,interruptThread,logger,name,processorLock,processors,queue,stopped,throughput,warnParallel
-hcls CreatedItem,FastItem,FixedDelayTask,FixedRateTask,Item,Processor,RPFutureTask,RunnableWrapper,ScheduledRPFutureTask,SlowItem,TaskFutureWrapper,TickTac,TopLevelThreadGroup,WaitableCallable
+hfds DEFAULT,SLOW,UNLIMITED,counter,enableStackTraces,finishAwaitingTasks,inParallel,interruptThread,logger,name,processorLock,processors,queue,stopped,throughput,warnParallel
+hcls CreatedItem,FastItem,FixedDelayTask,FixedRateTask,Item,Processor,RPFutureTask,RunnableWrapper,ScheduledRPFutureTask,SlowItem,TaskFutureWrapper,TickTac,WaitableCallable
 
 CLSS public final org.openide.util.RequestProcessor$Task
  outer org.openide.util.RequestProcessor
@@ -1163,6 +1166,7 @@ meth public static java.lang.String toElementContent(java.lang.String) throws ja
 meth public static java.lang.String toHex(byte[],int,int)
 meth public static java.util.List<org.w3c.dom.Element> findSubElements(org.w3c.dom.Element)
 meth public static org.w3c.dom.Document createDocument(java.lang.String,java.lang.String,java.lang.String,java.lang.String)
+meth public static org.w3c.dom.Document parse(org.xml.sax.InputSource,boolean,boolean,boolean,org.xml.sax.ErrorHandler,org.xml.sax.EntityResolver) throws java.io.IOException,org.xml.sax.SAXException
 meth public static org.w3c.dom.Document parse(org.xml.sax.InputSource,boolean,boolean,org.xml.sax.ErrorHandler,org.xml.sax.EntityResolver) throws java.io.IOException,org.xml.sax.SAXException
 meth public static org.w3c.dom.Element findElement(org.w3c.dom.Element,java.lang.String,java.lang.String)
 meth public static org.w3c.dom.Element translateXML(org.w3c.dom.Element,java.lang.String)
@@ -1170,6 +1174,7 @@ meth public static org.xml.sax.ErrorHandler defaultErrorHandler()
 meth public static org.xml.sax.XMLReader createXMLReader() throws org.xml.sax.SAXException
 meth public static org.xml.sax.XMLReader createXMLReader(boolean) throws org.xml.sax.SAXException
 meth public static org.xml.sax.XMLReader createXMLReader(boolean,boolean) throws org.xml.sax.SAXException
+meth public static org.xml.sax.XMLReader createXMLReader(boolean,boolean,boolean) throws org.xml.sax.SAXException
 meth public static void appendChildElement(org.w3c.dom.Element,org.w3c.dom.Element,java.lang.String[])
 meth public static void copyDocument(org.w3c.dom.Element,org.w3c.dom.Element,java.lang.String)
 meth public static void validate(org.w3c.dom.Element,javax.xml.validation.Schema) throws org.xml.sax.SAXException

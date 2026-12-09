@@ -1,5 +1,5 @@
 #Signature file v4.1
-#Version 1.85
+#Version 1.89
 
 CLSS public abstract java.awt.Component
 cons protected init()
@@ -421,7 +421,7 @@ CLSS public java.lang.Object
 cons public init()
 meth protected java.lang.Object clone() throws java.lang.CloneNotSupportedException
 meth protected void finalize() throws java.lang.Throwable
- anno 0 java.lang.Deprecated(boolean forRemoval=false, java.lang.String since="9")
+ anno 0 java.lang.Deprecated(boolean forRemoval=true, java.lang.String since="9")
 meth public boolean equals(java.lang.Object)
 meth public final java.lang.Class<?> getClass()
 meth public final void notify()
@@ -481,6 +481,7 @@ meth public {java.util.AbstractMap%1} put({java.util.AbstractMap%0},{java.util.A
 meth public {java.util.AbstractMap%1} remove(java.lang.Object)
 supr java.lang.Object
 hfds keySet,values
+hcls ViewCollection
 
 CLSS public abstract interface java.util.EventListener
 
@@ -1152,6 +1153,7 @@ hfds engineContext,exclusionPatterns,smartSteppingFilter
 
 CLSS public org.netbeans.modules.debugger.jpda.ui.SourcePath
 cons public init(org.netbeans.spi.debugger.ContextProvider)
+meth protected void handleShowSource(java.lang.String,int,java.lang.Runnable)
 meth public boolean sourceAvailable(java.lang.String,boolean)
 meth public boolean sourceAvailable(org.netbeans.api.debugger.jpda.CallStackFrame,java.lang.String)
 meth public boolean sourceAvailable(org.netbeans.api.debugger.jpda.Field)
@@ -1176,7 +1178,7 @@ meth public void showSource(org.netbeans.api.debugger.jpda.Field)
 meth public void showSource(org.netbeans.api.debugger.jpda.Field,boolean)
 meth public void showSource(org.netbeans.api.debugger.jpda.JPDAThread,java.lang.String)
 supr java.lang.Object
-hfds contextProvider,debugger,sourcePathProvider
+hfds debugger,sourcePathProvider
 hcls CompoundAnnotation,CompoundContextProvider
 
 CLSS public org.netbeans.modules.debugger.jpda.ui.WatchPanel
@@ -1330,7 +1332,7 @@ intf org.openide.util.HelpCtx$Provider
 meth public org.netbeans.spi.debugger.ui.Controller getController()
 meth public org.openide.util.HelpCtx getHelpCtx()
 supr javax.swing.JPanel
-hfds HELP_ID,actionsPanel,breakpoint,cPanel,conditionsPanel,controller,createBreakpoint,fileURL,jLabel1,jLabel3,jPanel1,logger,pActions,pSettings,tfFileName,tfLineNumber,validityDocumentListener
+hfds HELP_ID,actionsPanel,breakpoint,cPanel,conditionsPanel,controller,createBreakpoint,fileURL,jLabel1,jLabel3,jLabel4,jPanel1,logger,pActions,pSettings,tfFileName,tfLambdaIndexes,tfLineNumber,validityDocumentListener
 hcls LBController,ValidityDocumentListener
 
 CLSS public org.netbeans.modules.debugger.jpda.ui.breakpoints.LineBreakpointType

@@ -307,8 +307,11 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
     private static final String NETBEANS_COMPLETION_WARNING_TIME = "completion.warning.time";// NOI18N
     private static final String NETBEANS_JAVA_ON_SAVE_ORGANIZE_IMPORTS = "java.onSave.organizeImports";// NOI18N
     private static final String NETBEANS_CODE_COMPLETION_COMMIT_CHARS = "java.completion.commit.chars";// NOI18N
+    private static final String CLIENT_JAVA_COMPLETION_DISABLE_INSERT_METHOD_PARAMS = "java.completion.disable.insertMethodParameters";// NOI18N
+    private static final String NETBEANS_JAVA_COMPLETION_INSERT_TEXT_PARAMS = "completion-insert-text-parameters";// NOI18N
     private static final String URL = "url";// NOI18N
     private static final String INDEX = "index";// NOI18N
+    private static final String SLOT = "slot";// NOI18N
     
     private static final RequestProcessor BACKGROUND_TASKS = new RequestProcessor(TextDocumentServiceImpl.class.getName(), 1, false, false);
     private static final RequestProcessor WORKER = new RequestProcessor(TextDocumentServiceImpl.class.getName(), 1, false, false);
@@ -422,7 +425,7 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
                 return CompletableFuture.completedFuture(Either.forRight(completionList));
             }
             StyledDocument doc = (StyledDocument)rawDoc;
-            List<String> configValues = List.of(NETBEANS_JAVADOC_LOAD_TIMEOUT, NETBEANS_COMPLETION_WARNING_TIME, NETBEANS_CODE_COMPLETION_COMMIT_CHARS);
+            List<String> configValues = List.of(NETBEANS_JAVADOC_LOAD_TIMEOUT, NETBEANS_COMPLETION_WARNING_TIME, NETBEANS_CODE_COMPLETION_COMMIT_CHARS, CLIENT_JAVA_COMPLETION_DISABLE_INSERT_METHOD_PARAMS);
             return client.getClientConfigurationManager().getConfigurations(configValues, uri).thenApply(c -> {
                 if (c != null && !c.isEmpty()) {
                     if (c.get(0).isJsonPrimitive()) {
@@ -439,6 +442,14 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
                         JsonArray commitCharsJsonArray = (JsonArray) c.get(2);
                         codeCompletionCommitChars.set(commitCharsJsonArray.asList().stream().map(ch -> ch.toString()).collect(Collectors.toList()));
                     }
+                    if (c.size() >= 4 && c.get(3) instanceof JsonPrimitive) {
+                        boolean extDisabledSetting = ((JsonPrimitive) c.get(3)).getAsBoolean();
+                        Preferences langPreferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
+                        boolean insertTextParams = langPreferences == null || langPreferences.getBoolean(NETBEANS_JAVA_COMPLETION_INSERT_TEXT_PARAMS, true);
+                        if (langPreferences != null && extDisabledSetting == insertTextParams) {
+                            langPreferences.putBoolean(NETBEANS_JAVA_COMPLETION_INSERT_TEXT_PARAMS, !extDisabledSetting);
+                        }
+                    }
                 }
                 final int caret = Utils.getOffset(doc, params.getPosition());
                 List<CompletionItem> items = new ArrayList<>();
@@ -446,7 +457,7 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
                         ? new Completion.Context(Completion.TriggerKind.valueOf(params.getContext().getTriggerKind().name()),
                                 params.getContext().getTriggerCharacter() == null || params.getContext().getTriggerCharacter().isEmpty() ? null : params.getContext().getTriggerCharacter().charAt(0))
                         : null;
-                Preferences prefs = CodeStylePreferences.get(doc, "text/x-java").getPreferences();
+                Preferences prefs = CodeStylePreferences.get(doc, JavaTokenId.language().mimeType()).getPreferences();
                 String point = prefs.get("classMemberInsertionPoint", null);
                 try {
                     prefs.put("classMemberInsertionPoint", CodeStyle.InsertionPoint.CARET_LOCATION.name());
@@ -1073,13 +1084,12 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
         return ds;
     }
 
-    private List<LazyCodeAction> lastCodeActions = null;
+            static final int MAX_CODE_ACTION_SLOTS = 2;
+    private final AtomicInteger codeActionsSlot = new AtomicInteger();
+    private final Map<Integer, List<LazyCodeAction>> slot2CodeActions = new LinkedHashMap<>();
     
     @Override
     public CompletableFuture<List<Either<Command, CodeAction>>> codeAction(CodeActionParams params) {
-        lastCodeActions = new ArrayList<>();
-        AtomicInteger index = new AtomicInteger(0);
-
         // shortcut: if the projects are not yet initialized, return empty:
         if (server.openedProjects().getNow(null) == null) {
             return CompletableFuture.completedFuture(Collections.emptyList());
@@ -1090,6 +1100,9 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
             return CompletableFuture.completedFuture(Collections.emptyList());
         }
         StyledDocument doc = (StyledDocument)rawDoc;
+        int slot = codeActionsSlot.getAndIncrement();
+        AtomicInteger codeActionIndex = new AtomicInteger(0);
+        List<LazyCodeAction> codeActions = new ArrayList<>();
 
         List<Either<Command, CodeAction>> result = new ArrayList<>();
         Range range = params.getRange();
@@ -1158,12 +1171,13 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
 
                                 action.setCommand(new Command(inputAction.getCommand().getTitle(), Utils.encodeCommand(inputAction.getCommand().getCommand(), client.getNbCodeCapabilities()), commandParams));
                             }
-                            if (inputAction instanceof LazyCodeAction && ((LazyCodeAction) inputAction).getLazyEdit() != null) {
-                                lastCodeActions.add((LazyCodeAction) inputAction);
+                            if (inputAction instanceof LazyCodeAction lazyInputAction && lazyInputAction.getLazyEdit() != null) {
                                 Map<String, Object> data = new HashMap<>();
                                 data.put(URL, uri);
-                                data.put(INDEX, index.getAndIncrement());
+                                data.put(SLOT, slot);
+                                data.put(INDEX, codeActionIndex.getAndIncrement());
                                 action.setData(data);
+                                codeActions.add(lazyInputAction);
                             } else if (inputAction.getEdit() != null) {
                                 action.setEdit(Utils.workspaceEditFromApi(inputAction.getEdit(), uri, client));
                             }
@@ -1212,7 +1226,18 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
                 resultFuture.complete(result);
             }
         });
-        return resultFuture;
+        return resultFuture.thenApply(actions -> {
+            synchronized (slot2CodeActions) {
+                slot2CodeActions.put(slot, codeActions);
+                while (slot2CodeActions.size() > MAX_CODE_ACTION_SLOTS) {
+                    Iterator<Integer> it = slot2CodeActions.keySet().iterator();
+
+                    it.next();
+                    it.remove();
+                }
+            }
+            return actions;
+        });
     }
 
     @Override
@@ -1235,8 +1260,14 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
                             return;
                         }
                     }
-                } else if (data.has(URL) && data.has(INDEX)) {
-                    LazyCodeAction inputAction = lastCodeActions.get(data.getAsJsonPrimitive(INDEX).getAsInt());
+                } else if (data.has(URL) && data.has(SLOT) && data.has(INDEX)) {
+                    List<LazyCodeAction> codeActions;
+                    synchronized (slot2CodeActions) {
+                        codeActions = slot2CodeActions.get(data.getAsJsonPrimitive(SLOT).getAsInt());
+                    }
+                    LazyCodeAction inputAction =
+                            codeActions != null ? codeActions.get(data.getAsJsonPrimitive(INDEX).getAsInt())
+                                                : null;
                     if (inputAction != null) {
                         try {
                             unresolved.setEdit(Utils.workspaceEditFromApi(inputAction.getLazyEdit().get(), data.getAsJsonPrimitive(URL).getAsString(), client));
@@ -1331,8 +1362,8 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
                                 public Void visitMethod(MethodTree tree, Void p) {
                                     Element el = cc.getTrees().getElement(getCurrentPath());
                                     if (el != null && el.getKind() == ElementKind.METHOD && SourceUtils.isMainMethod((ExecutableElement) el)) {
-                                        int start = (int) cc.getTrees().getSourcePositions().getStartPosition(cc.getCompilationUnit(), tree);
-                                        int end = (int) cc.getTrees().getSourcePositions().getEndPosition(cc.getCompilationUnit(), tree);
+                                        int start = (int) cc.getTrees().getSourcePositions().getStartPosition(tree);
+                                        int end = (int) cc.getTrees().getSourcePositions().getEndPosition(tree);
                                         org.netbeans.api.lsp.Range range = new org.netbeans.api.lsp.Range(start, end);
                                         List<Object> arguments = new ArrayList<>();
                                         arguments.add(uri);
@@ -2010,9 +2041,9 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
                                         for (ElementDescription ed : eds) {
                                             Element el = ed.getHandle().resolve(cc);
                                             TreePath tp = trees.getPath(el);
-                                            long startPos = tp != null && cc.getCompilationUnit() == tp.getCompilationUnit() ? trees.getSourcePositions().getStartPosition(cc.getCompilationUnit(), tp.getLeaf()) : -1;
+                                            long startPos = tp != null && cc.getCompilationUnit() == tp.getCompilationUnit() ? trees.getSourcePositions().getStartPosition(tp.getLeaf()) : -1;
                                             if (startPos >= 0) {
-                                                long endPos = trees.getSourcePositions().getEndPosition(cc.getCompilationUnit(), tp.getLeaf());
+                                                long endPos = trees.getSourcePositions().getEndPosition(tp.getLeaf());
                                                 targets.add(new GoToTarget(cc.getSnapshot().getOriginalOffset((int) startPos),
                                                         cc.getSnapshot().getOriginalOffset((int) endPos), GoToSupport.getNameSpan(tp.getLeaf(), treeUtilities),
                                                         null, null, null, ed.getDisplayName(), true));
@@ -2030,9 +2061,9 @@ public class TextDocumentServiceImpl implements TextDocumentService, LanguageCli
                                         if (superType.getKind() == TypeKind.DECLARED) {
                                             Element el = ((DeclaredType) superType).asElement();
                                             TreePath tp = trees.getPath(el);
-                                            long startPos = tp != null && cc.getCompilationUnit() == tp.getCompilationUnit() ? trees.getSourcePositions().getStartPosition(cc.getCompilationUnit(), tp.getLeaf()) : -1;
+                                            long startPos = tp != null && cc.getCompilationUnit() == tp.getCompilationUnit() ? trees.getSourcePositions().getStartPosition(tp.getLeaf()) : -1;
                                             if (startPos >= 0) {
-                                                long endPos = trees.getSourcePositions().getEndPosition(cc.getCompilationUnit(), tp.getLeaf());
+                                                long endPos = trees.getSourcePositions().getEndPosition(tp.getLeaf());
                                                 targets.add(new GoToTarget(cc.getSnapshot().getOriginalOffset((int) startPos),
                                                         cc.getSnapshot().getOriginalOffset((int) endPos), GoToSupport.getNameSpan(tp.getLeaf(), treeUtilities),
                                                         null, null, null, cc.getElementUtilities().getElementName(el, false).toString(), true));

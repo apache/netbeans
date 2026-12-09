@@ -315,7 +315,7 @@ public final class TreeUtilities {
                     if ("super".equals(it.getName().toString())) {
                         SourcePositions sp = info.getTrees().getSourcePositions();
                         
-                        return sp.getEndPosition(cut, leaf) == (-1);
+                        return sp.getEndPosition(leaf) == (-1);
                     }
                 }
             }
@@ -435,15 +435,15 @@ public final class TreeUtilities {
             public Void scan(Tree tree, Void p) {
                 if (tree != null) {
                     CompilationUnitTree cut = getCurrentPath().getCompilationUnit();
-                    long startPos = sourcePositions.getStartPosition(cut, tree);
-                    long endPos = sourcePositions.getEndPosition(cut, tree);
+                    long startPos = sourcePositions.getStartPosition(tree);
+                    long endPos = sourcePositions.getEndPosition(tree);
                     if (endPos == (-1)) {
                         switch (tree.getKind()) {
                             case ASSIGNMENT:
                                 if (getCurrentPath().getLeaf().getKind() == Kind.ANNOTATION) {
                                     ExpressionTree value = ((AssignmentTree) tree).getExpression();
-                                    startPos = sourcePositions.getStartPosition(cut, value);
-                                    endPos = sourcePositions.getEndPosition(cut, value);
+                                    startPos = sourcePositions.getStartPosition(value);
+                                    endPos = sourcePositions.getEndPosition(value);
                                 }
                                 break;
                         }
@@ -484,7 +484,7 @@ public final class TreeUtilities {
 
             @Override
             public Void visitEnhancedForLoop(EnhancedForLoopTree node, Void p) {
-                int exprEndPos = (int) sourcePositions.getEndPosition(getCurrentPath().getCompilationUnit(), node.getExpression());
+                int exprEndPos = (int) sourcePositions.getEndPosition(node.getExpression());
                 if (exprEndPos < pos) {
                     TokenSequence<JavaTokenId> ts = info.getTokenHierarchy().tokenSequence(JavaTokenId.language()).subSequence(exprEndPos, pos);
                     boolean hasNonWhiteSpace;
@@ -508,10 +508,10 @@ public final class TreeUtilities {
         }
         
         if (path.getLeaf() == path.getCompilationUnit()) {
-            long endPos = sourcePositions.getEndPosition(path.getCompilationUnit(), path.getCompilationUnit());
+            long endPos = sourcePositions.getEndPosition(path.getCompilationUnit());
             if (pos > endPos) {
                 List<? extends Tree> classes = path.getCompilationUnit().getTypeDecls();
-                if (classes.size() == 1 && classes.get(0) instanceof JCClassDecl clazz && (clazz.mods.flags & Flags.IMPLICIT_CLASS) != 0) {
+                if (classes.size() == 1 && classes.getFirst() instanceof JCClassDecl clazz && (clazz.mods.flags & Flags.IMPLICIT_CLASS) != 0) {
                     return new TreePath(path, clazz);
                 }
             }
@@ -541,7 +541,7 @@ public final class TreeUtilities {
                     if (path.getLeaf().getKind() == Tree.Kind.EMPTY_STATEMENT ||
                             path.getLeaf().getKind() == Tree.Kind.TRY ||
                             (path.getLeaf().getKind() == Tree.Kind.FOR_LOOP &&
-                            tokenList.offset() <= sourcePositions.getStartPosition(path.getCompilationUnit(), ((ForLoopTree)path.getLeaf()).getUpdate().get(0))))
+                            tokenList.offset() <= sourcePositions.getStartPosition(((ForLoopTree)path.getLeaf()).getUpdate().getFirst())))
                         break;
                     if (path.getParentPath().getLeaf().getKind() == Tree.Kind.TRY &&
                         ((TryTree) path.getParentPath().getLeaf()).getResources().contains(path.getLeaf())) {
@@ -632,7 +632,7 @@ public final class TreeUtilities {
             @Override
             public Void scan(DocTree tree, TreePath p) {
                 if (tree != null) {
-                    if (sourcePositions.getStartPosition(p.getCompilationUnit(), getCurrentPath().getDocComment(), tree) < pos && sourcePositions.getEndPosition(p.getCompilationUnit(), getCurrentPath().getDocComment(), tree) >= pos) {
+                    if (sourcePositions.getStartPosition(getCurrentPath().getDocComment(), tree) < pos && sourcePositions.getEndPosition(getCurrentPath().getDocComment(), tree) >= pos) {
                         if (tree.getKind() == DocTree.Kind.ERRONEOUS) {
                             tree.accept(this, p);
                             throw new Result(getCurrentPath());
@@ -705,6 +705,26 @@ public final class TreeUtilities {
      * @param expr type specification
      * @param scope in which simple names should be resolved
      * @return parsed {@link TypeMirror} or null if the given specification cannot be parsed
+     * @since 2.84
+     */
+    public TypeMirror parseType(String expr, Scope scope) {
+        Env<AttrContext> env = getEnv(scope);
+        if (scope instanceof NBScope && ((NBScope)scope).areAccessibilityChecksDisabled()) {
+            NBResolve.instance(info.impl.getJavacTask().getContext()).disableAccessibilityChecks();
+        }
+        try {
+            Tree type = parseType(expr);
+            return attributeTree(info.impl.getJavacTask(), env.toplevel, (JCTree) type, scope, true, new ArrayList<>());
+        } finally {
+            NBResolve.instance(info.impl.getJavacTask().getContext()).restoreAccessbilityChecks();
+        }
+    }
+
+    /**Parses given type in given context.
+     *
+     * @param expr type specification
+     * @param scope in which simple names should be resolved
+     * @return parsed {@link TypeMirror} or null if the given specification cannot be parsed
      */
     Tree parseType(String expr) {
         return doParse(expr, null, 0, Parser::parseType);
@@ -752,7 +772,7 @@ public final class TreeUtilities {
      */
     public BlockTree parseStaticBlock(String block, SourcePositions[] sourcePositions) {
         return doParse("{ class C { " + block + " }", sourcePositions, "{ class C { ".length(), p -> {
-            JCClassDecl decl = (JCClassDecl) ((BlockTree) p.parseStatement()).getStatements().get(0);
+            JCClassDecl decl = (JCClassDecl) ((BlockTree) p.parseStatement()).getStatements().getFirst();
             return decl.defs.head.getKind() == Kind.BLOCK ? (BlockTree) decl.defs.head : null; //check result
         });
     }
@@ -784,7 +804,7 @@ public final class TreeUtilities {
             try {
                 CharBuffer buf = CharBuffer.wrap((text+"\u0000").toCharArray(), 0, text.length());
                 ParserFactory factory = ParserFactory.instance(context);
-                Parser parser = factory.newParser(buf, false, true, false, false);
+                Parser parser = factory.newParser(buf, false, true, false);
                 if (parser instanceof JavacParser javacParser) {
                     if (sourcePositions != null)
                         sourcePositions[0] = new ParserSourcePositions(javacParser, offset);
@@ -823,12 +843,12 @@ public final class TreeUtilities {
         }
 
         @Override
-        public long getStartPosition(CompilationUnitTree file, Tree tree) {
+        public long getStartPosition(Tree tree) {
             return parser.getStartPos((JCTree)tree) - offset;
         }
 
         @Override
-        public long getEndPosition(CompilationUnitTree file, Tree tree) {
+        public long getEndPosition(Tree tree) {
             return parser.getEndPos((JCTree)tree) - offset;
         }
     }
@@ -862,7 +882,7 @@ public final class TreeUtilities {
         if (stmts != null) {
             Tree tree = null;
             for (StatementTree st : stmts) {
-                if (sourcePositions.getStartPosition(root, st) < pos)
+                if (sourcePositions.getStartPosition(st) < pos)
                     tree = st;
             }
             if (tree != null)
@@ -922,7 +942,7 @@ public final class TreeUtilities {
             NBResolve.instance(info.impl.getJavacTask().getContext()).disableAccessibilityChecks();
         }
         try {
-            return attributeTree(info.impl.getJavacTask(), env.toplevel, (JCTree) tree, scope, new ArrayList<>());
+            return attributeTree(info.impl.getJavacTask(), env.toplevel, (JCTree) tree, scope, false, new ArrayList<>());
         } finally {
             NBResolve.instance(info.impl.getJavacTask().getContext()).restoreAccessbilityChecks();
         }
@@ -949,7 +969,7 @@ public final class TreeUtilities {
             NBResolve.instance(info.impl.getJavacTask().getContext()).disableAccessibilityChecks();
         }
         try {
-            return attributeTree(info.impl.getJavacTask(), env.toplevel, (JCTree)tree, scope, new ArrayList<>());
+            return attributeTree(info.impl.getJavacTask(), env.toplevel, (JCTree)tree, scope, false, new ArrayList<>());
         } finally {
             NBResolve.instance(info.impl.getJavacTask().getContext()).restoreAccessbilityChecks();
         }
@@ -968,7 +988,7 @@ public final class TreeUtilities {
     }
     
     //from org/netbeans/modules/java/hints/spiimpl/Utilities.java:
-    private static TypeMirror attributeTree(JavacTaskImpl jti, CompilationUnitTree cut, Tree tree, Scope scope, final List<Diagnostic<? extends JavaFileObject>> errors) {
+    private static TypeMirror attributeTree(JavacTaskImpl jti, CompilationUnitTree cut, Tree tree, Scope scope, boolean attributeAsType, final List<Diagnostic<? extends JavaFileObject>> errors) {
         Log log = Log.instance(jti.getContext());
         JavaFileObject prev = log.useSource(new DummyJFO());
         Log.DiagnosticHandler discardHandler = log.new DiscardDiagnosticHandler() {
@@ -986,6 +1006,9 @@ public final class TreeUtilities {
         try {
             Attr attr = Attr.instance(jti.getContext());
             Env<AttrContext> env = getEnv(scope);
+            if (attributeAsType) {
+                return attr.attribType((JCTree) tree, env);
+            }
             if (tree instanceof JCExpression)
                 return attr.attribExpr((JCTree) tree,env, Type.noType);
             return attr.attribStat((JCTree) tree,env);
@@ -1057,8 +1080,8 @@ public final class TreeUtilities {
     }
 
     private TokenSequence<JavaTokenId> tokensFor(Tree tree, SourcePositions sourcePositions, int farEnd) {
-        int start = (int)sourcePositions.getStartPosition(info.getCompilationUnit(), tree);
-        int end   = (int)sourcePositions.getEndPosition(info.getCompilationUnit(), tree);
+        int start = (int)sourcePositions.getStartPosition(tree);
+        int end   = (int)sourcePositions.getEndPosition(tree);
         
         return info.getTokenHierarchy().tokenSequence(JavaTokenId.language()).subSequence(start, Math.max(end, farEnd));
     }
@@ -1153,7 +1176,7 @@ public final class TreeUtilities {
         tokenSequence.move(pos);
         
         int startPos = -1;
-        int endPos = (int) info.getTrees().getSourcePositions().getEndPosition(info.getCompilationUnit(), clazz);
+        int endPos = (int) info.getTrees().getSourcePositions().getEndPosition(clazz);
         while(tokenSequence.moveNext()) {
             if(tokenSequence.token().id() == JavaTokenId.LBRACE) {
                 startPos = tokenSequence.offset();
@@ -1369,7 +1392,7 @@ public final class TreeUtilities {
             return null;
         }
         
-        int pos = (int) info.getDocTrees().getSourcePositions().getStartPosition(info.getCompilationUnit(), docTree, ref);
+        int pos = (int) info.getDocTrees().getSourcePositions().getStartPosition(docTree, ref);
         
         if (pos < 0)
             return null;
@@ -2075,7 +2098,7 @@ public final class TreeUtilities {
             return true;
         }
 
-        int startPos = (int) info.getTrees().getSourcePositions().getStartPosition(info.getCompilationUnit(), tree);
+        int startPos = (int) info.getTrees().getSourcePositions().getStartPosition(tree);
         tokenSequence.moveStart();
 
         int tokensLength = 0;
@@ -2108,8 +2131,8 @@ public final class TreeUtilities {
      * @since 2.37
      */
     public boolean hasError(@NonNull Tree tree, String... errors) {
-        long startPos = info.getTrees().getSourcePositions().getStartPosition(info.getCompilationUnit(), tree);
-        long endPos = info.getTrees().getSourcePositions().getEndPosition(info.getCompilationUnit(), tree);
+        long startPos = info.getTrees().getSourcePositions().getStartPosition(tree);
+        long endPos = info.getTrees().getSourcePositions().getEndPosition(tree);
 
         List<Diagnostic> diagnosticsList = info.getDiagnostics();
         for (Diagnostic d : diagnosticsList) {

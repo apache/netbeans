@@ -48,7 +48,6 @@ import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 import org.apache.maven.artifact.resolver.ArtifactResolutionRequest;
 import org.apache.maven.artifact.resolver.ArtifactResolutionResult;
 import org.apache.maven.artifact.resolver.ArtifactResolver;
-import org.apache.maven.cli.configuration.SettingsXmlConfigurationProcessor;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenExecutionRequest;
@@ -200,7 +199,8 @@ public final class MavenEmbedder {
             return testSettings; // could instead make public void setSettings(Settings settingsOverride)
         }
         File settingsXml = embedderConfiguration.getSettingsXml();
-        long newSettingsTimestamp = settingsXml.hashCode() ^ settingsXml.lastModified() ^ SettingsXmlConfigurationProcessor.DEFAULT_USER_SETTINGS_FILE.lastModified();
+        File userSettingsXml = embedderConfiguration.getUserSettingsXml();
+        long newSettingsTimestamp = settingsXml.hashCode() ^ settingsXml.lastModified() ^ userSettingsXml.lastModified();
         // could be included but currently constant: hashCode() of those files; getSystemProperties.hashCode()
         if (settings != null && settingsTimestamp == newSettingsTimestamp) {
             LOG.log(Level.FINER, "settings.xml cache hit for {0}", this);
@@ -209,7 +209,7 @@ public final class MavenEmbedder {
         LOG.log(Level.FINE, "settings.xml cache miss for {0}", this);
         SettingsBuildingRequest req = new DefaultSettingsBuildingRequest();
         req.setGlobalSettingsFile(settingsXml);
-        req.setUserSettingsFile(SettingsXmlConfigurationProcessor.DEFAULT_USER_SETTINGS_FILE);
+        req.setUserSettingsFile(userSettingsXml);
         req.setSystemProperties(getSystemProperties());
         req.setUserProperties(embedderConfiguration.getUserProperties());
         try {
@@ -242,10 +242,23 @@ public final class MavenEmbedder {
     public MavenExecutionResult readProjectWithDependencies(MavenExecutionRequest req) {
         return readProjectWithDependencies(req, true);
     }
-    
+
     public MavenExecutionResult readProjectWithDependencies(MavenExecutionRequest req, boolean useWorkspaceResolution) {
+        return readProjectWithDependencies(req, useWorkspaceResolution, null);
+    }
+
+    /**
+     * Reads a project and resolves its dependencies with workspace resolution
+     * enabled, collecting the placeholder artifacts forged by artifact fixers
+     * into the given capture.
+     * @param req the request to build the project from
+     * @param useWorkspaceResolution whether to use the workspace (project) resolution
+     * @param capture sink for the placeholder artifacts, may be null if they are not needed
+     * @return the result of reading the project
+     */
+    public MavenExecutionResult readProjectWithDependencies(MavenExecutionRequest req, boolean useWorkspaceResolution, PlaceholderCapture capture) {
         if (useWorkspaceResolution) {
-            req.setWorkspaceReader(new NbWorkspaceReader(versionResolver));
+            req.setWorkspaceReader(new NbWorkspaceReader(versionResolver, capture));
         }
         File pomFile = req.getPom();
         MavenExecutionResult result = new DefaultMavenExecutionResult();
@@ -257,7 +270,8 @@ public final class MavenEmbedder {
             ProjectBuildingResult projectBuildingResult = projectBuilder.build(pomFile, configuration);
             result.setProject(projectBuildingResult.getProject());
             result.setDependencyResolutionResult(projectBuildingResult.getDependencyResolutionResult());
-        } catch (ProjectBuildingException ex) {
+        } catch (ProjectBuildingException 
+                | IllegalArgumentException ex) { // "Invalid Collect Request" from DefaultRepositorySystemValidator (when parent pom not in repo?)
             //don't add the exception here. this should come out as a build marker, not fill
             //the error logs with msgs
             return result.addException(ex);
@@ -268,7 +282,7 @@ public final class MavenEmbedder {
 
     public List<MavenExecutionResult> readProjectsWithDependencies(MavenExecutionRequest req, List<File> poms, boolean useWorkspaceResolution) {
         if (useWorkspaceResolution) {
-            req.setWorkspaceReader(new NbWorkspaceReader(versionResolver));
+            req.setWorkspaceReader(new NbWorkspaceReader(versionResolver, null));
         }
 //        File pomFile = req.getPom();
         
@@ -438,6 +452,15 @@ public final class MavenEmbedder {
         return res;
     }
 
+    /**
+     * A fully configured repository session, resolving the reactor projects from the workspace.
+     */
+    RepositorySystemSession newRepositorySession() {
+        MavenExecutionRequest request = createMavenExecutionRequest();
+        request.setWorkspaceReader(new NbWorkspaceReader(versionResolver, null));
+        return maven.newRepositorySession(request);
+    }
+
     public MavenExecutionResult execute(MavenExecutionRequest req) {
         return maven.execute(req);
     }
@@ -586,8 +609,9 @@ public final class MavenEmbedder {
         if (settingsXml !=null && settingsXml.exists()) {
             req.setGlobalSettingsFile(settingsXml);
         }
-        if (SettingsXmlConfigurationProcessor.DEFAULT_USER_SETTINGS_FILE != null && SettingsXmlConfigurationProcessor.DEFAULT_USER_SETTINGS_FILE.exists()) {
-          req.setUserSettingsFile(SettingsXmlConfigurationProcessor.DEFAULT_USER_SETTINGS_FILE);
+        File userSettingsXml = embedderConfiguration.getUserSettingsXml();
+        if (userSettingsXml != null && userSettingsXml.exists()) {
+            req.setUserSettingsFile(userSettingsXml);
         }
         
         req.setSystemProperties(getSystemProperties());
@@ -642,7 +666,15 @@ public final class MavenEmbedder {
             DefaultMirrorSelector mirrorSelector = new DefaultMirrorSelector();
             Settings _settings = getSettings();
             for (Mirror m : _settings.getMirrors()) {
-                mirrorSelector.add(m.getId(), m.getUrl(), m.getLayout(), false, m.getMirrorOf(), m.getMirrorOfLayouts());
+                mirrorSelector.add(
+                        m.getId(),
+                        m.getUrl(),
+                        m.getLayout(),
+                        false,
+                        false,
+                        m.getMirrorOf(),
+                        m.getMirrorOfLayouts()
+                );
             }
             session.setMirrorSelector(mirrorSelector);
             SettingsDecryptionResult decryptionResult = settingsDecrypter.decrypt(new DefaultSettingsDecryptionRequest(_settings));

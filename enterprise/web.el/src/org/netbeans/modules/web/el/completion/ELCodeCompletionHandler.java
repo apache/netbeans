@@ -151,7 +151,12 @@ public final class ELCodeCompletionHandler implements CodeCompletionHandler2 {
                 @Override
                 public void run(CompilationController info) throws Exception {
                     info.toPhase(JavaSource.Phase.RESOLVED);
-                    CompilationContext ccontext = CompilationContext.create(file, info);
+                    CompilationContext ccontext;
+                    if (context.getParserResult() instanceof ELParserResult elParserResult) {
+                        ccontext = CompilationContext.create(file, info, elParserResult.getContext());
+                    } else {
+                        ccontext = CompilationContext.create(file, info);
+                    }
 
                     // assignments to resolve
                     Node node = nodeToResolve instanceof AstIdentifier && assignments.containsKey((AstIdentifier) nodeToResolve) ?
@@ -353,7 +358,7 @@ public final class ELCodeCompletionHandler implements CodeCompletionHandler2 {
     private void proposeOperators(CompilationContext ccontext, CodeCompletionContext context,
             PrefixMatcher prefixMatcher, ELElement element, List<CompletionProposal> proposals, List<Node> rootToNode,
             boolean isBracketProperty) {
-        TypeElement streamElement = ccontext.info().getElements().getTypeElement("com.sun.el.stream.Stream"); //NOI18N
+        TypeElement streamElement = ELTypeUtilities.getElementForType(ccontext, "com.sun.el.stream.Stream"); //NOI18N
         if (streamElement != null) {
             proposeJavaMethodsForElements(ccontext, context, prefixMatcher, element,
                     Arrays.<Element>asList(streamElement), isBracketProperty, proposals);

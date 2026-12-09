@@ -1,5 +1,5 @@
 #Signature file v4.1
-#Version 2.51
+#Version 2.54
 
 CLSS public abstract interface java.io.Serializable
 
@@ -24,7 +24,6 @@ meth public final java.util.Optional<java.lang.Enum$EnumDesc<{java.lang.Enum%0}>
 meth public java.lang.String toString()
 meth public static <%0 extends java.lang.Enum<{%%0}>> {%%0} valueOf(java.lang.Class<{%%0}>,java.lang.String)
 supr java.lang.Object
-hfds name,ordinal
 
 CLSS public java.lang.Object
 cons public init()
@@ -183,6 +182,7 @@ meth public abstract void execute(org.netbeans.modules.testng.api.TestNGSupport$
 CLSS public final org.netbeans.modules.testng.spi.XMLSuiteSupport
 meth public static java.io.File createSuiteforMethod(java.io.File,java.lang.String,java.lang.String,java.lang.String,java.lang.String)
 supr java.lang.Object
+hfds LOGGER
 
 CLSS public abstract interface org.xml.sax.ContentHandler
 meth public abstract void characters(char[],int,int) throws org.xml.sax.SAXException

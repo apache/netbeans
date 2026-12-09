@@ -1,5 +1,5 @@
 #Signature file v4.1
-#Version 3.41
+#Version 3.45
 
 CLSS public abstract interface java.io.Serializable
 
@@ -10,7 +10,6 @@ cons public init(java.lang.String)
 cons public init(java.lang.String,java.lang.Throwable)
 cons public init(java.lang.Throwable)
 supr java.lang.Throwable
-hfds serialVersionUID
 
 CLSS public java.lang.Object
 cons public init()
@@ -48,8 +47,6 @@ meth public void printStackTrace(java.io.PrintStream)
 meth public void printStackTrace(java.io.PrintWriter)
 meth public void setStackTrace(java.lang.StackTraceElement[])
 supr java.lang.Object
-hfds CAUSE_CAPTION,EMPTY_THROWABLE_ARRAY,NULL_CAUSE_MESSAGE,SELF_SUPPRESSION_MESSAGE,SUPPRESSED_CAPTION,SUPPRESSED_SENTINEL,UNASSIGNED_STACK,backtrace,cause,depth,detailMessage,serialVersionUID,stackTrace,suppressedExceptions
-hcls PrintStreamOrWriter,SentinelHolder,WrappedPrintStream,WrappedPrintWriter
 
 CLSS public abstract interface java.lang.annotation.Annotation
 meth public abstract boolean equals(java.lang.Object)
@@ -86,7 +83,6 @@ intf java.io.Serializable
 meth public java.lang.Object getSource()
 meth public java.lang.String toString()
 supr java.lang.Object
-hfds serialVersionUID
 
 CLSS public abstract org.netbeans.api.debugger.Breakpoint
 cons public init()
@@ -386,6 +382,7 @@ meth public org.netbeans.api.debugger.jpda.JPDAStep createJPDAStep(int,int)
 meth public org.netbeans.api.debugger.jpda.ThreadsCollector getThreadsCollector()
 meth public org.netbeans.api.debugger.jpda.Variable createMirrorVar(java.lang.Object) throws java.io.InvalidObjectException
 meth public org.netbeans.api.debugger.jpda.Variable createMirrorVar(java.lang.Object,boolean) throws java.io.InvalidObjectException
+meth public org.netbeans.api.debugger.jpda.Variable evaluate(java.lang.String,org.netbeans.api.debugger.jpda.CallStackFrame) throws org.netbeans.api.debugger.jpda.InvalidExpressionException
 meth public static org.netbeans.api.debugger.DebuggerEngine[] startListeningAndGetEngines(com.sun.jdi.connect.ListeningConnector,java.util.Map<java.lang.String,? extends com.sun.jdi.connect.Connector$Argument>,java.lang.Object[]) throws org.netbeans.api.debugger.jpda.DebuggerStartException
 meth public static org.netbeans.api.debugger.jpda.JPDADebugger attach(java.lang.String,int,java.lang.Object[]) throws org.netbeans.api.debugger.jpda.DebuggerStartException
 meth public static org.netbeans.api.debugger.jpda.JPDADebugger attach(java.lang.String,java.lang.Object[]) throws org.netbeans.api.debugger.jpda.DebuggerStartException
@@ -501,8 +498,10 @@ supr org.netbeans.api.debugger.jpda.AbstractDICookie
 hfds args,launchingConnector,mainClassName,suspend
 
 CLSS public org.netbeans.api.debugger.jpda.LineBreakpoint
+fld public final static int LAMBDA_INDEX_STOP_OUTSIDE = -1
 fld public final static java.lang.String PROP_CONDITION = "condition"
 fld public final static java.lang.String PROP_INSTANCE_FILTERS = "instanceFilters"
+fld public final static java.lang.String PROP_LAMBDA_INDEXES = "lambdaIndexes"
 fld public final static java.lang.String PROP_LINE_NUMBER = "lineNumber"
 fld public final static java.lang.String PROP_PREFERRED_CLASS_NAME = "classNamePreferred"
 fld public final static java.lang.String PROP_SOURCE_NAME = "sourceName"
@@ -511,6 +510,7 @@ fld public final static java.lang.String PROP_STRATUM = "stratum"
 fld public final static java.lang.String PROP_THREAD_FILTERS = "threadFilters"
 fld public final static java.lang.String PROP_URL = "url"
 meth public int getLineNumber()
+meth public int[] getLambdaIndexes()
 meth public java.lang.String getCondition()
 meth public java.lang.String getPreferredClassName()
 meth public java.lang.String getSourceName()
@@ -523,6 +523,7 @@ meth public org.netbeans.api.debugger.jpda.ObjectVariable[] getInstanceFilters(o
 meth public static org.netbeans.api.debugger.jpda.LineBreakpoint create(java.lang.String,int)
 meth public void setCondition(java.lang.String)
 meth public void setInstanceFilters(org.netbeans.api.debugger.jpda.JPDADebugger,org.netbeans.api.debugger.jpda.ObjectVariable[])
+meth public void setLambdaIndexes(int[])
 meth public void setLineNumber(int)
 meth public void setPreferredClassName(java.lang.String)
 meth public void setSourceName(java.lang.String)
@@ -531,7 +532,7 @@ meth public void setStratum(java.lang.String)
 meth public void setThreadFilters(org.netbeans.api.debugger.jpda.JPDADebugger,org.netbeans.api.debugger.jpda.JPDAThread[])
 meth public void setURL(java.lang.String)
 supr org.netbeans.api.debugger.jpda.JPDABreakpoint
-hfds LOG,className,condition,instanceFilters,lineNumber,sourceName,sourcePath,stratum,threadFilters,url
+hfds LOG,className,condition,instanceFilters,lambdaIndexes,lineNumber,sourceName,sourcePath,stratum,threadFilters,url
 hcls LineBreakpointImpl
 
 CLSS public final org.netbeans.api.debugger.jpda.ListeningDICookie
@@ -674,9 +675,11 @@ fld public final static int CONDITION_FALSE = 2
 fld public final static int CONDITION_NONE = 0
 fld public final static int CONDITION_TRUE = 1
 meth public boolean getResume()
+meth public boolean isThreadDeath()
 meth public com.sun.jdi.ReferenceType getReferenceType()
 meth public int getConditionResult()
 meth public java.lang.Throwable getConditionException()
+meth public org.netbeans.api.debugger.jpda.JPDABreakpoint getSource()
 meth public org.netbeans.api.debugger.jpda.JPDADebugger getDebugger()
 meth public org.netbeans.api.debugger.jpda.JPDAThread getThread()
 meth public org.netbeans.api.debugger.jpda.Variable getVariable()
@@ -868,6 +871,10 @@ meth public com.sun.jdi.Value getValue()
 meth public org.netbeans.api.debugger.jpda.Variable getVariable()
 supr java.lang.Object
 hfds v,var
+
+CLSS public abstract interface org.netbeans.spi.debugger.jpda.ObjectInfoProvider
+meth public abstract boolean display(org.netbeans.api.debugger.Session,org.netbeans.api.debugger.jpda.ObjectVariable)
+meth public static boolean showObjectInfo(org.netbeans.api.debugger.Session,org.netbeans.api.debugger.jpda.ObjectVariable)
 
 CLSS public abstract org.netbeans.spi.debugger.jpda.SmartSteppingCallback
 cons public init()

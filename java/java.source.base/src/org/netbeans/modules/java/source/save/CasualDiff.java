@@ -355,7 +355,8 @@ public class CasualDiff {
         }
 
         td.copyTo(lineStart, start, td.printer);
-        td.diffTree(oldTreePath, newTree, new int[] {start, bounds[1]});
+        int diffEndPos = td.diffTree(oldTreePath, newTree, new int[] {start, bounds[1]});
+        end = Math.max(end, diffEndPos);
         String resultSrc = td.printer.toString().substring(start - lineStart);
         if (!td.printer.reindentRegions.isEmpty()) {
             // must add region boundaries to tag2span, since the text may be reformatted.
@@ -544,14 +545,14 @@ public class CasualDiff {
         if (t instanceof FieldGroupTree) {
             FieldGroupTree fgt = (FieldGroupTree)t;
             VariableTree vt = fgt.getVariables().get(fgt.getVariables().size() - 1);
-            return TreeInfo.getEndPos((JCTree)vt, oldTopLevel.endPositions);
+            return TreeInfo.getEndPos((JCTree)vt);
         }
         int endPos = diffContext.getEndPosition(oldTopLevel, t);
 
         if (endPos == Position.NOPOS) {
             if (t instanceof JCAssign) {
                 // [NETBEANS-4299], might be a synthetic annotation attribute, try rhs
-                endPos = TreeInfo.getEndPos(((JCAssign)t).rhs, oldTopLevel.endPositions);
+                endPos = TreeInfo.getEndPos(((JCAssign)t).rhs);
             } else {
                 endPos = getOldPos(t);
             }
@@ -605,7 +606,7 @@ public class CasualDiff {
     }
     
     private static int getOldIndent(DiffContext diffContext, Tree t) {
-        int offset = (int) diffContext.trees.getSourcePositions().getStartPosition(diffContext.origUnit, t);
+        int offset = (int) diffContext.trees.getSourcePositions().getStartPosition(t);
         
         if (offset < 0) return -1;
         
@@ -1944,7 +1945,7 @@ public class CasualDiff {
 
                     JCTree last = oldT.init.get(oldT.init.size() - 1);
 
-                    long endPos = diffContext.trees.getSourcePositions().getEndPosition(oldTopLevel, last);
+                    long endPos = diffContext.trees.getSourcePositions().getEndPosition(last);
 
                     initBounds[1] = (int) endPos;
                     localPointer = diffTree(old, nue, initBounds);
@@ -2192,7 +2193,7 @@ public class CasualDiff {
         localPointer = diffInnerComments(oldT, newT, localPointer);
         JCClassDecl oldEnclosing = printer.enclClass;
         printer.enclClass = null;
-        localPointer = diffList(filterHidden(oldT.stats), filterHidden(newT.stats), localPointer, est, Measure.MEMBER, printer);
+        localPointer = diffList(filterCaseStatements(oldT), filterCaseStatements(newT), localPointer, est, Measure.MEMBER, printer);
         printer.enclClass = oldEnclosing;
         if (localPointer < endPos(oldT)) {
             copyTo(localPointer, localPointer = endPos(oldT));
@@ -2206,6 +2207,17 @@ public class CasualDiff {
         }
         printer.undent(old);
         return localPointer;
+    }
+
+    private List<JCTree> filterCaseStatements(JCCase c) {
+        List<JCTree> filtered = filterHidden(c.stats);
+
+        if (c.getCaseKind() == CaseTree.CaseKind.RULE &&
+            filtered.size() == 1 && filtered.get(0) instanceof JCYield yield) {
+            filtered = List.of(make.Exec(yield.value));
+        }
+
+        return filtered;
     }
 
     protected int diffSynchronized(JCSynchronized oldT, JCSynchronized newT, int[] bounds) {
@@ -3457,11 +3469,11 @@ public class CasualDiff {
           case ERRONEOUS: {
               // errors match, iff their source texts match
               SourcePositions sps = this.diffContext.trees.getSourcePositions();
-              int a1 = (int)sps.getStartPosition(diffContext.origUnit, t1);
-              int a2 = (int)sps.getEndPosition(diffContext.origUnit, t1);
+              int a1 = (int)sps.getStartPosition(t1);
+              int a2 = (int)sps.getEndPosition(t1);
               
-              int b1 = (int)sps.getStartPosition(diffContext.origUnit, t2);
-              int b2 = (int)sps.getEndPosition(diffContext.origUnit, t2);
+              int b1 = (int)sps.getStartPosition(t2);
+              int b2 = (int)sps.getEndPosition(t2);
               
               if (a1 == b1 && a2 == b2) {
                   return true;
@@ -5478,7 +5490,7 @@ public class CasualDiff {
     
     public int endPos(DCTree oldT, DCDocComment doc) {
         DocSourcePositions sp = JavacTrees.instance(context).getSourcePositions();
-        return (int) sp.getEndPosition(null, doc, oldT);
+        return (int) sp.getEndPosition(doc, oldT);
     }
     
     private int endPos(List<? extends DCTree> trees, DCDocComment doc) {

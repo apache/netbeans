@@ -33,21 +33,21 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Date;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.openide.util.Enumerations;
 import org.openide.util.URLStreamHandlerRegistration;
 import org.openide.util.lookup.ServiceProvider;
 
@@ -57,6 +57,7 @@ import org.openide.util.lookup.ServiceProvider;
  */
 final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileSystem.Info, AbstractFileSystem.Change, AbstractFileSystem.List, AbstractFileSystem.Attr {
     private static final Logger ERR = Logger.getLogger(MemoryFileSystem.class.getName());
+    private static final byte[] EMPTY_ARR = new byte[0];
 
     private static final AtomicLong COUNT = new AtomicLong();
     private final long id = COUNT.incrementAndGet();
@@ -100,15 +101,24 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
 
             if (resources[i].endsWith("/")) {
                 // folder
-                getOrCreateEntry(resources[i]).data = null;
+                onEntry(resources[i], (entry) -> {
+                    entry.data = null;
+                    return null;
+                });
             } else {
-                getOrCreateEntry(resources[i]).data = new byte[0];
+                onEntry(resources[i], (entry) -> {
+                    entry.data = EMPTY_ARR;
+                    return null;
+                });
             }
         }
     }
 
-    /** finds entry for given name */
-    private Entry getOrCreateEntry(String n) {
+    /** Locates entry of given name and performs an action on
+     * it. The lookup of the entry is synchronized on {@link #entries} field.
+     * The action runs inside of the {@link #entries} monitor as well.
+     */
+    private <T> T onEntry(String n, Function<Entry, T> action) {
         if ((n.length() > 0) && (n.charAt(0) == '/')) {
             n = n.substring(1);
         }
@@ -122,7 +132,7 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
                 entries.put(n, x);
             }
         
-            return x;
+            return action.apply(x);
         }
     }
 
@@ -167,13 +177,17 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
         return false;
     }
 
+    @Override
     public Enumeration<String> attributes(String name) {
         if (!isValidEntry(name)) {
-            return org.openide.util.Enumerations.empty();
+            return Enumerations.empty();
+        } else {
+            String[] snapshot = onEntry(name, entry -> entry.attrs.keySet().toArray(String[]::new));
+            return Enumerations.array(snapshot);
         }
-        return Collections.enumeration(getOrCreateEntry(name).attrs.keySet());
     }
 
+    @Override
     public String[] children(String f) {
         if ((f.length() > 0) && (f.charAt(0) == '/')) {
             f = f.substring(1);
@@ -208,6 +222,7 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
         }
     }
 
+    @Override
     public void createData(String name) throws IOException {
         if (isValidEntry(name, Boolean.FALSE)) {
 	    StringBuffer message = new StringBuffer();
@@ -215,7 +230,10 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
             throw new IOException(message.toString());//NOI18N
         }
 
-        getOrCreateEntry(name).data = new byte[0];
+        onEntry(name, (entry) -> {
+            entry.data = new byte[0];
+            return null;
+        });
     }
 
     public void createFolder(String name) throws java.io.IOException {
@@ -225,7 +243,10 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
             throw new IOException(message.toString());//NOI18N
         }
 
-        getOrCreateEntry(name).data = null;
+        onEntry(name, (entry) -> {
+            entry.data = null;
+            return null;
+        });
     }
 
     public void delete(String name) throws IOException {
@@ -237,23 +258,21 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
     public void deleteAttributes(String name) {
     }
 
+    @Override
     public boolean folder(String name) {
-        return getOrCreateEntry(name).data == null;
+        return onEntry(name, (entry) -> entry.data == null);
     }
 
     public InputStream inputStream(String name) throws java.io.FileNotFoundException {
-        byte[] arr = getOrCreateEntry(name).data;
-
+        byte[] arr = onEntry(name, (entry) -> entry.data);
         if (arr == null) {
             arr = new byte[0];
         }
-
         return new ByteArrayInputStream(arr);
     }
 
     public java.util.Date lastModified(String name) {
-        java.util.Date d = getOrCreateEntry(name).last;
-
+        java.util.Date d = onEntry(name, (entry) -> entry.last);
         return (d == null) ? created : d;
     }
 
@@ -263,19 +282,28 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
     public void markUnimportant(String name) {
     }
 
+    @Override
     public String mimeType(String name) {
-        return (String) getOrCreateEntry(name).attrs.get("mimeType");
+        return onEntry(name, (entry) -> (String)entry.attrs.get("mimeType"));
     }
 
+    @Override
     public OutputStream outputStream(final String name)
     throws java.io.IOException {
+        onEntry(name, (entry) -> {
+            entry.data = new byte[0];
+            return null;
+        });
         class Out extends ByteArrayOutputStream {
             @Override
             public void close() throws IOException {
                 super.close();
 
-                getOrCreateEntry(name).data = toByteArray();
-                getOrCreateEntry(name).last = new Date();
+                onEntry(name, (entry) -> {
+                    entry.data = toByteArray();
+                    entry.last = new Date();
+                    return null;
+                });
             }
         }
 
@@ -283,7 +311,7 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
     }
 
     public Object readAttribute(String name, String attrName) {
-        return isValidEntry(name) ? getOrCreateEntry(name).attrs.get(attrName) : null;
+        return isValidEntry(name) ? onEntry(name, (entry) -> entry.attrs.get(attrName)) : null;
     }
 
     public boolean readOnly(String name) {
@@ -318,18 +346,22 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
     public void renameAttributes(String oldName, String newName) {
     }
 
+    @Override
     public long size(String name) {
-        byte[] d = getOrCreateEntry(name).data;
-
+        byte[] d = onEntry(name, (entry) -> entry.data);
         return (d == null) ? 0 : d.length;
     }
 
     public void unlock(String name) {
     }
 
+    @Override
     public void writeAttribute(String name, String attrName, Object value)
     throws IOException {
-        getOrCreateEntry(name).attrs.put(attrName, value);
+        onEntry(name, entry -> {
+            entry.attrs.put(attrName, value);
+            return null;
+        });
     }
 
     private Map<String, Entry> initEntry() {
@@ -360,10 +392,12 @@ final class MemoryFileSystem extends AbstractFileSystem implements AbstractFileS
     }
     
     static final class Entry {
-        /** String, Object */
-        public Map<String, Object> attrs = Collections.synchronizedMap(new HashMap<String, Object>());
-        public byte[] data;
-        public java.util.Date last;
+        /** @GuardedBy("entries") */
+        Map<String, Object> attrs = new HashMap<>();
+        /** @GuardedBy("entries") */
+        byte[] data;
+        /** @GuardedBy("entries") */
+        java.util.Date last;
 	private final String entryName;
 
 	Entry(String entryName) {

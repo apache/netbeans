@@ -71,9 +71,7 @@ public class JavaUtils {
      * @return Installed Java SE platforms.
      */
     public static JavaPlatform[] getInstalledJavaSEPlatforms() {
-        return JavaPlatformManager.getDefault()
-                .getPlatforms(null, new Specification(
-                JAVA_SE_SPECIFICATION_NAME, null));
+        return JavaPlatformManager.getDefault().getPlatforms(null, new Specification(JAVA_SE_SPECIFICATION_NAME));
     }
 
     /**
@@ -220,6 +218,43 @@ public class JavaUtils {
             platforms[i++] = platform;
         }
         return platforms;
+    }
+
+    /**
+     * Build a human readable description of the Java SE versions supported
+     * by the given GlassFish server instance.
+     * <p/>
+     * The result is a compact range (e.g. <code>"17 - 25"</code>) when the
+     * supported set spans more than one version, the single version otherwise,
+     * or an empty <code>String</code> when nothing is declared as supported.
+     * <p/>
+     * @param instance GlassFish server instance to inspect.
+     * @return Description of the supported Java SE version range.
+     */
+    public static String supportedJavaSERange(
+            @NonNull final GlassfishInstance instance) {
+        Parameters.notNull("instance", instance);
+        GlassFishJavaSEConfig javaSEConfig
+                = ConfigBuilderProvider.getBuilder(instance)
+                .getJavaSEConfig(instance.getVersion());
+        Set<JavaSEPlatform> supportedPlatforms
+                = javaSEConfig != null ? javaSEConfig.getPlatforms() : null;
+        if (supportedPlatforms == null || supportedPlatforms.isEmpty()) {
+            return "";
+        }
+        JavaSEPlatform min = null;
+        JavaSEPlatform max = null;
+        for (JavaSEPlatform platform : supportedPlatforms) {
+            if (min == null || platform.ordinal() < min.ordinal()) {
+                min = platform;
+            }
+            if (max == null || platform.ordinal() > max.ordinal()) {
+                max = platform;
+            }
+        }
+        return min == max
+                ? min.toString()
+                : min.toString() + " - " + max.toString();
     }
 
     /**

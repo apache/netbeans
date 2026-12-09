@@ -81,7 +81,6 @@ import org.openide.execution.ExecutorTask;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.modules.InstalledFileLocator;
-import org.openide.modules.SpecificationVersion;
 import org.openide.util.Exceptions;
 import org.openide.util.ImageUtilities;
 import org.openide.util.Lookup;
@@ -135,7 +134,7 @@ public class MavenCommandLineExecutor extends AbstractMavenExecutor {
      */
     private final Throwable trace;
     
-    private static final SpecificationVersion VER18 = new SpecificationVersion("1.8"); //NOI18N
+    private static final Runtime.Version VER18 = Runtime.Version.parse("1.8"); //NOI18N
     private static final Logger LOGGER = Logger.getLogger(MavenCommandLineExecutor.class.getName());
 
     private static final RequestProcessor RP = new RequestProcessor(MavenCommandLineExecutor.class.getName(),1);
@@ -401,7 +400,8 @@ public class MavenCommandLineExecutor extends AbstractMavenExecutor {
         if (clonedConfig.getProject() != null) {
             ActiveJ2SEPlatformProvider javaprov = clonedConfig.getProject().getLookup().lookup(ActiveJ2SEPlatformProvider.class);
             JavaPlatform platform = javaprov.getJavaPlatform();
-            return (platform.getSpecification().getVersion().compareTo(VER18) >= 0);
+            final Runtime.Version version = platform.getSpecification().getJdkVersion();
+            return version != null && version.compareTo(VER18) >= 0;
         } else {
             return true;
         }
@@ -530,6 +530,11 @@ public class MavenCommandLineExecutor extends AbstractMavenExecutor {
         }
         if (config.isUpdateSnapshots()) {
             toRet.add("--update-snapshots");//NOI18N
+        }
+        String userSettingsXml = MavenSettings.getDefault().getUserSettingsXml();
+        if (!userSettingsXml.equals(EmbedderFactory.getDefaultUserSettingsXmlFile().getAbsolutePath())) {
+            toRet.add("--settings");
+            toRet.add(userSettingsXml);
         }
         if (config.getReactorStyle() != RunConfig.ReactorStyle.NONE) {
             File basedir = config.getExecutionDirectory();
@@ -896,29 +901,38 @@ public class MavenCommandLineExecutor extends AbstractMavenExecutor {
             if (p.equals("-1") || p.equals("--serial") || p.equals("-Dmvnd.serial")) { // "behave like standard maven" mode
                 return false;
             }
-            if (i + 1 < params.size() && (p.equals("-T") || p.equals("--threads"))) {
-                if (params.get(i+1).equals("1")) {
-                    return false;
-                }
-            }
             try {
                 if (p.startsWith("-Dmvnd.threads=") && Integer.parseInt(p.substring(15)) == 1)  {
                     return false;
                 }
-            } catch (NumberFormatException ignored) {} 
+            } catch (NumberFormatException ignored) {}
         }
-        return true;
+        String threads = threadsArgValue(params);
+        return threads == null || !threads.equals("1");
     }
 
     // mvn is ST by default
     static boolean isMultiThreadedMaven(List<String> params) {
-        for (int i = 0; i < params.size() - 1; i++) {
+        String threads = threadsArgValue(params);
+        return threads != null && !threads.equals("1");
+    }
+
+    // Recognizes -T <n>, -T<n>, --threads <n>, --threads=<n>; #9337
+    // The suffix is returned verbatim - Maven validates the value itself, so anything other than "1" is treated as multi-threaded by callers.
+    private static String threadsArgValue(List<String> params) {
+        for (int i = 0; i < params.size(); i++) {
             String p = params.get(i);
-            if ((p.equals("-T") || p.equals("--threads")) && !params.get(i+1).equals("1")) {
-                return true;
+            if (p.equals("-T") || p.equals("--threads")) {
+                if (i + 1 < params.size()) {
+                    return params.get(i + 1);
+                }
+            } else if (p.startsWith("-T") && p.length() > 2) {
+                return p.substring(2);
+            } else if (p.startsWith("--threads=")) {
+                return p.substring("--threads=".length());
             }
         }
-        return false;
+        return null;
     }
 
     /**

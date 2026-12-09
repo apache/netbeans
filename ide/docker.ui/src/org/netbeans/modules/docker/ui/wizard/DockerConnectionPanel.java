@@ -70,6 +70,8 @@ public class DockerConnectionPanel implements WizardDescriptor.ExtendedAsynchron
             "dockerDesktopLinuxEngine", // NOI18N
             "dockerDesktopWindowsEngine"); // NOI18N
 
+    private static final String UNIX_SOCKET_PREFIX = "unix://"; // NOI18N
+
     private static final Pattern REMOTE_HOST_PATTERN = Pattern.compile("^(tcp://)[^/:](:\\d+)($|/.*)"); // NOI18N
 
     private static final String CONNECTION_TEST = "connection_test";
@@ -327,7 +329,7 @@ public class DockerConnectionPanel implements WizardDescriptor.ExtendedAsynchron
 
         Boolean socketSelected = (Boolean) wiz.getProperty(AddDockerInstanceWizard.SOCKET_SELECTED_PROPERTY);
         if (socketSelected == null) {
-            socketSelected = DockerSupport.getDefault().isSocketSupported();
+            socketSelected = isSocketPreferred();
         }
         panel.setSocketSelected(socketSelected);
 
@@ -400,7 +402,35 @@ public class DockerConnectionPanel implements WizardDescriptor.ExtendedAsynchron
         });
     }
 
+    /**
+     * Whether the wizard selects the Unix socket by default. Sockets stay
+     * available on every platform, but Docker on Windows listens on a named
+     * pipe by default. {@code DOCKER_HOST} decides when it is set.
+     */
+    private static boolean isSocketPreferred() {
+        if (!DockerSupport.getDefault().isSocketSupported()) {
+            return false;
+        }
+        String dockerHost = getDockerHost();
+        if (dockerHost != null) {
+            return dockerHost.startsWith(UNIX_SOCKET_PREFIX);
+        }
+        return !Utilities.isWindows();
+    }
+
+    private static String getDockerHost() {
+        String dockerHost = System.getenv("DOCKER_HOST"); // NOI18N
+        if (dockerHost == null || dockerHost.isBlank()) {
+            return null;
+        }
+        return dockerHost.trim();
+    }
+
     private static File getDefaultSocket() {
+        String dockerHost = getDockerHost();
+        if (dockerHost != null && dockerHost.startsWith(UNIX_SOCKET_PREFIX)) {
+            return new File(dockerHost.substring(UNIX_SOCKET_PREFIX.length()));
+        }
         File file = new File("/var/run/docker.sock"); // NOI18N
         if (file.exists()) {
             return file;

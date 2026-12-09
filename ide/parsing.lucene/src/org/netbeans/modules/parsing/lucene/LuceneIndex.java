@@ -150,13 +150,13 @@ public class LuceneIndex implements Index.Transactional, Index.WithTermFrequenci
                 return;
             }
             IndexSearcher searcher = new IndexSearcher(in);
-            final BitSet bs = new BitSet(in.maxDoc());
-            final Collector c = new BitSetCollector(bs);
+            BitSet bs = new BitSet(in.maxDoc());
+            CollectorManager<BitSetCollector, BitSet> manager = new BitSetCollector.Manager(in.maxDoc());
             for (Query q : queries) {
                 if (cancel != null && cancel.get()) {
-                    throw new InterruptedException ();
+                    throw new InterruptedException();
                 }
-                searcher.search(q, c);
+                bs.or(searcher.search(q, manager));
             }
             changeIndexReader(convertor, in);
             try {

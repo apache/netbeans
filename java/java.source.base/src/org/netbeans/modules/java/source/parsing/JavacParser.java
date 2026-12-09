@@ -1245,15 +1245,32 @@ public class JavacParser extends Parser {
                     allowModularOptions) {
                 int idx = option.indexOf('=');
                 if (idx > 0) {
+                   if (option.startsWith("--limit-modules=")) {   //NOI18N
+                       option = "--limit-modules=" + sortList(option.substring(idx + 1));   //NOI18N
+                   }
                    res.add(option);
                 } else if (i+1 < options.size()) {
+                    boolean isLimitModules = option.equals("--limit-modules");   //NOI18N
                     res.add(option);
                     option = options.get(++i);
+                    if (isLimitModules) {
+                        option = sortList(option);
+                    }
                     res.add(option);
                 }
             }
         }
         return res;
+    }
+
+    /**
+     * Sorts comma separated items in a String.
+     * The indexer needs stable javac options to decide when to re-index.
+     */
+    private static String sortList(String modules) {
+        String[] list = modules.split(",");   //NOI18N
+        Arrays.sort(list);
+        return String.join(",", list);   //NOI18N
     }
 
     private static boolean hasResource(

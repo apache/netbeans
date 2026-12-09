@@ -21,10 +21,8 @@ package org.openide.util.io;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.Externalizable;
 import java.io.IOException;
 import java.io.InvalidObjectException;
-import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.ObjectStreamClass;
@@ -115,70 +113,8 @@ public final class NbMarshalledObject implements Serializable {
         }
 
         ByteArrayInputStream bin = new ByteArrayInputStream(objBytes);
-        try (var ois = new NbObjectInputStream(bin) {
-            private boolean firstClassVerified;
-            private Class<?> waitingForInstanceOf;
-
-            @Override
-            protected Class<?> resolveClass(ObjectStreamClass v) throws IOException, ClassNotFoundException {
-                Class<?> clazz = super.resolveClass(v);
-                if (waitingForInstanceOf == null && !firstClassVerified) {
-                    if (type.isAssignableFrom(clazz)) {
-                        firstClassVerified = true;
-                    } else {
-                        if (canBeReplacerFor(clazz, type)) {
-                            // support replacer-like pattern
-                            waitingForInstanceOf = clazz.getDeclaringClass();
-                        } else {
-                            throw new IOException("Expecting " + type.getName() + " but got " + clazz.getName());
-                        }
-                    }
-                }
-                return clazz;
-            }
-
-            /** Detects "replacer pattern" used in NetBeans code base.
-             * A replacer is an inner class which will then return its declaring class.
-             * This method deals also with subclasses and their replacers.
-             *
-             */
-            private static boolean canBeReplacerFor(Class<?> possibleReplacer, Class<?> targetType) throws SecurityException {
-                Class<?> ownerOfReplacer = possibleReplacer.getDeclaringClass();
-                if (ownerOfReplacer == null) {
-                    return false;
-                } else {
-                    for (
-                        Class<?> toCheck = targetType;
-                        Serializable.class.isAssignableFrom(toCheck);
-                        toCheck = toCheck.getSuperclass()
-                    ) {
-                        if (toCheck.isAssignableFrom(ownerOfReplacer)) {
-                            return true;
-                        }
-                    }
-                    return false;
-                }
-            }
-
-            @Override
-            protected Object resolveObject(Object obj) throws IOException {
-                if (waitingForInstanceOf != null && waitingForInstanceOf.isInstance(obj)) {
-                    // enable checks again
-                    waitingForInstanceOf = null;
-                }
-                return obj;
-            }
-        }) {
-            Object raw = ois.readObject();
-            if (ois.waitingForInstanceOf != null) {
-                throw new InvalidObjectException(
-                    "Waiting for "
-                    + ois.waitingForInstanceOf.getName()
-                    + " instance, but none found when returning "
-                    + raw.getClass().getName()
-                );
-            }
-            return type.cast(raw);
+        try (ObjectInputStream ois = new NbObjectInputStream(bin)) {
+            return NbObjectInputStream.readObject(ois, type);
         } catch (RuntimeException weird) {
             // Probably need to know what the bad ser actually was.
             StringBuffer buf = new StringBuffer((objBytes.length * 2) + 20);

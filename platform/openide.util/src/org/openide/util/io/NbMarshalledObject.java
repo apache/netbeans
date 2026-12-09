@@ -147,7 +147,16 @@ public final class NbMarshalledObject implements Serializable {
                 if (ownerOfReplacer == null) {
                     return false;
                 } else {
-                    return targetType.isAssignableFrom(ownerOfReplacer);
+                    for (
+                        Class<?> toCheck = targetType;
+                        Serializable.class.isAssignableFrom(toCheck);
+                        toCheck = toCheck.getSuperclass()
+                    ) {
+                        if (toCheck.isAssignableFrom(ownerOfReplacer)) {
+                            return true;
+                        }
+                    }
+                    return false;
                 }
             }
 

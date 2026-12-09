@@ -64,7 +64,6 @@ public class NbMarshalledObjectTest {
         assertNotNull(copy);
     }
 
-
     @Test
     public void readViaExternalizableReplacer() throws Exception {
         MockClassWithExternalizableReplacer data = new MockClassWithExternalizableReplacer();
@@ -124,7 +123,10 @@ public class NbMarshalledObjectTest {
 
         Object meaning;
 
-        private Object writeReplace() {
+        /** the method is package private so it is "visible" for subclasses
+         * like {@link MockClassWithExternalizableSubclass}.
+         */
+        final Object writeReplace() {
             return new ExternalizableReplacer(this);
         }
 

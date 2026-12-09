@@ -48,7 +48,8 @@ public final class NbURLDisplayer extends URLDisplayer {
 
     private static final RequestProcessor RP = new RequestProcessor( "URLDisplayer" ); //NOI18N
 
-    private NbBrowser htmlViewer;
+    // written from lookup/preference listener threads, read on the EDT
+    private volatile NbBrowser htmlViewer;
 
     @Override
     public void showURL(final URL u) {
@@ -105,6 +106,23 @@ public final class NbURLDisplayer extends URLDisplayer {
         }
     }
 
+    @Override
+    public void clearCache() {
+        htmlViewer = null;
+    }
+
+    /**
+     * Clears the caches of every registered {@link URLDisplayer}.
+     * The default displayer may be a custom one that does not delegate
+     * {@link URLDisplayer#clearCache()}, so the cache of this module's
+     * displayer must be reset directly as well.
+     */
+    private static void clearAllCaches() {
+        for (URLDisplayer d : Lookup.getDefault().lookupAll(URLDisplayer.class)) {
+            d.clearCache();
+        }
+    }
+
     /**
      * Able to reuse HtmlBrowserComponent.
      */
@@ -120,7 +138,7 @@ public final class NbURLDisplayer extends URLDisplayer {
             factoryResult.allItems();
             factoryResult.addLookupListener(new LookupListener() {
                 public void resultChanged(LookupEvent ev) {
-                    ((NbURLDisplayer) URLDisplayer.getDefault()).htmlViewer = null;
+                    clearAllCaches();
                 }
             });
         }
@@ -185,7 +203,7 @@ public final class NbURLDisplayer extends URLDisplayer {
                 idePCL = new PreferenceChangeListener() {
                     public void preferenceChange(PreferenceChangeEvent evt) {
                         if (IDESettings.PROP_WWWBROWSER.equals(evt.getKey())) {
-                            ((NbURLDisplayer) URLDisplayer.getDefault()).htmlViewer = null;
+                            clearAllCaches();
                             if (idePCL != null) {
                                 IDESettings.getPreferences().removePreferenceChangeListener(idePCL);
                                 idePCL = null;

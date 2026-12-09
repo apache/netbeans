@@ -994,6 +994,14 @@ public class DockerAction {
                     (String) configuration.get("Image"),
                     "/" + name,
                     DockerContainer.Status.STOPPED);
+
+            // the daemon reports the creation on its event stream as well; notify
+            // the listeners directly so the containers are refreshed right away
+            if (emitEvents) {
+                fireEvent(new DockerEvent(instance, DockerEvent.Status.CREATE,
+                        container.getId(), container.getImage(), System.currentTimeMillis() / 1000));
+            }
+
             ActionStreamResult r = attach(container, true, true);
 
             os.write(("POST /containers/" + id + "/start HTTP/1.1\r\n").getBytes(ISO_8859_1));

@@ -48,6 +48,7 @@ import java.security.ProtectionDomain;
 import java.security.cert.Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -396,6 +397,22 @@ public class JarClassLoader extends ProxyClassLoader {
 
         protected abstract void listCoveredPackages(Set<String> known, StringBuilder save);
 
+        /**
+         * Lists the names of all entries (class files and directories
+         * included) this source can serve, for the class loader's resource
+         * index.
+         * The list must be complete: a source that lists its resources is
+         * not consulted for names missing from the list, as long as some
+         * other source lists them.
+         *
+         * @return the resource names, or {@code null} if this source cannot
+         *   give a complete and stable list; such a source is consulted for
+         *   every lookup
+         */
+        protected Collection<String> listResources() {
+            return null;
+        }
+
         protected void destroy() throws IOException {
             // relatively slow (millis instead of micros),
             // but rare enough to not matter
@@ -651,6 +668,27 @@ public class JarClassLoader extends ProxyClassLoader {
                 }
             }
             return new int[0];
+        }
+
+        @Override
+        protected Collection<String> listResources() {
+            try {
+                JarFile jf = getJarFile("index"); // NOI18N
+                try {
+                    List<String> names = new ArrayList<>(jf.size());
+                    Enumeration<JarEntry> en = jf.entries();
+                    while (en.hasMoreElements()) {
+                        names.add(en.nextElement().getName());
+                    }
+                    return names;
+                } finally {
+                    releaseJarFile();
+                }
+            } catch (IOException ex) {
+                // unreadable now: leave it out of the index, so it is still consulted
+                LOGGER.log(Level.FINE, "Cannot index " + file, ex);
+                return null;
+            }
         }
 
         @Override

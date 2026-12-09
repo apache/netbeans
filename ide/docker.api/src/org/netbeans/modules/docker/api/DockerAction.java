@@ -1069,10 +1069,16 @@ public class DockerAction {
                 try (InputStreamReader r = new InputStreamReader(is, HttpUtils.getCharset(response))) {
                     String line;
                     while ((line = readEventObject(r)) != null) {
-                        JSONObject o = (JSONObject) parser.parse(line);
-                        DockerEvent event = parseEvent(instance, o);
-                        if (event != null) {
-                            listener.onEvent(event);
+                        Object o = parser.parse(line);
+                        try {
+                            DockerEvent event = parseEvent(instance, (JSONObject) o);
+                            if (event != null) {
+                                listener.onEvent(event);
+                            }
+                        } catch (RuntimeException ex) {
+                            // an event in an unexpected shape, or a failing listener,
+                            // must not terminate the event stream
+                            LOGGER.log(Level.INFO, "Cannot process event " + o, ex);
                         }
                         parser.reset();
                     }

@@ -573,6 +573,7 @@ public class DockerAction {
                 }
 
                 String authFailure = null;
+                boolean failed = false;
                 JSONParser parser = new JSONParser();
                 try (InputStreamReader r = new InputStreamReader(is, HttpUtils.getCharset(response))) {
                     String line;
@@ -583,6 +584,7 @@ public class DockerAction {
                             if (authFailure == null) {
                                 authFailure = getAuthenticationFailure(e);
                             }
+                            failed |= e.isError();
                             listener.onEvent(e);
                         }
                         parser.reset();
@@ -593,6 +595,18 @@ public class DockerAction {
 
                 if (authFailure != null) {
                     throw new DockerAuthenticationException(authFailure);
+                }
+
+                // the daemon reports the pull on its event stream as well, so the
+                // listeners get it twice; notify them directly so the images are
+                // refreshed right away, with the id the daemon reports
+                if (emitEvents && !failed) {
+                    String id = imageName;
+                    if (parsed.getTag() == null && imageName.indexOf('@') < 0) {
+                        id = imageName + ":latest"; // NOI18N
+                    }
+                    fireEvent(new DockerEvent(instance, DockerEvent.Status.PULL,
+                            id, null, System.currentTimeMillis() / 1000));
                 }
             } finally {
                 closeEndpoint(s);
@@ -1308,6 +1322,18 @@ public class DockerAction {
             return null;
         }
         return new DockerEvent(instance, status, id, from, ((Number) time).longValue());
+    }
+
+    /**
+     * Notifies the listeners of an event the daemon reports as well; a failing
+     * listener must not fail the action that already succeeded.
+     */
+    private void fireEvent(DockerEvent event) {
+        try {
+            instance.getEventBus().sendEvent(event);
+        } catch (RuntimeException ex) {
+            LOGGER.log(Level.INFO, "Cannot notify event " + event, ex);
+        }
     }
 
     private Endpoint createEndpoint() throws IOException {

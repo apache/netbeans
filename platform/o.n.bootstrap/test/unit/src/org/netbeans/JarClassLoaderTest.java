@@ -488,7 +488,7 @@ public class JarClassLoaderTest extends NbTestCase {
                 .filter(p -> Files.isRegularFile(p))
                 .forEach(p -> {
                     try {
-                        jarContent.put(classesPath.relativize(p).toString(), TestFileUtils.readFileBin(p.toFile()));
+                        jarContent.put(classesPath.relativize(p).toString().replace(File.separatorChar, '/'), TestFileUtils.readFileBin(p.toFile()));
                     } catch (IOException ex) {
                         throw new IllegalStateException(ex);
                     }

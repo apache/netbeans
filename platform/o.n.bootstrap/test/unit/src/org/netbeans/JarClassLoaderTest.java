@@ -35,6 +35,7 @@ import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
@@ -449,6 +450,90 @@ public class JarClassLoaderTest extends NbTestCase {
         JarClassLoader jcl = new JarClassLoader(Arrays.asList(jar), new ProxyClassLoader[0]);
         Class<?> loadedClass = jcl.loadClass("internal.Demo");
         assertNotNull(loadedClass);
+    }
+
+    public void testIndexedLookupKeepsSourceOrder() throws Exception {
+        File a = new File(getWorkDir(), "a.jar");
+        TestFileUtils.writeZipFile(a, "pkg/both.txt:A", "pkg/onlyA.txt:A");
+        File b = new File(getWorkDir(), "b.jar");
+        TestFileUtils.writeZipFile(b, "pkg/both.txt:B", "pkg/onlyB.txt:B");
+        JarClassLoader jcl = new JarClassLoader(Arrays.asList(a, b), new ProxyClassLoader[0]);
+
+        assertEquals("A", readResource(jcl.findResource("pkg/both.txt")));
+        assertEquals("A", readResource(jcl.findResource("pkg/onlyA.txt")));
+        assertEquals("B", readResource(jcl.findResource("pkg/onlyB.txt")));
+        assertNull(jcl.findResource("pkg/none.txt"));
+        assertEquals(Arrays.asList("A", "B"), readResources(jcl.findResources("pkg/both.txt")));
+        assertEquals(Arrays.asList("B"), readResources(jcl.findResources("pkg/onlyB.txt")));
+        assertFalse(jcl.findResources("pkg/none.txt").hasMoreElements());
+    }
+
+    public void testFindResourcesIncludesUnlistedDirectory() throws Exception {
+        File dir = new File(getWorkDir(), "dir");
+        TestFileUtils.writeFile(new File(dir, "pkg/r.txt"), "D");
+        File jar = new File(getWorkDir(), "j.jar");
+        TestFileUtils.writeZipFile(jar, "pkg/r.txt:J");
+        JarClassLoader jcl = new JarClassLoader(Arrays.asList(dir, jar), new ProxyClassLoader[0]);
+
+        assertEquals(Arrays.asList("D", "J"), readResources(jcl.findResources("pkg/r.txt")));
+        assertEquals("D", readResource(jcl.findResource("pkg/r.txt")));
+
+        // a directory is never listed, so files added later are still found
+        TestFileUtils.writeFile(new File(dir, "pkg/late.txt"), "late");
+        assertEquals("late", readResource(jcl.findResource("pkg/late.txt")));
+    }
+
+    public void testMissingJarDoesNotHideOtherSources() throws Exception {
+        File missing = new File(getWorkDir(), "missing.jar");
+        File jar = new File(getWorkDir(), "present.jar");
+        TestFileUtils.writeZipFile(jar, "pkg/r.txt:P");
+        JarClassLoader jcl = new JarClassLoader(Arrays.asList(missing, jar), new ProxyClassLoader[0]);
+
+        assertEquals("P", readResource(jcl.findResource("pkg/r.txt")));
+        assertEquals(Arrays.asList("P"), readResources(jcl.findResources("pkg/r.txt")));
+    }
+
+    public void testVersionedOnlyClassWinsOverLaterJar() throws Exception {
+        File mrJar = prepareMultireleaseTestJar();
+        // a later jar with a base entry for the class that mrJar has only in META-INF/versions/9
+        File classes = new File(getWorkDir(), "other-classes");
+        classes.mkdirs();
+        ToolProvider.getSystemJavaCompiler()
+                .getTask(
+                        null,
+                        null,
+                        d -> { throw new IllegalStateException(d.toString()); },
+                        Arrays.asList("-d", classes.getAbsolutePath(), "-proc:none"),
+                        null,
+                        Arrays.asList(
+                                new SourceFileObject("internal/Demo.java", "package internal; public class Demo { public static String get() { return \"other\"; } }")
+                        ))
+                .call();
+        Map<String, byte[]> content = new LinkedHashMap<>();
+        content.put("internal/Demo.class", TestFileUtils.readFileBin(new File(new File(classes, "internal"), "Demo.class")));
+        File other = new File(getWorkDir(), "other.jar");
+        try (OutputStream out = new FileOutputStream(other)) {
+            TestFileUtils.writeZipFile(out, content);
+        }
+
+        JarClassLoader jcl = new JarClassLoader(Arrays.asList(mrJar, other), new ProxyClassLoader[0]);
+        Class<?> demo = jcl.loadClass("internal.Demo");
+        assertEquals("9", demo.getMethod("get").invoke(null));
+    }
+
+    private static String readResource(URL url) throws IOException {
+        assertNotNull(url);
+        try (InputStream is = url.openStream()) {
+            return new String(is.readAllBytes(), UTF_8);
+        }
+    }
+
+    private static List<String> readResources(Enumeration<URL> urls) throws IOException {
+        List<String> ret = new ArrayList<>();
+        while (urls.hasMoreElements()) {
+            ret.add(readResource(urls.nextElement()));
+        }
+        return ret;
     }
 
     public File prepareMultireleaseTestJar() throws URISyntaxException, IOException {

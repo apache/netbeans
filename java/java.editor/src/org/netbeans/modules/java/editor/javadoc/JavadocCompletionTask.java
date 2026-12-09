@@ -236,7 +236,8 @@ public class JavadocCompletionTask<T> extends UserTask {
         if (JavadocCompletionUtils.isBlockTag(tag)) {
             resolveBlockTag(tag, jdctx);
         } else {
-            resolveInlineTag(tag, jdctx);
+            boolean firstTag = !jdctx.comment.getFirstSentence().isEmpty() && jdctx.comment.getFirstSentence().get(0) == tag.getLeaf();
+            resolveInlineTag(tag, jdctx, firstTag);
         }
     }
 
@@ -254,7 +255,7 @@ public class JavadocCompletionTask<T> extends UserTask {
         anchorOffset = pos;
     }
 
-    void resolveInlineTag(DocTreePath tag, JavadocContext jdctx) {
+    void resolveInlineTag(DocTreePath tag, JavadocContext jdctx, boolean firstTag) {
         int pos;
         String prefix;
         if (tag != null) {
@@ -266,7 +267,7 @@ public class JavadocCompletionTask<T> extends UserTask {
             prefix = ""; // NOI18N
             anchorOffset = pos;
         }
-        addInlineTagItems(jdctx.handle.getKind(), prefix, pos);
+        addInlineTagItems(jdctx.handle.getKind(), prefix, pos, firstTag);
     }
 
     private int skipWhitespacesBackwards(final JavadocContext jdctx, final int offset) {
@@ -682,17 +683,17 @@ public class JavadocCompletionTask<T> extends UserTask {
     private void addBlockTagItems(ElementKind kind, String prefix, int startOffset) {
         List<TagEntry> tags = TagRegistery.getDefault().getTags(kind, false);
         for (TagEntry tagEntry : tags) {
-            if (tagEntry.name.startsWith(prefix)) {
-                items.add(factory.createTagItem(tagEntry.name, startOffset));
+            if (tagEntry.name().startsWith(prefix)) {
+                items.add(factory.createTagItem(tagEntry.name(), startOffset));
             }
         }
     }
 
-    private void addInlineTagItems(ElementKind kind, String prefix, int startOffset) {
+    private void addInlineTagItems(ElementKind kind, String prefix, int startOffset, boolean firstTag) {
         List<TagEntry> tags = TagRegistery.getDefault().getTags(kind, true);
         for (TagEntry tagEntry : tags) {
-            if (tagEntry.name.startsWith(prefix)) {
-                items.add(factory.createTagItem(tagEntry.name, startOffset));
+            if (tagEntry.name().startsWith(prefix) && (!tagEntry.firstTagOnly() || firstTag)) {
+                items.add(factory.createTagItem(tagEntry.name(), startOffset));
             }
         }
     }
@@ -1246,7 +1247,14 @@ public class JavadocCompletionTask<T> extends UserTask {
                     return;
                 }
             }
-            resolveInlineTag(null, jdctx);
+            boolean firstTag;
+            if (jdctx.comment.getFirstSentence().isEmpty()) {
+                firstTag = false;
+            } else {
+                int start = (int) jdctx.positions.getStartPosition(jdctx.comment, jdctx.comment.getFirstSentence().get(0));
+                firstTag = start == caretOffset - 1;
+            }
+            resolveInlineTag(null, jdctx, firstTag);
             return;
         }
         if (tag != null) {

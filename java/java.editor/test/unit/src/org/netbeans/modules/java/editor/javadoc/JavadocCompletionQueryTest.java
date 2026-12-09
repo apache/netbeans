@@ -176,7 +176,7 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
                 "    }\n" +
                 "}\n";
         
-        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
     }
     
     public void testInlineTagsCompletion1() throws Exception {
@@ -205,7 +205,7 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
                 "    }\n" +
                 "}\n";
         
-        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
     }
     
     public void testInlineTagsCompletion3() throws Exception {
@@ -842,6 +842,21 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
                 """;
 
         performCompletionTest(code, null, "String", "Clazz");
+    }
+
+    public void testReturnInlineTag() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{@re|
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@return:");
     }
 
     private static String stripHTML(String from) {

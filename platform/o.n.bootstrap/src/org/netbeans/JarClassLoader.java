@@ -678,7 +678,14 @@ public class JarClassLoader extends ProxyClassLoader {
                     List<String> names = new ArrayList<>(jf.size());
                     Enumeration<JarEntry> en = jf.entries();
                     while (en.hasMoreElements()) {
-                        names.add(en.nextElement().getName());
+                        JarEntry je = en.nextElement();
+                        String name = je.getName();
+                        names.add(name);
+                        String base = je.isDirectory() ? null : unversionedName(name);
+                        if (base != null) {
+                            // readClass serves META-INF/versions/N/x under the name x
+                            names.add(base);
+                        }
                     }
                     return names;
                 } finally {
@@ -689,6 +696,27 @@ public class JarClassLoader extends ProxyClassLoader {
                 LOGGER.log(Level.FINE, "Cannot index " + file, ex);
                 return null;
             }
+        }
+
+        /**
+         * @return {@code x} for an entry {@code META-INF/versions/N/x},
+         *   otherwise {@code null}
+         */
+        static String unversionedName(String entry) {
+            final String prefix = "META-INF/versions/"; // NOI18N
+            if (!entry.startsWith(prefix)) {
+                return null;
+            }
+            int slash = entry.indexOf('/', prefix.length());
+            if (slash == prefix.length() || slash == -1 || slash == entry.length() - 1) {
+                return null;
+            }
+            for (int i = prefix.length(); i < slash; i++) {
+                if (!Character.isDigit(entry.charAt(i))) {
+                    return null;
+                }
+            }
+            return entry.substring(slash + 1);
         }
 
         @Override

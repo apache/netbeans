@@ -959,8 +959,14 @@ public class JarClassLoader extends ProxyClassLoader {
         }
 
         private static void appendAllChildren(Set<String> known, StringBuilder save, File dir, String prefix) {
+            File[] children = dir.listFiles();
+            if (children == null) {
+                // missing or unreadable directory: nothing to cover
+                LOGGER.log(Level.FINE, "Cannot list {0}", dir);
+                return;
+            }
             boolean populated = false;
-            for (File f : dir.listFiles()) {
+            for (File f : children) {
                 if (f.isDirectory()) {
                     appendAllChildren(known, save, f, prefix + f.getName() + '.');
                 } else {

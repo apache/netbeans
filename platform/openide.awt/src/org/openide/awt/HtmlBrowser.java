@@ -965,6 +965,26 @@ public class HtmlBrowser extends JPanel {
         public void showURLExternal(URL u) {
             showURL(u);
         }
+        
+        /**
+         * Discards any cached browser instances held by this displayer.
+         *
+         * <p>
+         * SPI clients usage: Override this method if the implementation caches
+         * browser components, so that a change of the configured browser is
+         * picked up by the next {@link #showURL(URL)} call. Implementations that
+         * delegate to another displayer should forward this call to it.
+         * The method may be called from any thread.
+         * </p>
+         *
+         * <p>
+         * The default implementation does nothing.
+         * </p>
+         *
+         * @since 7.104
+         */
+        public void clearCache() {
+        }
     }
 
     private static final class TrivialURLDisplayer extends URLDisplayer {

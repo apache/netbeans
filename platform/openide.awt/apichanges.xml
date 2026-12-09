@@ -19,13 +19,29 @@
     under the License.
 
 -->
-<!DOCTYPE apichanges PUBLIC "-//NetBeans//DTD API changes list 1.0//EN" "../../nbbuild/javadoctools/apichanges.dtd">
+<!DOCTYPE apichanges PUBLIC "-//NetBeans//DTD API changes list 1.1//EN" "../../nbbuild/javadoctools/apichanges-1.1.dtd">
 
 <apichanges>
 <apidefs>
 <apidef name="awt">AWT API</apidef>
 </apidefs>
 <changes>
+    <change id="URLDisplayer.clearCache">
+        <api name="awt"/>
+        <summary>Added HtmlBrowser.URLDisplayer.clearCache().</summary>
+        <version major="7" minor="104"/>
+        <date day="9" month="12" year="2026"/>
+        <author login="matteo.digiovinazzo"/>
+        <compatibility addition="yes" binary="compatible" source="compatible" semantic="compatible" deprecation="no" deletion="no" modification="no"/>
+        <description>
+            <p>
+            Added <code>HtmlBrowser.URLDisplayer.clearCache()</code> so that an
+            implementation can be told to discard cached browser components when
+            the configured browser changes. The default implementation does nothing.
+            </p>
+        </description>
+        <class package="org.openide.awt" name="HtmlBrowser"/>
+    </change>
     <change id="add-actions-keyStrokeToString">
         <api name="awt"/>
         <summary>Add Actions.keyStrokeToString utility method.</summary>

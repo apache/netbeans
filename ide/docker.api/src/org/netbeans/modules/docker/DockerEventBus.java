@@ -219,7 +219,9 @@ public class DockerEventBus implements Closeable, DockerEvent.Listener, Connecti
                             LOGGER.log(Level.INFO, null, ex);
                         }
 
-                        blocked = true;
+                        synchronized (DockerEventBus.this) {
+                            blocked = true;
+                        }
                         try {
                             Thread.sleep(INTERVAL);
                         } catch (InterruptedException ex) {

@@ -1070,14 +1070,9 @@ public class DockerAction {
                     String line;
                     while ((line = readEventObject(r)) != null) {
                         JSONObject o = (JSONObject) parser.parse(line);
-                        DockerEvent.Status status = DockerEvent.Status.parse((String) o.get("status"));
-                        String id = (String) o.get("id");
-                        String from = (String) o.get("from");
-                        long time = (Long) o.get("time");
-                        if (status == null) {
-                            LOGGER.log(Level.INFO, "Unknown event {0}", o);
-                        } else {
-                            listener.onEvent(new DockerEvent(instance, status, id, from, time));
+                        DockerEvent event = parseEvent(instance, o);
+                        if (event != null) {
+                            listener.onEvent(event);
                         }
                         parser.reset();
                     }
@@ -1252,6 +1247,61 @@ public class DockerAction {
             detail = new StatusEvent.Progress(current, total);
         }
         return new StatusEvent(instance, id, status, progress, error, detail);
+    }
+
+    /**
+     * Creates the event the daemon reported, or <code>null</code> if it is not
+     * an event of an image or a container this API knows about.
+     * <p>
+     * Daemons report the <code>Type</code>, the <code>Action</code> and the
+     * <code>Actor</code> of an event since API 1.22. The legacy fields
+     * <code>status</code>, <code>id</code> and <code>from</code> were sent
+     * along until API 1.51 and are no longer sent since API 1.52; they are
+     * only used when <code>Action</code> is missing (daemons older than 1.22).
+     */
+    static DockerEvent parseEvent(DockerInstance instance, JSONObject o) {
+        String type = (String) o.get("Type"); // NOI18N
+        // only images and containers are shown, events of other types are irrelevant
+        if (type != null && !"container".equals(type) && !"image".equals(type)) { // NOI18N
+            LOGGER.log(Level.FINE, "Ignored event {0}", o);
+            return null;
+        }
+
+        String action = (String) o.get("Action"); // NOI18N
+        String id;
+        String from;
+        if (action != null) {
+            id = null;
+            from = null;
+            Object actor = o.get("Actor"); // NOI18N
+            if (actor instanceof JSONObject) {
+                id = (String) ((JSONObject) actor).get("ID"); // NOI18N
+                Object attributes = ((JSONObject) actor).get("Attributes"); // NOI18N
+                if (attributes instanceof JSONObject) {
+                    // the image of a container
+                    from = (String) ((JSONObject) attributes).get("image"); // NOI18N
+                }
+            }
+        } else {
+            action = (String) o.get("status"); // NOI18N
+            id = (String) o.get("id"); // NOI18N
+            from = (String) o.get("from"); // NOI18N
+        }
+        if (action != null) {
+            // some actions carry details, e.g. "exec_create: sh -c ls" or "health_status: healthy"
+            int index = action.indexOf(':');
+            if (index >= 0) {
+                action = action.substring(0, index).trim();
+            }
+        }
+
+        DockerEvent.Status status = DockerEvent.Status.parse(action);
+        Object time = o.get("time"); // NOI18N
+        if (status == null || !(time instanceof Number)) {
+            LOGGER.log(Level.INFO, "Unknown event {0}", o);
+            return null;
+        }
+        return new DockerEvent(instance, status, id, from, ((Number) time).longValue());
     }
 
     private Endpoint createEndpoint() throws IOException {

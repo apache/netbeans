@@ -23,18 +23,23 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.util.Arrays;
+import java.util.function.Consumer;
 import javax.swing.JEditorPane;
 import javax.swing.SwingUtilities;
 import javax.swing.text.Document;
 import javax.swing.text.EditorKit;
 import org.junit.Test;
+import org.netbeans.api.java.classpath.ClassPath;
 import org.netbeans.api.java.lexer.JavaTokenId;
 import org.netbeans.api.lexer.Language;
+import org.netbeans.junit.MockServices;
 import org.netbeans.junit.NbTestCase;
 import org.netbeans.lib.editor.codetemplates.CodeTemplateInsertHandler;
 import org.netbeans.lib.editor.codetemplates.api.CodeTemplate;
 import org.netbeans.lib.editor.codetemplates.api.CodeTemplateManager;
 import org.netbeans.lib.editor.codetemplates.storage.CodeTemplateSettingsImpl.OnExpandAction;
+import org.netbeans.spi.java.classpath.ClassPathProvider;
+import org.netbeans.spi.java.classpath.support.ClassPathSupport;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 
@@ -66,8 +71,14 @@ public class JavaCodeTemplateProcessorTest extends NbTestCase {
     }
 
     private void doTestTemplateInsert(String template, String code, String expected) throws Exception {
+        doTestTemplateInsert(template, x -> {}, code, expected);
+    }
+
+    private void doTestTemplateInsert(String template, Consumer<FileObject> auxiliarySetup, String code, String expected) throws Exception {
         clearWorkDir();
-        testFile = FileUtil.toFileObject(getWorkDir()).createData("Test.java");
+        FileObject wdFO = FileUtil.toFileObject(getWorkDir());
+        auxiliarySetup.accept(wdFO);
+        testFile = wdFO.createData("Test.java");
         EditorKit kit = new JavaKit();
         JEditorPane pane = new JEditorPane();
         SwingUtilities.invokeAndWait(() -> {
@@ -225,9 +236,50 @@ public class JavaCodeTemplateProcessorTest extends NbTestCase {
                              "}");
     }
 
+    public void testResolveTypeOutsideOfClass() throws Exception {
+        doTestTemplateInsert("${PAR#0 type=\"test.Outer.Ann\" default=\"Ann\" editable=false}",
+                             wdFO -> {
+                                 try (OutputStream out = FileUtil.createData(wdFO, "test/Outer.java").getOutputStream()) {
+                                     out.write("""
+                                               package test;
+                                               public class Outer {
+                                                   public @interface Ann {}
+                                               }
+                                               """.getBytes());
+                                 } catch (IOException ex) {
+                                    throw new IllegalStateException(ex);
+                                 }
+                                 SourcePathProvider.sourceCP = ClassPathSupport.createClassPath(wdFO);
+                                 MockServices.setServices(SourcePathProvider.class);
+                             },
+                             """
+                             @|
+                             package test;
+                             """,
+                             """
+                             @Outer.Ann|
+                             package test;
+                             """);
+        MockServices.setServices();
+    }
+
+    public static class SourcePathProvider implements ClassPathProvider {
+        private static ClassPath sourceCP;
+        @Override
+        public ClassPath findClassPath(FileObject file, String type) {
+            if (!ClassPath.SOURCE.equals(type) || sourceCP.findOwnerRoot(file) == null) {
+                return null;
+            }
+            return sourceCP;
+        }
+    }
+
     private void assertFileObjectTextMatchesRegex(String regex) throws IOException {
         String text = testFile.asText();
         assertTrue("The file text must match the regular expression", text.matches(regex));
     }
 
+    static {
+        System.setProperty("SourcePath.no.source.filter", "true");
+    }
 }

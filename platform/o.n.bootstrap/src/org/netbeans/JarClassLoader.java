@@ -207,85 +207,97 @@ public class JarClassLoader extends ProxyClassLoader {
         String path = name.replace('.', '/').concat(".class"); // NOI18N
 
         // look up the Sources and return a class based on their content
-        for( int i=0; i<sources.length; i++ ) {
-            final Source src = sources[i];
-            byte[] data = src.getClassData(path);
-            if (data == null) continue;
-
-            synchronized (sources) {
-                if (patchingBytecode == null) {
-                    Enumeration<URL> res = findResources("META-INF/.bytecodePatched"); // NOI18N
-                    if (res.hasMoreElements()) {
-                        LOGGER.log(Level.FINE, "Patching bytecode in {0}", this);
-                    }
-                    patchingBytecode = PatchByteCode.fromStream(res, this);
-                }
+        for (Source src : sources) {
+            Class<?> c = defineClassFrom(src, pkgName, name, path);
+            if (c != null) {
+                return c;
             }
-            try {
-                data = patchingBytecode.apply(name, data);
-            } catch (IOException | RuntimeException x) {
-                LOGGER.log(Level.INFO, "Could not bytecode-patch " + name, x);
-            }
-
-            // Note that we assume that if we are defining a class in this package,
-            // we should also define the package! Thus recurse==false.
-            // However special packages might be defined in a parent and then we want
-            // to have the same Package object, proper sealing check, etc.; so be safe,
-            // overhead is probably small (check in parents, nope, check super which
-            // delegates to system loaders).
-            Package pkg = getPackageFast(pkgName, true);
-            if (pkg != null) {
-                // XXX full sealing check, URLClassLoader does something more
-                if (pkg.isSealed() && !pkg.isSealed(src.getURL())) throw new SecurityException("sealing violation"); // NOI18N
-            } else {
-                class DelayedManifest extends Manifest {
-                    private Manifest delegate;
-
-                    private Manifest delegate() {
-                        if (delegate == null) {
-                            Manifest m;
-                            m = module == null || src != sources[0] ? src.getManifest() : module.getManifest();
-                            if (m == null) {
-                                m = new Manifest();
-                            }
-                            delegate = m;
-                            return m;
-                        }
-                        return delegate;
-                    }
-
-                    @Override
-                    public Attributes getMainAttributes() {
-                        return delegate().getMainAttributes();
-                    }
-
-                    @Override
-                    public Attributes getAttributes(String name) {
-                        return delegate().getAttributes(name);
-                    }
-
-                    @Override
-                    public Map<String, Attributes> getEntries() {
-                        return delegate().getEntries();
-                    }
-                }
-                Manifest man = new DelayedManifest();
-
-                try {
-                    definePackage(pkgName, man, src.getURL());
-                } catch (IllegalArgumentException x) {
-                    // #156478: possibly a race condition defining packages in parallel parents? Ignore.
-                    LOGGER.log(Level.FINE, null, x);
-                }
-            }
-            try {
-                data = NbInstrumentation.patchByteCode(this, name, src.getProtectionDomain(), data);
-            } catch (IllegalClassFormatException ex) {
-                LOGGER.log(Level.WARNING, "Problems patching" + name, ex);
-            }
-            return defineClass (name, data, 0, data.length, src.getProtectionDomain());
         }
         return null;
+    }
+
+    /**
+     * Defines a class from the content of one source.
+     *
+     * @return the class, or {@code null} if {@code src} has no data for {@code path}
+     */
+    private Class<?> defineClassFrom(Source src, String pkgName, String name, String path) {
+        byte[] data = src.getClassData(path);
+        if (data == null) {
+            return null;
+        }
+        synchronized (sources) {
+            if (patchingBytecode == null) {
+                Enumeration<URL> res = findResources("META-INF/.bytecodePatched"); // NOI18N
+                if (res.hasMoreElements()) {
+                    LOGGER.log(Level.FINE, "Patching bytecode in {0}", this);
+                }
+                patchingBytecode = PatchByteCode.fromStream(res, this);
+            }
+        }
+        try {
+            data = patchingBytecode.apply(name, data);
+        } catch (IOException | RuntimeException x) {
+            LOGGER.log(Level.INFO, "Could not bytecode-patch " + name, x);
+        }
+
+        // Note that we assume that if we are defining a class in this package,
+        // we should also define the package! Thus recurse==false.
+        // However special packages might be defined in a parent and then we want
+        // to have the same Package object, proper sealing check, etc.; so be safe,
+        // overhead is probably small (check in parents, nope, check super which
+        // delegates to system loaders).
+        Package pkg = getPackageFast(pkgName, true);
+        if (pkg != null) {
+            // XXX full sealing check, URLClassLoader does something more
+            if (pkg.isSealed() && !pkg.isSealed(src.getURL())) throw new SecurityException("sealing violation"); // NOI18N
+        } else {
+            class DelayedManifest extends Manifest {
+                private Manifest delegate;
+
+                private Manifest delegate() {
+                    if (delegate == null) {
+                        Manifest m;
+                        m = module == null || src != sources[0] ? src.getManifest() : module.getManifest();
+                        if (m == null) {
+                            m = new Manifest();
+                        }
+                        delegate = m;
+                        return m;
+                    }
+                    return delegate;
+                }
+
+                @Override
+                public Attributes getMainAttributes() {
+                    return delegate().getMainAttributes();
+                }
+
+                @Override
+                public Attributes getAttributes(String name) {
+                    return delegate().getAttributes(name);
+                }
+
+                @Override
+                public Map<String, Attributes> getEntries() {
+                    return delegate().getEntries();
+                }
+            }
+            Manifest man = new DelayedManifest();
+
+            try {
+                definePackage(pkgName, man, src.getURL());
+            } catch (IllegalArgumentException x) {
+                // #156478: possibly a race condition defining packages in parallel parents? Ignore.
+                LOGGER.log(Level.FINE, null, x);
+            }
+        }
+        try {
+            data = NbInstrumentation.patchByteCode(this, name, src.getProtectionDomain(), data);
+        } catch (IllegalClassFormatException ex) {
+            LOGGER.log(Level.WARNING, "Problems patching" + name, ex);
+        }
+        return defineClass (name, data, 0, data.length, src.getProtectionDomain());
     }
     // look up the jars and return a resource based on a content of jars
     @Override

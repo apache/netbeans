@@ -19,10 +19,18 @@
 package org.netbeans.modules.docker.ui.wizard;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -52,6 +60,15 @@ import org.openide.util.Utilities;
 public class DockerConnectionPanel implements WizardDescriptor.ExtendedAsynchronousValidatingPanel<WizardDescriptor>, ChangeListener {
 
     private static final Logger LOGGER = Logger.getLogger(DockerConnectionPanel.class.getName());
+
+    /**
+     * Named pipes of the Docker Engine on Windows, in order of preference:
+     * the default one, then the Docker Desktop Linux and Windows engines.
+     */
+    private static final List<String> DOCKER_ENGINE_PIPES = List.of(
+            "docker_engine", // NOI18N
+            "dockerDesktopLinuxEngine", // NOI18N
+            "dockerDesktopWindowsEngine"); // NOI18N
 
     private static final Pattern REMOTE_HOST_PATTERN = Pattern.compile("^(tcp://)[^/:](:\\d+)($|/.*)"); // NOI18N
 
@@ -417,6 +434,11 @@ public class DockerConnectionPanel implements WizardDescriptor.ExtendedAsynchron
         if (url == null) {
             if (Utilities.isMac() || Utilities.isWindows()) {
                 if (Utilities.isWindows()) {
+                    String pipeUrl = getDockerEnginePipeUrl();
+                    if (pipeUrl != null) {
+                        return pipeUrl;
+                    }
+
                     String appData = System.getenv("APPDATA"); // NOI18N
                     // docker beta detection
                     if (appData != null && new File(appData, "Docker" + File.separatorChar + ".trackid").isFile()) { // NOI18N
@@ -452,6 +474,11 @@ public class DockerConnectionPanel implements WizardDescriptor.ExtendedAsynchron
         }
 
         if (Utilities.isMac() || Utilities.isWindows()) {
+            if (Utilities.isWindows() && getDockerEnginePipeUrl() != null) {
+                // the named pipe is local, no certificates needed
+                return null;
+            }
+
             // dockertoolbox
             File folder = new File(System.getProperty("user.home"), ".docker" + File.separator // NOI18N
                     + "machine" + File.separator + "machines" + File.separator + "default"); // NOI18N
@@ -465,5 +492,28 @@ public class DockerConnectionPanel implements WizardDescriptor.ExtendedAsynchron
             }
         }
         return certPath;
+    }
+
+    /**
+     * Returns the URL of the first Docker Engine named pipe found.
+     *
+     * @return the {@code npipe} URL, or {@code null} if there is none
+     */
+    private static String getDockerEnginePipeUrl() {
+        Set<String> pipes = new HashSet<>();
+        // listing the pipes does not connect to them, unlike File.exists()
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(Path.of("\\\\.\\pipe\\"))) { // NOI18N
+            for (Path pipe : stream) {
+                pipes.add(pipe.getFileName().toString());
+            }
+        } catch (IOException | InvalidPathException ex) {
+            LOGGER.log(Level.FINE, null, ex);
+        }
+        for (String pipe : DOCKER_ENGINE_PIPES) {
+            if (pipes.contains(pipe)) {
+                return "npipe:////./pipe/" + pipe; // NOI18N
+            }
+        }
+        return null;
     }
 }

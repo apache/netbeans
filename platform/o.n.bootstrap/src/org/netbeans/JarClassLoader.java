@@ -136,6 +136,11 @@ public class JarClassLoader extends ProxyClassLoader {
 
     private final Source[] sources;
     private final Module module;
+    /** Set on first use by {@link #resourceIndex()}; immutable once set. */
+    private volatile ResourceIndex resourceIndex;
+    private final Object resourceIndexLock = new Object();
+    /** Guarded by {@link #resourceIndexLock}. */
+    private boolean buildingResourceIndex;
 
     /**
      * Creates new JarClassLoader.
@@ -176,6 +181,38 @@ public class JarClassLoader extends ProxyClassLoader {
         sources = l.toArray(Source[]::new);
         // overlaps with old packages doesn't matter,PCL uses sets.
         addCoveredPackages(getCoveredPackages(module, sources));
+    }
+
+    /**
+     * Returns the resource index, building it on first use.
+     * Building it lists every source, which can open jars that the
+     * archive cache would otherwise keep closed. So the build waits until a
+     * lookup needs it, and a loader with a single source gets no index:
+     * there is nothing to narrow.
+     */
+    private ResourceIndex resourceIndex() {
+        ResourceIndex idx = resourceIndex;
+        if (idx != null) {
+            return idx;
+        }
+        synchronized (resourceIndexLock) {
+            idx = resourceIndex;
+            if (idx != null) {
+                return idx;
+            }
+            if (buildingResourceIndex) {
+                // re-entered from the build on this thread: consult every source
+                return ResourceIndex.NONE;
+            }
+            buildingResourceIndex = true;
+            try {
+                idx = sources.length > 1 ? ResourceIndex.build(sources) : ResourceIndex.NONE;
+            } finally {
+                buildingResourceIndex = false;
+            }
+            resourceIndex = idx;
+            return idx;
+        }
     }
 
     /** Allows to specify the right permissions, OneModuleClassLoader does it differently.
@@ -331,6 +368,8 @@ public class JarClassLoader extends ProxyClassLoader {
                 LOGGER.log(Level.WARNING, "could not destroy " + src, ioe);
             }
         }
+        // release the index memory; later lookups consult every source
+        resourceIndex = ResourceIndex.NONE;
     }
 
     /** package-private method useful only for testing.
@@ -340,6 +379,119 @@ public class JarClassLoader extends ProxyClassLoader {
             if (src instanceof JarSource jarSource) {
                 jarSource.doCloseJar();
             }
+        }
+    }
+
+    /**
+     * Maps a package directory to the positions, in a loader's sources, of
+     * the sources that have entries in it. Immutable, so lookups need no
+     * lock.
+     * <p>
+     * The index is keyed by directory rather than by full name: it is about
+     * 20 times smaller, and a lookup of a missing name in a known package,
+     * such as a localized bundle, still reaches only the sources that have
+     * that package instead of all of them.
+     */
+    private static final class ResourceIndex {
+        /** An index that knows no directory: every source is consulted. */
+        static final ResourceIndex NONE = new ResourceIndex(Collections.emptyMap(), new int[0]);
+
+        /** Ascending positions of the sources that have entries in each directory. */
+        private final Map<String, int[]> listed;
+        /** Ascending positions of the sources that gave no list. */
+        private final int[] unlisted;
+
+        private ResourceIndex(Map<String, int[]> listed, int[] unlisted) {
+            this.listed = listed;
+            this.unlisted = unlisted;
+        }
+
+        static ResourceIndex build(Source[] sources) {
+            Map<String, int[]> listed = new HashMap<>();
+            int[] unlisted = new int[sources.length];
+            int unlistedCount = 0;
+            for (int pos = 0; pos < sources.length; pos++) {
+                Collection<String> keys = keysOf(sources[pos]);
+                if (keys == null) {
+                    unlisted[unlistedCount++] = pos;
+                    continue;
+                }
+                // most directories are in one source only: share one array for them
+                int[] onlyThis = {pos};
+                for (String key : keys) {
+                    int[] prev = listed.get(key);
+                    if (prev == null) {
+                        listed.put(key, onlyThis);
+                    } else if (prev[prev.length - 1] != pos) {
+                        int[] next = Arrays.copyOf(prev, prev.length + 1);
+                        next[prev.length] = pos;
+                        listed.put(key, next);
+                    }
+                }
+            }
+            if (listed.isEmpty()) {
+                return NONE;
+            }
+            return new ResourceIndex(listed, Arrays.copyOf(unlisted, unlistedCount));
+        }
+
+        /**
+         * @return the directories a source has entries in, or {@code null}
+         *   if the source gives no list
+         */
+        private static Collection<String> keysOf(Source src) {
+            Collection<String> names = src.listResources();
+            if (names == null) {
+                return null;
+            }
+            Set<String> keys = new HashSet<>();
+            for (String name : names) {
+                keys.add(keyOf(name));
+            }
+            return keys;
+        }
+
+        /**
+         * Returns the index key of a name: its directory, without the
+         * trailing slash, or {@code ""} for the default package.
+         * A directory entry {@code a/b/} gets the key of {@code a/b}, because
+         * {@code JarFile.getEntry("a/b")} also finds {@code a/b/}.
+         */
+        static String keyOf(String name) {
+            int end = name.endsWith("/") ? name.length() - 1 : name.length();
+            int slash = end == 0 ? -1 : name.lastIndexOf('/', end - 1);
+            return slash <= 0 ? "" : name.substring(0, slash);
+        }
+
+        /**
+         * Finds the sources to consult for a name.
+         * For a name in a listed directory these are the sources that have
+         * entries in that directory plus those that gave no list, in source
+         * order, so the first source that has the name still wins.
+         *
+         * @return ascending source positions, or {@code null} if no source
+         *   lists the directory and every source must be consulted
+         */
+        int[] candidates(String name) {
+            if (listed.isEmpty()) {
+                return null;
+            }
+            int[] has = listed.get(keyOf(name));
+            if (has == null || unlisted.length == 0) {
+                return has;
+            }
+            int[] merged = new int[has.length + unlisted.length];
+            int i = 0, j = 0, k = 0;
+            while (i < has.length && j < unlisted.length) {
+                merged[k++] = has[i] < unlisted[j] ? has[i++] : unlisted[j++];
+            }
+            while (i < has.length) {
+                merged[k++] = has[i++];
+            }
+            while (j < unlisted.length) {
+                merged[k++] = unlisted[j++];
+            }
+            return merged;
         }
     }
 

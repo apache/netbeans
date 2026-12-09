@@ -60,7 +60,7 @@ public interface Endpoint extends Closeable {
             @Override
             public InputStream getInputStream() throws IOException {
                 return Channels.newInputStream(channel);
-}
+            }
 
             @Override
             public OutputStream getOutputStream() throws IOException {

@@ -98,6 +98,7 @@ public class JarClassLoader extends ProxyClassLoader {
         cache = Stamps.getModulesJARs();
         archive = new Archive(cache);
         PackageAttrsCache.initialize();
+        ResourceIndexCache.initialize(cache);
     }
 
     /**
@@ -454,10 +455,17 @@ public class JarClassLoader extends ProxyClassLoader {
         }
 
         /**
-         * @return the directories a source has entries in, or {@code null}
-         *   if the source gives no list
+         * @return the directories a source has entries in, from the startup
+         *   cache when it has them, or {@code null} if the source gives no list
          */
         private static Collection<String> keysOf(Source src) {
+            File jar = src.indexFile();
+            if (jar != null) {
+                String[] cached = ResourceIndexCache.find(jar);
+                if (cached != null) {
+                    return Arrays.asList(cached);
+                }
+            }
             Collection<String> names = src.listResources();
             if (names == null) {
                 return null;
@@ -465,6 +473,9 @@ public class JarClassLoader extends ProxyClassLoader {
             Set<String> keys = new HashSet<>();
             for (String name : names) {
                 keys.add(keyOf(name));
+            }
+            if (jar != null) {
+                ResourceIndexCache.store(jar, keys);
             }
             return keys;
         }
@@ -580,6 +591,14 @@ public class JarClassLoader extends ProxyClassLoader {
          *   every lookup
          */
         protected Collection<String> listResources() {
+            return null;
+        }
+
+        /**
+         * @return the file whose directories the startup cache may keep, or
+         *   {@code null} if this source is not cached
+         */
+        protected File indexFile() {
             return null;
         }
 
@@ -866,6 +885,11 @@ public class JarClassLoader extends ProxyClassLoader {
                 LOGGER.log(Level.FINE, "Cannot index " + file, ex);
                 return null;
             }
+        }
+
+        @Override
+        protected File indexFile() {
+            return file;
         }
 
         /**

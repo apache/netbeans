@@ -351,21 +351,28 @@ public class JarClassLoader extends ProxyClassLoader {
     // look up the jars and return a resource based on a content of jars
     @Override
     public URL findResource(String name) {
-        for( int i=0; i<sources.length; i++ ) {
-            URL item = sources[i].getResource(name);
-            if (item != null) return item;
+        int[] candidates = resourceIndex().candidates(name);
+        int count = candidates != null ? candidates.length : sources.length;
+        for (int i = 0; i < count; i++) {
+            URL item = sources[candidates != null ? candidates[i] : i].getResource(name);
+            if (item != null) {
+                return item;
+            }
         }
-	return null;
+        return null;
     }
 
     @Override
     public Enumeration<URL> findResources(String name) {
-        ArrayList<URL> v = new ArrayList<>(3);
         // look up the jars and return a resource based on a content of jars
-
-        for( int i=0; i<sources.length; i++ ) {
-            URL item = sources[i].getResource(name);
-            if (item != null) v.add(item);
+        int[] candidates = resourceIndex().candidates(name);
+        int count = candidates != null ? candidates.length : sources.length;
+        List<URL> v = new ArrayList<>(Math.min(count, 3));
+        for (int i = 0; i < count; i++) {
+            URL item = sources[candidates != null ? candidates[i] : i].getResource(name);
+            if (item != null) {
+                v.add(item);
+            }
         }
         return Collections.enumeration(v);
     }

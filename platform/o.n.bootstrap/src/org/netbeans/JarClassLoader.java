@@ -245,6 +245,17 @@ public class JarClassLoader extends ProxyClassLoader {
         String path = name.replace('.', '/').concat(".class"); // NOI18N
 
         // look up the Sources and return a class based on their content
+        int[] candidates = resourceIndex().candidates(path);
+        if (candidates != null) {
+            for (int pos : candidates) {
+                Class<?> c = defineClassFrom(sources[pos], pkgName, name, path);
+                if (c != null) {
+                    return c;
+                }
+            }
+            // every other source listed its content without this class
+            return null;
+        }
         for (Source src : sources) {
             Class<?> c = defineClassFrom(src, pkgName, name, path);
             if (c != null) {

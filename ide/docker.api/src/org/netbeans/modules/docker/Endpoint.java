@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
+import java.net.URL;
 import java.nio.channels.Channels;
 import java.nio.channels.SocketChannel;
 
@@ -70,6 +71,28 @@ public interface Endpoint extends Closeable {
             @Override
             public void close() throws IOException {
                 channel.close();
+            }
+        };
+    }
+
+    public static Endpoint forNamedPipe(URL url) throws IOException {
+        NamedPipeURLConnection connection = new NamedPipeURLConnection(url);
+        // fail early like the socket based endpoints do
+        connection.connect();
+        return new Endpoint() {
+            @Override
+            public InputStream getInputStream() throws IOException {
+                return connection.getInputStream();
+            }
+
+            @Override
+            public OutputStream getOutputStream() throws IOException {
+                return connection.getOutputStream();
+            }
+
+            @Override
+            public void close() throws IOException {
+                connection.close();
             }
         };
     }

@@ -48,7 +48,7 @@ public class DockerConnectionVisual extends javax.swing.JPanel implements Change
         this.panel = panel;
 
         if (DockerSupport.getDefault().isSocketSupported()) {
-            configPanel = new ConfigurationLinuxPanel();
+            configPanel = new ConfigurationSocketOrUrlPanel();
         } else {
             // do not show the port binding explanation on mac and windows
             if (Utilities.isMac() || Utilities.isWindows()) {

@@ -31,14 +31,14 @@ import org.openide.util.ChangeSupport;
  *
  * @author Petr Hejl
  */
-public class ConfigurationLinuxPanel extends javax.swing.JPanel implements Configuration {
+public class ConfigurationSocketOrUrlPanel extends javax.swing.JPanel implements Configuration {
 
     private final ChangeSupport changeSupport = new ChangeSupport(this);
 
     /**
-     * Creates new form DockerConnectionLinux
+     * Creates new form ConfigurationSocketOrUrlPanel
      */
-    public ConfigurationLinuxPanel() {
+    public ConfigurationSocketOrUrlPanel() {
         initComponents();
 
         DefaultDocumentListener listener = new DefaultDocumentListener();
@@ -189,13 +189,13 @@ public class ConfigurationLinuxPanel extends javax.swing.JPanel implements Confi
         socketTextField = new javax.swing.JTextField();
         urlRadioButton = new javax.swing.JRadioButton();
 
-        org.openide.awt.Mnemonics.setLocalizedText(nameLabel, org.openide.util.NbBundle.getMessage(ConfigurationLinuxPanel.class, "ConfigurationLinuxPanel.nameLabel.text")); // NOI18N
+        org.openide.awt.Mnemonics.setLocalizedText(nameLabel, org.openide.util.NbBundle.getMessage(ConfigurationSocketOrUrlPanel.class, "ConfigurationSocketOrUrlPanel.nameLabel.text")); // NOI18N
 
-        org.openide.awt.Mnemonics.setLocalizedText(urlLabel, org.openide.util.NbBundle.getMessage(ConfigurationLinuxPanel.class, "ConfigurationLinuxPanel.urlLabel.text")); // NOI18N
+        org.openide.awt.Mnemonics.setLocalizedText(urlLabel, org.openide.util.NbBundle.getMessage(ConfigurationSocketOrUrlPanel.class, "ConfigurationSocketOrUrlPanel.urlLabel.text")); // NOI18N
 
-        org.openide.awt.Mnemonics.setLocalizedText(certDirectoryLabel, org.openide.util.NbBundle.getMessage(ConfigurationLinuxPanel.class, "ConfigurationLinuxPanel.certDirectoryLabel.text")); // NOI18N
+        org.openide.awt.Mnemonics.setLocalizedText(certDirectoryLabel, org.openide.util.NbBundle.getMessage(ConfigurationSocketOrUrlPanel.class, "ConfigurationSocketOrUrlPanel.certDirectoryLabel.text")); // NOI18N
 
-        org.openide.awt.Mnemonics.setLocalizedText(certBrowseButton, org.openide.util.NbBundle.getMessage(ConfigurationLinuxPanel.class, "ConfigurationLinuxPanel.certBrowseButton.text")); // NOI18N
+        org.openide.awt.Mnemonics.setLocalizedText(certBrowseButton, org.openide.util.NbBundle.getMessage(ConfigurationSocketOrUrlPanel.class, "ConfigurationSocketOrUrlPanel.certBrowseButton.text")); // NOI18N
         certBrowseButton.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 certBrowseButtonActionPerformed(evt);
@@ -204,7 +204,7 @@ public class ConfigurationLinuxPanel extends javax.swing.JPanel implements Confi
 
         switchButtonGroup.add(socketRadioButton);
         socketRadioButton.setSelected(true);
-        org.openide.awt.Mnemonics.setLocalizedText(socketRadioButton, org.openide.util.NbBundle.getMessage(ConfigurationLinuxPanel.class, "ConfigurationLinuxPanel.socketRadioButton.text")); // NOI18N
+        org.openide.awt.Mnemonics.setLocalizedText(socketRadioButton, org.openide.util.NbBundle.getMessage(ConfigurationSocketOrUrlPanel.class, "ConfigurationSocketOrUrlPanel.socketRadioButton.text")); // NOI18N
         socketRadioButton.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 socketRadioButtonActionPerformed(evt);
@@ -212,9 +212,9 @@ public class ConfigurationLinuxPanel extends javax.swing.JPanel implements Confi
         });
 
         socketLabel.setLabelFor(socketTextField);
-        org.openide.awt.Mnemonics.setLocalizedText(socketLabel, org.openide.util.NbBundle.getMessage(ConfigurationLinuxPanel.class, "ConfigurationLinuxPanel.socketLabel.text")); // NOI18N
+        org.openide.awt.Mnemonics.setLocalizedText(socketLabel, org.openide.util.NbBundle.getMessage(ConfigurationSocketOrUrlPanel.class, "ConfigurationSocketOrUrlPanel.socketLabel.text")); // NOI18N
 
-        org.openide.awt.Mnemonics.setLocalizedText(socketBrowseButton, org.openide.util.NbBundle.getMessage(ConfigurationLinuxPanel.class, "ConfigurationLinuxPanel.socketBrowseButton.text")); // NOI18N
+        org.openide.awt.Mnemonics.setLocalizedText(socketBrowseButton, org.openide.util.NbBundle.getMessage(ConfigurationSocketOrUrlPanel.class, "ConfigurationSocketOrUrlPanel.socketBrowseButton.text")); // NOI18N
         socketBrowseButton.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 socketBrowseButtonActionPerformed(evt);
@@ -222,7 +222,7 @@ public class ConfigurationLinuxPanel extends javax.swing.JPanel implements Confi
         });
 
         switchButtonGroup.add(urlRadioButton);
-        org.openide.awt.Mnemonics.setLocalizedText(urlRadioButton, org.openide.util.NbBundle.getMessage(ConfigurationLinuxPanel.class, "ConfigurationLinuxPanel.urlRadioButton.text")); // NOI18N
+        org.openide.awt.Mnemonics.setLocalizedText(urlRadioButton, org.openide.util.NbBundle.getMessage(ConfigurationSocketOrUrlPanel.class, "ConfigurationSocketOrUrlPanel.urlRadioButton.text")); // NOI18N
         urlRadioButton.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 urlRadioButtonActionPerformed(evt);

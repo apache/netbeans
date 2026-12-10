@@ -253,6 +253,14 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
         }
     }
     
+    /**
+     * Whether the offset lies in the document. A caret may briefly report an offset
+     * outside of it, e.g. while the component's document is being replaced.
+     */
+    private static boolean isValidOffset(Document document, int offset) {
+        return offset >= 0 && offset <= document.getLength();
+    }
+
     private static String positionToString(Position p) {
         return p == null ? "null" : p.toString(); //NOI18N
     }
@@ -280,6 +288,9 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
                     List<CaretInfo> carets = editorCaret.getCarets();
                     for (CaretInfo c : carets) {
                         int caretOffset = c.getDot();
+                        if (!isValidOffset(document, caretOffset)) {
+                            continue;
+                        }
                         try {
                             int startOffset = DocUtils.getRowStart(document, caretOffset, 0);
                             int endOffset = DocUtils.getRowEnd(document, caretOffset);
@@ -294,6 +305,9 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
                     }
                 } else {
                     int caretOffset = caret.getDot();
+                    if (!isValidOffset(document, caretOffset)) {
+                        return selections;
+                    }
                     try {
                         int startOffset = DocUtils.getRowStart(document, caretOffset, 0);
                         int endOffset = DocUtils.getRowEnd(document, caretOffset);

@@ -19,6 +19,10 @@
 
 package org.netbeans.modules.editor.lib2.highlighting;
 
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import javax.swing.JEditorPane;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentListener;
@@ -63,6 +67,43 @@ public class CaretBasedBlockHighlightingTest extends NbTestCase {
                 throw new RuntimeException(ex);
             }
         });
+    }
+
+    public void testCaretRowSkipsInvalidOffsetWithoutWarning() throws Exception {
+        final boolean[] hadWarning = { false };
+        SwingUtilities.invokeAndWait(() -> {
+            Logger log = Logger.getLogger(CaretBasedBlockHighlighting.class.getName());
+            Handler handler = warningHandler(hadWarning);
+            log.addHandler(handler);
+            try {
+                JEditorPane pane = createPane();
+                Document doc = pane.getDocument();
+                doc.insertString(0, "hello", null);
+                pane.setCaret(new FixedOffsetCaret(5000));
+
+                CaretRowHighlighting highlighting = new CaretRowHighlighting(pane);
+                HighlightsSequence hs = highlighting.getHighlights(0, doc.getLength());
+                assertFalse("No caret-row highlights for invalid caret offset", hs.moveNext());
+            } catch (BadLocationException ex) {
+                throw new RuntimeException(ex);
+            } finally {
+                log.removeHandler(handler);
+            }
+        });
+        assertFalse("Invalid caret offset must not log WARNING", hadWarning[0]);
+    }
+
+    static Handler warningHandler(final boolean[] hadWarning) {
+        return new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                if (record.getLevel().intValue() >= Level.WARNING.intValue()) {
+                    hadWarning[0] = true;
+                }
+            }
+            @Override public void flush() {}
+            @Override public void close() {}
+        };
     }
 
     /**

@@ -138,6 +138,81 @@ public class CaretBasedBlockHighlightingTest extends NbTestCase {
         });
     }
 
+    public void testDocumentSwapRebindsAndRecomputesHighlights() throws Exception {
+        final CaretRowHighlighting[] highlighting = { null };
+        final Document[] shortDoc = { null };
+        final int[] changeEvents = { 0 };
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                JEditorPane pane = createPane();
+                Document longDoc = pane.getDocument();
+                longDoc.insertString(0, "abcdefgh\nijklmnop", null);
+                // Offset valid in both documents but on a different row in each
+                pane.setCaret(new FixedOffsetCaret(3));
+
+                highlighting[0] = new CaretRowHighlighting(pane);
+                highlighting[0].addHighlightsChangeListener(evt -> changeEvents[0]++);
+                HighlightsSequence hs = highlighting[0].getHighlights(0, longDoc.getLength() + 1);
+                assertTrue(hs.moveNext());
+                assertEquals("First row of the long document", 0, hs.getStartOffset());
+                assertEquals(9, hs.getEndOffset());
+
+                shortDoc[0] = new PlainDocument();
+                shortDoc[0].insertString(0, "xy\nz", null);
+                changeEvents[0] = 0;
+                pane.setDocument(shortDoc[0]);
+
+                assertTrue("Listeners notified that old highlights are gone", changeEvents[0] > 0);
+                hs = highlighting[0].getHighlights(0, Integer.MAX_VALUE);
+                assertFalse("No highlights of the previous document right after the swap", hs.moveNext());
+                changeEvents[0] = 0;
+            } catch (BadLocationException ex) {
+                throw new RuntimeException(ex);
+            }
+        });
+        // Let the deferred recomputation run
+        SwingUtilities.invokeAndWait(() -> {});
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue("Listeners moved to the new highlights bag", changeEvents[0] > 0);
+            HighlightsSequence hs = highlighting[0].getHighlights(0, Integer.MAX_VALUE);
+            assertTrue("Caret row recomputed for the new document", hs.moveNext());
+            assertEquals("Last row of the new document", 3, hs.getStartOffset());
+            assertEquals(5, hs.getEndOffset());
+            assertFalse(hs.moveNext());
+        });
+    }
+
+    public void testDocumentSwapWithInvalidCaretDoesNotWarn() throws Exception {
+        final boolean[] hadWarning = { false };
+        Logger log = Logger.getLogger(CaretBasedBlockHighlighting.class.getName());
+        Handler handler = warningHandler(hadWarning);
+        log.addHandler(handler);
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    JEditorPane pane = createPane();
+                    Document longDoc = pane.getDocument();
+                    longDoc.insertString(0, "abcdefghijklmnopqrstuvwxyz", null);
+                    pane.setCaret(new FixedOffsetCaret(5000));
+
+                    CaretRowHighlighting highlighting = new CaretRowHighlighting(pane);
+                    // Force init so the document property listener is registered
+                    highlighting.getHighlights(0, longDoc.getLength());
+
+                    PlainDocument shortDoc = new PlainDocument();
+                    shortDoc.insertString(0, "ab", null);
+                    pane.setDocument(shortDoc);
+                } catch (BadLocationException ex) {
+                    throw new RuntimeException(ex);
+                }
+            });
+            SwingUtilities.invokeAndWait(() -> {});
+        } finally {
+            log.removeHandler(handler);
+        }
+        assertFalse("Document swap with invalid caret must not log WARNING", hadWarning[0]);
+    }
+
     static Handler warningHandler(final boolean[] hadWarning) {
         return new Handler() {
             @Override

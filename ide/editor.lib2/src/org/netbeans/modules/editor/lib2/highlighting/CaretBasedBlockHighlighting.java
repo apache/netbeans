@@ -23,10 +23,12 @@ import java.awt.Color;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -78,7 +80,11 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
     private final boolean extendsEOL;
     private final boolean extendsEmptyLine;
     
-    private final PositionsBag selectionsBag;
+    /** Bag bound to the component's current document; replaced on document change. */
+    private volatile PositionsBag selectionsBag;
+
+    /** Listeners registered on this container; moved to each new {@link #selectionsBag}. */
+    private final List<HighlightsChangeListener> highlightsListeners = new CopyOnWriteArrayList<>();
     
     private AttributeSet attribs;
     
@@ -138,12 +144,18 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
 
     @Override
     public void addHighlightsChangeListener(HighlightsChangeListener listener) {
-        selectionsBag.addHighlightsChangeListener(listener);
+        synchronized (this) {
+            highlightsListeners.add(listener);
+            selectionsBag.addHighlightsChangeListener(listener);
+        }
     }
 
     @Override
     public void removeHighlightsChangeListener(HighlightsChangeListener listener) {
-        selectionsBag.removeHighlightsChangeListener(listener);
+        synchronized (this) {
+            highlightsListeners.remove(listener);
+            selectionsBag.removeHighlightsChangeListener(listener);
+        }
     }
 
     // ------------------------------------------------
@@ -152,7 +164,8 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
     
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (evt.getPropertyName() == null || "caret".equals(evt.getPropertyName())) { //NOI18N
+        String propName = evt.getPropertyName();
+        if (propName == null || "caret".equals(propName)) { //NOI18N
             if (caret != null) {
                 caret.removeChangeListener(caretListener);
                 caretListener = null;
@@ -166,7 +179,35 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
             }
             
             updateLineInfo(true);
+        } else if ("document".equals(propName)) { //NOI18N
+            documentChanged();
         }
+    }
+
+    /**
+     * Rebinds the highlights to the component's new document. The highlights of
+     * the previous document are dropped at once. The new ones are computed later,
+     * since the caret may not have reset its offsets to the new document yet
+     * (its own "document" listener may run after this one).
+     */
+    private void documentChanged() {
+        synchronized (this) {
+            PositionsBag oldBag = selectionsBag;
+            // Notifies listeners that the highlights of the previous document are gone
+            oldBag.clear();
+            PositionsBag newBag = new PositionsBag(component.getDocument(), false);
+            for (HighlightsChangeListener l : highlightsListeners) {
+                oldBag.removeHighlightsChangeListener(l);
+                newBag.addHighlightsChangeListener(l);
+            }
+            selectionsBag = newBag;
+        }
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                updateLineInfo(true);
+            }
+        });
     }
     
     // ------------------------------------------------

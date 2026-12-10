@@ -231,7 +231,8 @@ final class OutlineViewDropSupport implements DropTargetListener, Runnable {
                 dropIndex = lowerNodeIdx;
             } else if (pointAt == DragDropUtilities.NODE_DOWN) {
                 upperNodeIdx = indexCookie.indexOf(getNodeForDrop(p));
-                lowerNodeIdx = upperNodeIdx + 1;
+                // -1: the node is not a child of dropNode, so there is no gap below it
+                lowerNodeIdx = upperNodeIdx < 0 ? -1 : upperNodeIdx + 1;
                 dropIndex = lowerNodeIdx;
             } else {
                 dropIndex = indexCookie.indexOf(getNodeForDrop(p));

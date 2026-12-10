@@ -18,14 +18,12 @@
  */
 package org.netbeans.modules.docker.ui.run;
 
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.Vector;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableCellEditor;
+import javax.swing.table.AbstractTableModel;
 import org.netbeans.modules.docker.ui.UiUtils;
 import org.openide.util.ChangeSupport;
 import org.openide.util.NbBundle;
@@ -38,11 +36,17 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
 
     private final ChangeSupport changeSupport = new ChangeSupport(this);
 
+    private final VolumesModel volumesModel = new VolumesModel();
+
     /**
      * Creates new form ContainerImagePanel
      */
     public RunContainerPropertiesVisual() {
         initComponents();
+        volumesTable.setModel(volumesModel);
+        for (int i = 0; i < 4; i++) {
+            volumesModel.addRow(new VolumeMapping("", ""));
+        }
         volumesTable.setVisible(mountVolumesCheckBox.isSelected());
         nameTextField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -131,23 +135,95 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
     public void setMountVolumesSelected(boolean selected) {
         mountVolumesCheckBox.setSelected(selected);
     }
-    public Map<String, String> getVolumesTable() {
-        Map<String, String> result = new TreeMap<>();
-        DefaultTableModel model = (DefaultTableModel) volumesTable.getModel();
+
+    public List<VolumeMapping> getVolumes() {
         if (volumesTable.isEditing()) {
             volumesTable.getCellEditor().stopCellEditing();
         }
-        for (Object o : model.getDataVector()) {
-            Vector<String> v = (Vector<String>)o;
-            String target = v.elementAt(0);
-            String source = v.elementAt(1);
-            if (target != null && source != null) {
-                result.put(target, source);
+        List<VolumeMapping> result = new ArrayList<>();
+        for (VolumeMapping mapping : volumesModel.getMappings()) {
+            if (!mapping.hostPath().isEmpty() && !mapping.containerPath().isEmpty()) {
+                result.add(mapping);
             }
         }
         return result;
     }
-    
+
+    private static final class VolumesModel extends AbstractTableModel {
+
+        private static final int CONTAINER_PATH_COLUMN = 0;
+
+        private static final int HOST_PATH_COLUMN = 1;
+
+        private final List<VolumeMapping> mappings = new ArrayList<>();
+
+        @Override
+        public int getRowCount() {
+            return mappings.size();
+        }
+
+        @Override
+        public int getColumnCount() {
+            return 2;
+        }
+
+        @Override
+        public Object getValueAt(int rowIndex, int columnIndex) {
+            VolumeMapping mapping = mappings.get(rowIndex);
+            switch (columnIndex) {
+                case HOST_PATH_COLUMN -> { return mapping.hostPath(); }
+                case CONTAINER_PATH_COLUMN -> { return mapping.containerPath(); }
+                default -> throw new IllegalStateException("Unknown column index: " + columnIndex);
+            }
+        }
+
+        @Override
+        public void setValueAt(Object aValue, int rowIndex, int columnIndex) {
+            if (rowIndex < 0 || rowIndex >= mappings.size()) {
+                return;
+            }
+            VolumeMapping mapping = mappings.get(rowIndex);
+            switch (columnIndex) {
+                case HOST_PATH_COLUMN -> mappings.set(rowIndex, new VolumeMapping((String) aValue, mapping.containerPath()));
+                case CONTAINER_PATH_COLUMN -> mappings.set(rowIndex, new VolumeMapping(mapping.hostPath(), (String) aValue));
+                default -> throw new IllegalStateException("Unknown column index: " + columnIndex);
+            }
+            fireTableCellUpdated(rowIndex, columnIndex);
+        }
+
+        @NbBundle.Messages({
+            "LBL_VolumeHostPath=Source",
+            "LBL_VolumeContainerPath=Target"
+        })
+        @Override
+        public String getColumnName(int columnIndex) {
+            switch (columnIndex) {
+                case HOST_PATH_COLUMN -> { return Bundle.LBL_VolumeHostPath(); }
+                case CONTAINER_PATH_COLUMN -> { return Bundle.LBL_VolumeContainerPath(); }
+                default -> throw new IllegalStateException("Unknown column index: " + columnIndex);
+            }
+        }
+
+        @Override
+        public Class<?> getColumnClass(int columnIndex) {
+            return String.class;
+        }
+
+        @Override
+        public boolean isCellEditable(int rowIndex, int columnIndex) {
+            return true;
+        }
+
+        public void addRow(VolumeMapping mapping) {
+            mappings.add(mapping);
+            fireTableRowsInserted(mappings.size() - 1, mappings.size() - 1);
+        }
+
+        public List<VolumeMapping> getMappings() {
+            return new ArrayList<>(mappings);
+        }
+    }
+
 
     /**
      * This method is called from within the constructor to initialize the form.
@@ -202,32 +278,9 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         org.openide.awt.Mnemonics.setLocalizedText(deleteButton, org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.deleteButton.text")); // NOI18N
         deleteButton.setEnabled(false);
 
-        volumesTable.setModel(new javax.swing.table.DefaultTableModel(
-            new Object [][] {
-                {null, null},
-                {null, null},
-                {null, null},
-                {null, null}
-            },
-            new String [] {
-                "Target", "Source"
-            }
-        ) {
-            Class[] types = new Class [] {
-                java.lang.String.class, java.lang.String.class
-            };
-
-            public Class getColumnClass(int columnIndex) {
-                return types [columnIndex];
-            }
-        });
         volumesTable.setEnabled(false);
         volumesTable.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         jScrollPane2.setViewportView(volumesTable);
-        if (volumesTable.getColumnModel().getColumnCount() > 0) {
-            volumesTable.getColumnModel().getColumn(0).setHeaderValue(org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.volumesTable.columnModel.title0")); // NOI18N
-            volumesTable.getColumnModel().getColumn(1).setHeaderValue(org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.volumesTable.columnModel.title1")); // NOI18N
-        }
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);

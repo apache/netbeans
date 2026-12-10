@@ -128,7 +128,7 @@ public class RunContainerPropertiesPanel implements WizardDescriptor.Panel<Wizar
         wiz.putProperty(RunTagWizard.TTY_PROPERTY, component.hasTty());
         wiz.putProperty(RunTagWizard.PRIVILEGED_PROPERTY, component.isPrivileged());
         wiz.putProperty(RunTagWizard.VOLUMES_PROPERTY, component.areMountVolumesSelected());
-        wiz.putProperty(RunTagWizard.VOLUMES_TABLE_PROPERTY, component.getVolumesTable());
+        wiz.putProperty(RunTagWizard.VOLUMES_TABLE_PROPERTY, component.getVolumes());
     }
 
     @Override

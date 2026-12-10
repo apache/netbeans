@@ -752,11 +752,20 @@ public class DiffViewImpl extends javax.swing.JPanel implements org.netbeans.api
     }
     
     private void unhighlight(StyledDocument doc) {
-        int endLine = DocumentEnd.lastLineIndex(doc);
         Style s = doc.addStyle("diff-style(white):1500", null); // NOI18N
         s.addAttribute(StyleConstants.ColorConstants.Background, java.awt.Color.white);
-        for(int line = 0; line <= endLine; line++) {
-            int offset = org.openide.text.NbDocument.findLineOffset(doc, line);
+        // Read the line structure under the read lock, then restyle outside it:
+        // setLogicalStyle takes the write lock, which cannot nest in render().
+        int[][] lineOffsets = new int[1][];
+        doc.render(() -> {
+            int endLine = DocumentEnd.lastLineIndex(doc);
+            int[] offsets = new int[endLine + 1];
+            for (int line = 0; line <= endLine; line++) {
+                offsets[line] = org.openide.text.NbDocument.findLineOffset(doc, line);
+            }
+            lineOffsets[0] = offsets;
+        });
+        for (int offset : lineOffsets[0]) {
             doc.setLogicalStyle(offset, s);
         }
     }
@@ -777,15 +786,21 @@ public class DiffViewImpl extends javax.swing.JPanel implements org.netbeans.api
     }
     
     private void addEmptyLines(StyledDocument doc, int line, int numLines) {
-        int lastOffset = DocumentEnd.endOffset(doc);
-        int totLines = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
-        int offset = lastOffset-1;
-        if (line <= totLines) {
-            offset = org.openide.text.NbDocument.findLineOffset(doc, line);
-        }
+        // Find the insert offset under the read lock; insertString takes the
+        // write lock itself and must stay outside render().
+        int[] insertOffset = new int[1];
+        doc.render(() -> {
+            int lastOffset = DocumentEnd.endOffset(doc);
+            int totLines = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
+            int offset = lastOffset-1;
+            if (line <= totLines) {
+                offset = org.openide.text.NbDocument.findLineOffset(doc, line);
+            }
+            insertOffset[0] = offset;
+        });
         String insStr = strCharacters('\n', numLines);
         try {
-            doc.insertString(offset, insStr, null);
+            doc.insertString(insertOffset[0], insStr, null);
         } catch (BadLocationException e) {
             org.openide.ErrorManager.getDefault().notify(e);
         }

@@ -1621,25 +1621,31 @@ public class MergePanel extends javax.swing.JPanel implements java.awt.event.Act
     }
     
     private void addEmptyLines(StyledDocument doc, int line, int numLines) {
-        int lastOffset = DocumentEnd.endOffset(doc);
-        int totLines = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
-        //int totLines = doc.getDefaultRootElement().getElementIndex(lastOffset);
-        int offset = lastOffset;
-        if (line <= totLines) {
-            offset = org.openide.text.NbDocument.findLineOffset(doc, line);
-            //offset = doc.getDefaultRootElement().getElement(line).getStartOffset();
-        } else {
-            offset = lastOffset - 1;
-            Logger logger = Logger.getLogger(MergePanel.class.getName());
-            logger.log(Level.WARNING, "line({0}) > totLines({1}): final offset({2})", new Object[] {line, totLines, offset}); //NOI18N
-            logger.log(Level.INFO, null, new Exception());
-        }
+        // Find the insert offset under the read lock; insertString takes the
+        // write lock itself and must stay outside render().
+        int[] insertOffset = new int[1];
+        doc.render(() -> {
+            int lastOffset = DocumentEnd.endOffset(doc);
+            int totLines = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
+            //int totLines = doc.getDefaultRootElement().getElementIndex(lastOffset);
+            int offset = lastOffset;
+            if (line <= totLines) {
+                offset = org.openide.text.NbDocument.findLineOffset(doc, line);
+                //offset = doc.getDefaultRootElement().getElement(line).getStartOffset();
+            } else {
+                offset = lastOffset - 1;
+                Logger logger = Logger.getLogger(MergePanel.class.getName());
+                logger.log(Level.WARNING, "line({0}) > totLines({1}): final offset({2})", new Object[] {line, totLines, offset}); //NOI18N
+                logger.log(Level.INFO, null, new Exception());
+            }
+            insertOffset[0] = offset;
+        });
         //int endOffset = doc.getEndPosition().getOffset();
         //if (offset > endOffset) offset = endOffset;
         String insStr = strCharacters('\n', numLines);
         //System.out.println("addEmptyLines = '"+insStr+"'");
         try {
-            doc.insertString(offset, insStr, null);
+            doc.insertString(insertOffset[0], insStr, null);
         } catch (BadLocationException e) {
             org.openide.ErrorManager.getDefault().notify(e);
         }

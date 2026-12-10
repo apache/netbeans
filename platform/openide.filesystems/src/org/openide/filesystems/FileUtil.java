@@ -846,7 +846,7 @@ public final class FileUtil extends Object {
     
     /** Finds appropriate {@link Path} for given {@code FileObject}.
      * Since version <em>9.50</em> it is guaranteed that the return value
-     * <em>will never be {@code null}</em> for an object with valid {@link FileObject#getFileSystem()}.
+     * <em>will never be {@code null}</em>.
      * A {@link Path} instance is created even for fully virtual {@code FileObject}s.
      *
      * <h4>Emulation of {@link FileChannel} and {@link java.nio.channels.SeekableByteChannel}</h4>
@@ -868,7 +868,7 @@ public final class FileUtil extends Object {
      * {@link java.nio.channels.NonWritableChannelException}.
      * Native paths use the native provider's locking instead.
      *
-     * This is the inverse operation of {@link #toFileObject(java.nio.file.Path) }.
+     * This is the inverse operation of {@link #toFileObject(java.nio.file.Path)}.
      * @param fo object to find corresponding Path for
      * @return {@link Path} for the {@code FileObject} never {@code null}
      * 
@@ -879,7 +879,8 @@ public final class FileUtil extends Object {
             Parameters.notNull("fo", fo);
             return fo.getFileSystem().toPath(fo);
         } catch (FileStateInvalidException ex) {
-            throw new IllegalStateException("FileObject has no valid filesystem", ex);
+            var nioFs = new NioFsForFileSystem(createMemoryFileSystem());
+            return NioPathForFileObject.fromInvalidPath(fo.getPath(), nioFs);
         }
     }
 

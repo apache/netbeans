@@ -1683,6 +1683,6 @@ public class PathTestHid extends TestBaseHid {
     }
 
     private Path getPath() {
-        return FileUtil.toPath(getFileObject());
+        return getFileObject().toPath();
     }
 }

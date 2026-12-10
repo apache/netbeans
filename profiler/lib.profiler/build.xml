@@ -109,7 +109,7 @@
        <mkdir dir="${cluster}/lib"/>
        <nb-ext-jar destfile="${cluster}/${jfluid.server.jar}"
          basedir="${build.classes.dir}"
-         includes="org/netbeans/lib/profiler/server/** org/netbeans/lib/profiler/global/** org/netbeans/lib/profiler/wireprotocol/**"
+         includes="org/netbeans/lib/profiler/server/** org/netbeans/lib/profiler/internal/** org/netbeans/lib/profiler/global/** org/netbeans/lib/profiler/wireprotocol/**"
          compress="false">
        </nb-ext-jar>
        <nb-ext-jar destfile="${cluster}/${jfluid.server.15.jar}"

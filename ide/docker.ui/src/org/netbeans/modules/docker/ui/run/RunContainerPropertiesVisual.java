@@ -124,6 +124,14 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         privilegedCheckBox.setSelected(privileged);
     }
     
+    public boolean isStartSelected() {
+        return startCheckBox.isSelected();
+    }
+
+    public void setStartSelected(boolean start) {
+        startCheckBox.setSelected(start);
+    }
+
     public boolean areMountVolumesSelected() {
         return mountVolumesCheckBox.isSelected();
     }
@@ -167,6 +175,7 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         userLabel = new javax.swing.JLabel();
         userTextField = new javax.swing.JTextField();
         privilegedCheckBox = new javax.swing.JCheckBox();
+        startCheckBox = new javax.swing.JCheckBox();
         mountVolumesCheckBox = new javax.swing.JCheckBox();
         addButton = new javax.swing.JButton();
         deleteButton = new javax.swing.JButton();
@@ -188,6 +197,9 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         org.openide.awt.Mnemonics.setLocalizedText(userLabel, org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.userLabel.text")); // NOI18N
 
         org.openide.awt.Mnemonics.setLocalizedText(privilegedCheckBox, org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.privilegedCheckBox.text")); // NOI18N
+
+        startCheckBox.setSelected(true);
+        org.openide.awt.Mnemonics.setLocalizedText(startCheckBox, org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.startCheckBox.text")); // NOI18N
 
         org.openide.awt.Mnemonics.setLocalizedText(mountVolumesCheckBox, org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.mountVolumesCheckBox.text")); // NOI18N
         mountVolumesCheckBox.addChangeListener(new javax.swing.event.ChangeListener() {
@@ -246,6 +258,7 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
                     .addComponent(commandTextField)
                     .addComponent(userTextField)))
             .addComponent(privilegedCheckBox, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+            .addComponent(startCheckBox, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addComponent(mountVolumesCheckBox, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addGroup(layout.createSequentialGroup()
                 .addComponent(jScrollPane2, javax.swing.GroupLayout.DEFAULT_SIZE, 447, Short.MAX_VALUE)
@@ -274,6 +287,8 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
                 .addComponent(ttyCheckBox)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(privilegedCheckBox)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addComponent(startCheckBox)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(mountVolumesCheckBox)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
@@ -307,6 +322,7 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
     private javax.swing.JLabel nameLabel;
     private javax.swing.JTextField nameTextField;
     private javax.swing.JCheckBox privilegedCheckBox;
+    private javax.swing.JCheckBox startCheckBox;
     private javax.swing.JCheckBox ttyCheckBox;
     private javax.swing.JLabel userLabel;
     private javax.swing.JTextField userTextField;

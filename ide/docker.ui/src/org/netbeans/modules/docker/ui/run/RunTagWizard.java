@@ -73,6 +73,10 @@ public class RunTagWizard {
 
     public static final String PRIVILEGED_PROPERTY = "privileged";
 
+    public static final String START_PROPERTY = "start";
+
+    public static final boolean START_DEFAULT = true;
+
     public static final String VOLUMES_PROPERTY = "mountVolumes";
 
     public static final String VOLUMES_TABLE_PROPERTY = "volumesTable";
@@ -142,6 +146,8 @@ public class RunTagWizard {
         final boolean interactive = (Boolean) wiz.getProperty(INTERACTIVE_PROPERTY);
         final boolean tty = (Boolean) wiz.getProperty(TTY_PROPERTY);
         final boolean privileged = (Boolean) wiz.getProperty(PRIVILEGED_PROPERTY);
+        final Boolean startVar = (Boolean) wiz.getProperty(START_PROPERTY);
+        final boolean start = startVar != null ? startVar : START_DEFAULT;
         final boolean randomBind = portRandom != null ? portRandom : RANDOM_BIND_DEFAULT;
         final boolean mountVolumes = (Boolean) wiz.getProperty(VOLUMES_PROPERTY);
         Map<String, String> volumesTableVar = (Map<String, String>) wiz.getProperty(VOLUMES_TABLE_PROPERTY);
@@ -239,9 +245,12 @@ public class RunTagWizard {
                     }
                 }
                 config.put("Env", env);
-                Pair<DockerContainer, ActionStreamResult> result = remote.run(name, config);
-
-                OutputUtils.openTerminal(result.first(), result.second(), interactive, true, null);
+                if (start) {
+                    Pair<DockerContainer, ActionStreamResult> result = remote.run(name, config);
+                    OutputUtils.openTerminal(result.first(), result.second(), interactive, true, null);
+                } else {
+                    remote.create(name, config);
+                }
             } catch (DockerException | RuntimeException ex) {
                 LOGGER.log(Level.INFO, null, ex);
                 String msg = ex.getLocalizedMessage();

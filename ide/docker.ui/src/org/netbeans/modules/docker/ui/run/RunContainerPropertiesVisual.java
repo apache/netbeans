@@ -192,8 +192,8 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         }
 
         @NbBundle.Messages({
-            "LBL_VolumeHostPath=Source",
-            "LBL_VolumeContainerPath=Target"
+            "LBL_VolumeHostPath=Host path",
+            "LBL_VolumeContainerPath=Container path"
         })
         @Override
         public String getColumnName(int columnIndex) {

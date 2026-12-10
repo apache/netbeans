@@ -1408,13 +1408,15 @@ public class ElementJavadoc {
                     ReturnTree returnTag = (ReturnTree)tag;
                     List<? extends DocTree> description = returnTag.getDescription();
                     CharSequence renderedDescription = inlineTags(description, docPath, doc, trees, DocTree.Kind.RETURN, inheritedDoc);
-                    String key;
-                    if (renderedDescription.isEmpty() || renderedDescription.charAt(renderedDescription.length() - 1) == '.') {
-                        key = "JCD-returns-inline";
+                    String renderedDescriptionNoTrailingWhitespace = renderedDescription.toString().stripTrailing();
+                    String rendered;
+                    //for inputs like {@return some value.  }, it will not add the dot, while javadoc tool will - seems OK
+                    if (renderedDescriptionNoTrailingWhitespace.isEmpty() || renderedDescriptionNoTrailingWhitespace.charAt(renderedDescriptionNoTrailingWhitespace.length() - 1) == '.') {
+                        rendered = NbBundle.getMessage(ElementJavadoc.class, "JCD-returns-inline", renderedDescription);
                     } else {
-                        key = "JCD-returns-inline-with-dot";
+                        rendered = NbBundle.getMessage(ElementJavadoc.class, "JCD-returns-inline-with-dot", renderedDescriptionNoTrailingWhitespace, renderedDescription.subSequence(renderedDescriptionNoTrailingWhitespace.length(), renderedDescription.length()));
                     }
-                    sb.append(NbBundle.getMessage(ElementJavadoc.class, key, renderedDescription));
+                    sb.append(rendered);
                     break;
                 default:
                     sb.append("<code>"); //NOI18N
@@ -1461,7 +1463,7 @@ public class ElementJavadoc {
         if (html.startsWith("<p>")) {
             html = html.substring("<p>".length());
         }
-        html = html.replace("</p>", "").trim();
+        html = html.replace("</p>", "");
         List<DocTree> result = new ArrayList<>();
         String[] parts = html.split(Pattern.quote("" + REPLACEMENT));
 

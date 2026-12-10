@@ -256,7 +256,7 @@ public class ElementJavadocTest extends NbTestCase {
                     }
                     """);
         String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
-        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.<p><b>Returns:</b><blockquote>some value</blockquote>";
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.\n<p><b>Returns:</b><blockquote>some value\n</blockquote>";
         assertEquals(expectedJavadoc, actualJavadoc);
     }
 
@@ -269,7 +269,20 @@ public class ElementJavadocTest extends NbTestCase {
                     }
                     """);
         String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
-        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some <code>null</code> value.<p><b>Returns:</b><blockquote>some <code>null</code> value</blockquote>";
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some <code>null</code> value.\n<p><b>Returns:</b><blockquote>some <code>null</code> value\n</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testReturnInlineTagDotAddedMarkdown1c() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                         ///{@return {@code null}}
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns <code>null</code>.<p><b>Returns:</b><blockquote><code>null</code></blockquote>";
         assertEquals(expectedJavadoc, actualJavadoc);
     }
 
@@ -282,7 +295,7 @@ public class ElementJavadocTest extends NbTestCase {
                     }
                     """);
         String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
-        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.<p><b>Returns:</b><blockquote>some value.</blockquote>";
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.\n<p><b>Returns:</b><blockquote>some value.\n</blockquote>";
         assertEquals(expectedJavadoc, actualJavadoc);
     }
 

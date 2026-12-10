@@ -876,19 +876,39 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
     }
 
     public void testReturnInlineTag3() throws Exception {
+        //XXX: the second '///' is there to workaround a JDK/javac bug
         String code =
                 """
                 package p;
                 class Clazz {
                     ///
-                    ///|
+                    ///{|
+                    ///
                     String method() {
                         return null;
                     }
                 }
                 """;
 
-        performCompletionTest(code, "@deprecated:", "@exception:", "@hidden:", "@param:", "@return:", "@see:", "@serialData:", "@since:", "@throws:");
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
+    public void testReturnInlineTag4() throws Exception {
+        //XXX: the second '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///
+                    ///text {|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
     }
 
     public void testFullReturnInlineTag() throws Exception {
@@ -904,6 +924,21 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
                 """;
 
         performCompletionTest(code, "@return:");
+    }
+
+    public void testTagsInsideInlineReturn() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{@return {|
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
     }
 
     private static String stripHTML(String from) {

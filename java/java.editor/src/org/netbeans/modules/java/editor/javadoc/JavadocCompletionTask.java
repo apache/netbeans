@@ -1248,7 +1248,7 @@ public class JavadocCompletionTask<T> extends UserTask {
         DocTreePath tag = token == null ? null : getTag(jdctx, caretOffset);
 
         if (pos > 0 && pos <= text.length() && text.charAt(pos - 1) == '{') {
-            if (tag != null && !JavadocCompletionUtils.isBlockTag(tag)) {
+            if (tag != null && !JavadocCompletionUtils.isBlockTag(tag) && tag.getLeaf().getKind() != DocTree.Kind.RETURN) {
                 int start = (int) jdctx.positions.getStartPosition(jdctx.comment, tag.getLeaf());
                 if (start + 1 != caretOffset) {
                     return;
@@ -1258,8 +1258,14 @@ public class JavadocCompletionTask<T> extends UserTask {
             if (jdctx.comment.getFirstSentence().isEmpty()) {
                 firstTag = false;
             } else {
-                int start = (int) jdctx.positions.getStartPosition(jdctx.comment, jdctx.comment.getFirstSentence().get(0));
-                firstTag = start == caretOffset - 1;
+                DocTree firstNode = jdctx.comment.getFirstSentence().get(0);
+                int nodeStart = (int) jdctx.positions.getStartPosition(jdctx.comment, firstNode);
+                if (firstNode.getKind() == DocTree.Kind.MARKDOWN) {
+                    String nodeText = ((RawTextTree) firstNode).getContent();
+                    firstTag = nodeText.substring(0, caretOffset - nodeStart - 1).isBlank();
+                } else {
+                    firstTag = nodeStart == caretOffset - 1;
+                }
             }
             resolveInlineTag(null, jdctx, firstTag);
             return;

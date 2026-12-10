@@ -18,6 +18,8 @@
  */
 package org.netbeans.modules.docker.ui.run;
 
+import java.util.HashSet;
+import java.util.Set;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import org.netbeans.modules.docker.api.DockerImageDetail;
@@ -25,6 +27,7 @@ import org.netbeans.modules.docker.ui.Validations;
 import org.openide.WizardDescriptor;
 import org.openide.util.ChangeSupport;
 import org.openide.util.HelpCtx;
+import org.openide.util.NbBundle;
 
 public class RunContainerPropertiesPanel implements WizardDescriptor.Panel<WizardDescriptor>, WizardDescriptor.FinishablePanel<WizardDescriptor>, ChangeListener {
 
@@ -70,6 +73,14 @@ public class RunContainerPropertiesPanel implements WizardDescriptor.Panel<Wizar
         return true;
     }
 
+    @NbBundle.Messages({
+        "# {0} - container path",
+        "MSG_VolumeHostPathMissing=Host path is missing for container path \"{0}\".",
+        "# {0} - host path",
+        "MSG_VolumeContainerPathMissing=Container path is missing for host path \"{0}\".",
+        "# {0} - container path",
+        "MSG_VolumeContainerPathDuplicate=Container path \"{0}\" is mounted more than once."
+    })
     @Override
     public boolean isValid() {
         // clear the error message
@@ -83,6 +94,24 @@ public class RunContainerPropertiesPanel implements WizardDescriptor.Panel<Wizar
             if (message != null) {
                 wizard.putProperty(WizardDescriptor.PROP_ERROR_MESSAGE, message);
                 return false;
+            }
+        }
+
+        if (component.areMountVolumesSelected()) {
+            Set<String> containerPaths = new HashSet<>();
+            for (VolumeMapping volume : component.getVolumes()) {
+                String message = null;
+                if (volume.hostPath().isEmpty()) {
+                    message = Bundle.MSG_VolumeHostPathMissing(volume.containerPath());
+                } else if (volume.containerPath().isEmpty()) {
+                    message = Bundle.MSG_VolumeContainerPathMissing(volume.hostPath());
+                } else if (!containerPaths.add(volume.containerPath())) {
+                    message = Bundle.MSG_VolumeContainerPathDuplicate(volume.containerPath());
+                }
+                if (message != null) {
+                    wizard.putProperty(WizardDescriptor.PROP_ERROR_MESSAGE, message);
+                    return false;
+                }
             }
         }
         return true;
@@ -128,6 +157,7 @@ public class RunContainerPropertiesPanel implements WizardDescriptor.Panel<Wizar
         wiz.putProperty(RunTagWizard.TTY_PROPERTY, component.hasTty());
         wiz.putProperty(RunTagWizard.PRIVILEGED_PROPERTY, component.isPrivileged());
         wiz.putProperty(RunTagWizard.VOLUMES_PROPERTY, component.areMountVolumesSelected());
+        component.stopVolumesEditing();
         wiz.putProperty(RunTagWizard.VOLUMES_TABLE_PROPERTY, component.getVolumes());
     }
 

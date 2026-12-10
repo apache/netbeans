@@ -45,7 +45,9 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
     public RunContainerPropertiesVisual() {
         initComponents();
         volumesTable.setModel(volumesModel);
+        volumesTable.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE); // NOI18N
         volumesModel.addRow(new VolumeMapping("", ""));
+        volumesModel.addTableModelListener(e -> changeSupport.fireChange());
         volumesTable.getSelectionModel().addListSelectionListener(e -> updateDeleteButton());
         volumesTable.setVisible(mountVolumesCheckBox.isSelected());
         nameTextField.getDocument().addDocumentListener(new DocumentListener() {
@@ -136,17 +138,30 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         mountVolumesCheckBox.setSelected(selected);
     }
 
+    /**
+     * Returns the trimmed volume mappings, skipping rows left entirely
+     * empty. Partially filled rows are returned so that they can be
+     * reported by validation.
+     */
     public List<VolumeMapping> getVolumes() {
-        if (volumesTable.isEditing()) {
-            volumesTable.getCellEditor().stopCellEditing();
-        }
         List<VolumeMapping> result = new ArrayList<>();
         for (VolumeMapping mapping : volumesModel.getMappings()) {
-            if (!mapping.hostPath().isEmpty() && !mapping.containerPath().isEmpty()) {
-                result.add(mapping);
+            if (!mapping.isBlank()) {
+                result.add(mapping.trimmed());
             }
         }
         return result;
+    }
+
+    /**
+     * Commits a cell edit in progress, so that {@link #getVolumes()} sees it.
+     * Not done by {@code getVolumes()} itself: the resulting model change
+     * triggers validation, which reads the volumes again.
+     */
+    public void stopVolumesEditing() {
+        if (volumesTable.isEditing()) {
+            volumesTable.getCellEditor().stopCellEditing();
+        }
     }
 
     private void updateDeleteButton() {
@@ -365,6 +380,7 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         volumesTable.setEnabled(selected);
         addButton.setEnabled(selected);
         updateDeleteButton();
+        changeSupport.fireChange();
     }//GEN-LAST:event_mountVolumesCheckBoxStateChanged
 
     private void addButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_addButtonActionPerformed

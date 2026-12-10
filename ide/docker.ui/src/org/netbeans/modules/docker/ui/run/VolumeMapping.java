@@ -32,4 +32,12 @@ public record VolumeMapping(
         this.hostPath = hostPath == null ? "" : hostPath;
         this.containerPath = containerPath == null ? "" : containerPath;
     }
+
+    public boolean isBlank() {
+        return hostPath.isBlank() && containerPath.isBlank();
+    }
+
+    public VolumeMapping trimmed() {
+        return new VolumeMapping(hostPath.trim(), containerPath.trim());
+    }
 }

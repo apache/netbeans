@@ -22,6 +22,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * List of {@link DOMBinding}s with a fast id to index lookup.
+ * <p>
+ * The map is a cache: it always holds the lowest index of a binding, and
+ * every lookup checks the cached index against the list. When the check
+ * fails (for example the same binding was stored at more than one index and
+ * one of them was overwritten), the lookup falls back to a linear scan and
+ * repairs the cache. This keeps the semantics of the original linear scan
+ * in {@code BeanProp}: the first matching index wins.
+ */
 final class BindingsList {
 
     private final ArrayList<DOMBinding> bindings;
@@ -37,11 +47,8 @@ final class BindingsList {
     }
 
     DOMBinding getById(int id) {
-        Integer idx = idToIndexMap.get(id);
-        if (idx == null) {
-            return null;
-        }
-        return bindings.get(idx);
+        int idx = idToIndex(id);
+        return idx == -1 ? null : bindings.get(idx);
     }
 
     int size() {
@@ -54,43 +61,82 @@ final class BindingsList {
      */
     int idToIndex(int id) {
         Integer idx = idToIndexMap.get(id);
-        return idx == null ? -1 : idx;
+        if (idx != null && isAt(id, idx)) {
+            return idx;
+        }
+        // Cache miss or stale entry: scan for the first match and repair.
+        for (int i = 0; i < bindings.size(); i++) {
+            if (isAt(id, i)) {
+                idToIndexMap.put(id, i);
+                return i;
+            }
+        }
+        if (idx != null) {
+            idToIndexMap.remove(id);
+        }
+        return -1;
     }
 
     void add(DOMBinding b) {
         bindings.add(b);
         if (b != null) {
-            idToIndexMap.put(b.id, bindings.size() - 1);
+            map(b.id, bindings.size() - 1);
         }
     }
 
     void set(int index, DOMBinding b) {
         DOMBinding old = this.bindings.set(index, b);
-        // Remove from the id -> idx map
-        if (old != null) {
-            idToIndexMap.remove(old.id);
+        // Drop the old binding's entry only if it pointed here; if the old
+        // binding is still stored elsewhere, the next lookup finds it.
+        if (old != null && old != b) {
+            Integer idx = idToIndexMap.get(old.id);
+            if (idx != null && idx == index) {
+                idToIndexMap.remove(old.id);
+            }
         }
-        // Add new one to the map
         if (b != null) {
-            idToIndexMap.put(b.id, index);
+            map(b.id, index);
         }
     }
 
     void remove(int index) {
         DOMBinding old = bindings.remove(index);
         if (old != null) {
-            idToIndexMap.remove(old.id);
+            Integer idx = idToIndexMap.get(old.id);
+            if (idx != null && idx == index) {
+                idToIndexMap.remove(old.id);
+            }
         }
-        // shift the rest!
+        // Shift the rest. Entries at or past the removed slot are stale by
+        // one; entries below it are still valid and lower, so keep them.
         for (int i = index; i < bindings.size(); i++) {
             DOMBinding b = bindings.get(i);
             if (b != null) {
-                idToIndexMap.put(b.id, i);
+                Integer idx = idToIndexMap.get(b.id);
+                if (idx == null || idx >= i) {
+                    idToIndexMap.put(b.id, i);
+                }
             }
         }
     }
 
     void ensureCapacity(int capacity) {
         bindings.ensureCapacity(capacity);
+    }
+
+    /** Map id to index unless a valid lower index is already mapped. */
+    private void map(int id, int index) {
+        Integer idx = idToIndexMap.get(id);
+        if (idx == null || idx > index || !isAt(id, idx)) {
+            idToIndexMap.put(id, index);
+        }
+    }
+
+    private boolean isAt(int id, int index) {
+        if (index < 0 || index >= bindings.size()) {
+            return false;
+        }
+        DOMBinding b = bindings.get(index);
+        return b != null && b.id == id;
     }
 }

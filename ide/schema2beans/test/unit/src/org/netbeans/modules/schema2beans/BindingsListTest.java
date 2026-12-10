@@ -119,4 +119,51 @@ public class BindingsListTest extends NbTestCase {
         assertEquals(-1, list.idToIndex(b.id));
         assertEquals(-1, list.idToIndex(b2.id));
     }
+
+    public void testSameBindingTwiceSetKeepsOtherIndex() {
+        BindingsList list = new BindingsList(10);
+        DOMBinding b = new DOMBinding();
+        list.add(null);
+        list.add(null);
+        list.set(0, b);
+        list.set(1, b);
+        assertEquals(0, list.idToIndex(b.id));
+
+        // Overwrite the first slot: b is still at index 1.
+        list.set(0, null);
+        assertEquals(1, list.idToIndex(b.id));
+        assertSame(b, list.getById(b.id));
+
+        list.set(1, null);
+        assertEquals(-1, list.idToIndex(b.id));
+        assertNull(list.getById(b.id));
+    }
+
+    public void testSameBindingTwiceFirstIndexWins() {
+        BindingsList list = new BindingsList(10);
+        DOMBinding b = new DOMBinding();
+        DOMBinding other = new DOMBinding();
+        list.add(other);
+        list.add(b);
+        list.add(b);
+        assertEquals(1, list.idToIndex(b.id));
+
+        list.remove(0);
+        assertEquals(0, list.idToIndex(b.id));
+        assertEquals(-1, list.idToIndex(other.id));
+
+        // Removing the first copy leaves the second, now shifted to 0.
+        list.remove(0);
+        assertEquals(1, list.size());
+        assertEquals(0, list.idToIndex(b.id));
+        assertSame(b, list.getById(b.id));
+    }
+
+    public void testSetSameBindingInPlace() {
+        BindingsList list = new BindingsList(10);
+        DOMBinding b = new DOMBinding();
+        list.add(b);
+        list.set(0, b);
+        assertEquals(0, list.idToIndex(b.id));
+    }
 }

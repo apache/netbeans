@@ -350,36 +350,37 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
                 if(caret instanceof EditorCaret) {
                     EditorCaret editorCaret = (EditorCaret) caret;
                     for (CaretInfo caretInfo : editorCaret.getCarets()) {
-                        int caretOffset = caretInfo.getDot();
-                        int markOffset = caretInfo.getMark();
-
-                        if (caretOffset != markOffset) {
-                            try {
-                                Position start = document.createPosition(Math.min(caretOffset, markOffset));
-                                Position end = document.createPosition(Math.max(caretOffset, markOffset));
-                                selections.addHighlight(start, end, getAttribs());
-                            } catch (BadLocationException e) {
-                                LOG.log(Level.WARNING, e.getMessage(), e);
-                            }
-                        }
+                        addSelection(document, selections, caretInfo.getDot(), caretInfo.getMark());
                     }
                 } else {
-                    int caretOffset = caret.getDot();
-                    int markOffset = caret.getMark();
-
-                    if (caretOffset != markOffset) {
-                        try {
-                            Position start = document.createPosition(Math.min(caretOffset, markOffset));
-                            Position end = document.createPosition(Math.max(caretOffset, markOffset));
-                            selections.addHighlight(start, end, getAttribs());
-                        } catch (BadLocationException e) {
-                            LOG.log(Level.WARNING, e.getMessage(), e);
-                        }
-                    }
+                    addSelection(document, selections, caret.getDot(), caret.getMark());
                 }
             }
             
             return selections;
+        }
+
+        /**
+         * Adds the selection between dot and mark, clamped to the document bounds
+         * since a caret may briefly report offsets outside of the document.
+         */
+        private void addSelection(Document document, PositionsBag selections, int dot, int mark) {
+            int docLength = document.getLength();
+            int startOffset = clampOffset(Math.min(dot, mark), docLength);
+            int endOffset = clampOffset(Math.max(dot, mark), docLength);
+            if (startOffset < endOffset) {
+                try {
+                    Position start = document.createPosition(startOffset);
+                    Position end = document.createPosition(endOffset);
+                    selections.addHighlight(start, end, getAttribs());
+                } catch (BadLocationException e) {
+                    LOG.log(Level.WARNING, e.getMessage(), e);
+                }
+            }
+        }
+
+        private static int clampOffset(int offset, int docLength) {
+            return Math.max(0, Math.min(offset, docLength));
         }
 
         @Override

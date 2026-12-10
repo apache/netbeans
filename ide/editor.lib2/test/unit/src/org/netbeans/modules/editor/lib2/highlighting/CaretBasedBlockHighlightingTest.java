@@ -38,6 +38,7 @@ import javax.swing.text.Position;
 import javax.swing.text.Segment;
 import org.netbeans.junit.NbTestCase;
 import org.netbeans.modules.editor.lib2.highlighting.CaretBasedBlockHighlighting.CaretRowHighlighting;
+import org.netbeans.modules.editor.lib2.highlighting.CaretBasedBlockHighlighting.TextSelectionHighlighting;
 import org.netbeans.spi.editor.highlighting.HighlightsSequence;
 
 /**
@@ -91,6 +92,50 @@ public class CaretBasedBlockHighlightingTest extends NbTestCase {
             }
         });
         assertFalse("Invalid caret offset must not log WARNING", hadWarning[0]);
+    }
+
+    public void testTextSelectionSkipsOutOfDocumentSelectionWithoutWarning() throws Exception {
+        final boolean[] hadWarning = { false };
+        SwingUtilities.invokeAndWait(() -> {
+            Logger log = Logger.getLogger(CaretBasedBlockHighlighting.class.getName());
+            Handler handler = warningHandler(hadWarning);
+            log.addHandler(handler);
+            try {
+                JEditorPane pane = createPane();
+                Document doc = pane.getDocument();
+                doc.insertString(0, "hello", null);
+                pane.setCaret(new FixedOffsetCaret(100, 200));
+
+                TextSelectionHighlighting highlighting = new TextSelectionHighlighting(pane);
+                HighlightsSequence hs = highlighting.getHighlights(0, doc.getLength());
+                assertFalse("No selection highlights for out-of-document selection", hs.moveNext());
+            } catch (BadLocationException ex) {
+                throw new RuntimeException(ex);
+            } finally {
+                log.removeHandler(handler);
+            }
+        });
+        assertFalse("Out-of-document selection must not log WARNING", hadWarning[0]);
+    }
+
+    public void testTextSelectionClampedToDocumentEnd() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                JEditorPane pane = createPane();
+                Document doc = pane.getDocument();
+                doc.insertString(0, "hello", null);
+                pane.setCaret(new FixedOffsetCaret(3, 200));
+
+                TextSelectionHighlighting highlighting = new TextSelectionHighlighting(pane);
+                HighlightsSequence hs = highlighting.getHighlights(0, doc.getLength());
+                assertTrue("Selection with one end past document end is highlighted", hs.moveNext());
+                assertEquals(3, hs.getStartOffset());
+                assertEquals(5, hs.getEndOffset());
+                assertFalse(hs.moveNext());
+            } catch (BadLocationException ex) {
+                throw new RuntimeException(ex);
+            }
+        });
     }
 
     static Handler warningHandler(final boolean[] hadWarning) {

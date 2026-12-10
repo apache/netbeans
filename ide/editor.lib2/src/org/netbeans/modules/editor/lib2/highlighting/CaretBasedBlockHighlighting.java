@@ -30,7 +30,6 @@ import javax.swing.JTextField;
 import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
-import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Caret;
@@ -186,19 +185,26 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
     // ------------------------------------------------
     
     private final void updateLineInfo(boolean fire) {
-        ((AbstractDocument) component.getDocument()).readLock();
-        try {
-            PositionsBag newPositions = getCurrentBlockPositions(component.getDocument());
-            synchronized (this) {
-                if (newPositions != null) {
-                    selectionsBag.setHighlights(newPositions);
-                } else { // newBlock is null => selection removed
-                    selectionsBag.clear();
+        // Use Document.render() so that any Document implementation is read-locked
+        // (no AbstractDocument cast) and the same document instance is locked,
+        // used and unlocked even if the component's document changes meanwhile.
+        final Document document = component.getDocument();
+        if (document == null) {
+            return;
+        }
+        document.render(new Runnable() {
+            @Override
+            public void run() {
+                PositionsBag newPositions = getCurrentBlockPositions(document);
+                synchronized (CaretBasedBlockHighlighting.this) {
+                    if (newPositions != null) {
+                        selectionsBag.setHighlights(newPositions);
+                    } else { // newBlock is null => selection removed
+                        selectionsBag.clear();
+                    }
                 }
             }
-        } finally {
-            ((AbstractDocument) component.getDocument()).readUnlock();
-        }
+        });
     }
     
     protected final AttributeSet getAttribs() {

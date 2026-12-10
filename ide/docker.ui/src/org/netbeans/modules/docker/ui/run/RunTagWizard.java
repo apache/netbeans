@@ -207,11 +207,17 @@ public class RunTagWizard {
                         portBindings.put(e.getKey(), arr);
                     }
                 }
-                if (mountVolumes) {
-                    JSONArray binds = new JSONArray();
-                    hostConfig.put("Binds", binds);
+                if (mountVolumes && !volumes.isEmpty()) {
+                    // Mounts rather than Binds: no "host:container" string
+                    // to split, which is ambiguous with Windows drive letters.
+                    JSONArray mounts = new JSONArray();
+                    hostConfig.put("Mounts", mounts);
                     for (VolumeMapping volume : volumes) {
-                        binds.add(volume.hostPath() + ":" + volume.containerPath());
+                        JSONObject mount = new JSONObject();
+                        mount.put("Type", "bind");
+                        mount.put("Source", volume.hostPath());
+                        mount.put("Target", volume.containerPath());
+                        mounts.add(mount);
                     }
                 }
                 JSONArray env = new JSONArray();

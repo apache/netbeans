@@ -326,12 +326,16 @@ public class OptionsDisplayerImpl {
      * events are merged into one run, and only setVisible() runs on the EDT.
      */
     void scheduleUpdateButtons() {
+        if (bClassic == null && btnExport == null && btnImport == null) {
+            // dialog not built yet, nothing to update
+            return;
+        }
         updateButtonsTask.schedule(DELAY);
     }
 
     private void updateButtonsOffEDT() {
-        final boolean advancedOptionsNotEmpty = advancedOptionsNotEmpty();
-        final boolean optionsExportNotEmpty = optionsExportNotEmpty();
+        final boolean advancedOptionsNotEmpty = bClassic != null && advancedOptionsNotEmpty();
+        final boolean optionsExportNotEmpty = (btnExport != null || btnImport != null) && optionsExportNotEmpty();
         SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {

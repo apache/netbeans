@@ -497,7 +497,7 @@ implements Cloneable, Stamps.Updater {
      * @return the name of a storage folder that does not exist
      */
     static String cleanStorage(File cacheDir, BiPredicate<File, File> rename) {
-        deleteStorages(cacheDir, rename);
+        deleteStorages(cacheDir, null, rename);
         for (int i = 0; ; i++) {
             String name = i == 0 ? DEFAULT_STORAGE : DEFAULT_STORAGE + "-" + i; // NOI18N
             if (!new File(cacheDir, name).exists()) {
@@ -512,16 +512,17 @@ implements Cloneable, Stamps.Updater {
     }
 
     /**
-     * Deletes the Felix storage folders in the cache directory.
+     * Deletes the Felix storage folders in the cache directory, except one.
      * A folder is first renamed and only then deleted. On Windows the rename
      * fails while another process holds a file in the folder open, so a
      * storage that another instance uses is left whole: deleting it file by
      * file would remove the files that are not open and corrupt that storage.
      *
      * @param cacheDir the cache directory
+     * @param keep name of the storage folder to keep, {@code null} to delete all
      * @param rename renames a folder, returns {@code false} on failure
      */
-    static void deleteStorages(File cacheDir, BiPredicate<File, File> rename) {
+    static void deleteStorages(File cacheDir, String keep, BiPredicate<File, File> rename) {
         File[] old = cacheDir.listFiles();
         if (old == null) {
             return;
@@ -535,7 +536,7 @@ implements Cloneable, Stamps.Updater {
                     && isStorageName(name.substring(0, name.length() - DELETED_SUFFIX.length()))) {
                 // left by an earlier run that could not finish the delete
                 deleteRec(f);
-            } else if (isStorageName(name)) {
+            } else if (isStorageName(name) && !name.equals(keep)) {
                 File trash = new File(cacheDir, name + DELETED_SUFFIX);
                 if (trash.exists()) {
                     deleteRec(trash);
@@ -749,6 +750,14 @@ implements Cloneable, Stamps.Updater {
             p.load(is);
             is.close();
             storage = readStorageName(p);
+            if (!DEFAULT_STORAGE.equals(storage)) {
+                // an earlier start could not delete the old storage; try again
+                try {
+                    deleteStorages(Places.getCacheDirectory(), storage, File::renameTo);
+                } catch (IllegalStateException ex) {
+                    // no cache directory
+                }
+            }
             for (Map.Entry<Object, Object> entry : p.entrySet()) {
                 String k = (String)entry.getKey();
                 String v = (String)entry.getValue();

@@ -87,6 +87,16 @@ public class NetigsoStorageCleanupTest extends NbTestCase {
         assertFalse("new storage does not exist yet", new File(cacheDir, "netigso-1").exists());
     }
 
+    public void testDeleteStoragesKeepsCurrentStorage() throws Exception {
+        touch(new File(cacheDir, "netigso/bundle1/bundle.info"));
+        File current = touch(new File(cacheDir, "netigso-1/bundle1/bundle.info"));
+
+        Netigso.deleteStorages(cacheDir, "netigso-1", File::renameTo);
+
+        assertFalse("old storage deleted", new File(cacheDir, "netigso").exists());
+        assertTrue("current storage kept", current.isFile());
+    }
+
     public void testCleanStorageSelectsNewFolderWhenFilesStay() throws Exception {
         if (!BaseUtilities.isWindows()) {
             log("Only Windows refuses to delete an open file");

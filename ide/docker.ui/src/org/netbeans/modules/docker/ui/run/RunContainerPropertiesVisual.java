@@ -46,6 +46,7 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         initComponents();
         volumesTable.setModel(volumesModel);
         volumesModel.addRow(new VolumeMapping("", ""));
+        volumesTable.getSelectionModel().addListSelectionListener(e -> updateDeleteButton());
         volumesTable.setVisible(mountVolumesCheckBox.isSelected());
         nameTextField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -146,6 +147,10 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
             }
         }
         return result;
+    }
+
+    private void updateDeleteButton() {
+        deleteButton.setEnabled(mountVolumesCheckBox.isSelected() && volumesTable.getSelectedRowCount() > 0);
     }
 
     private static final class VolumesModel extends AbstractTableModel {
@@ -359,7 +364,7 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         volumesTable.setVisible(selected);
         volumesTable.setEnabled(selected);
         addButton.setEnabled(selected);
-        deleteButton.setEnabled(selected);
+        updateDeleteButton();
     }//GEN-LAST:event_mountVolumesCheckBoxStateChanged
 
     private void addButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_addButtonActionPerformed

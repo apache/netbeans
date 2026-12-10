@@ -30,7 +30,6 @@ import org.netbeans.modules.maven.configurations.M2ConfigProvider;
 import org.netbeans.modules.maven.configurations.M2Configuration;
 import org.netbeans.spi.project.ProjectServiceProvider;
 import org.netbeans.spi.queries.SharabilityQueryImplementation2;
-import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Utilities;
 
@@ -42,19 +41,20 @@ import org.openide.util.Utilities;
 public class MavenSharabilityQueryImpl implements SharabilityQueryImplementation2 {
     
     private final Project project;
+    private final File basedir;
+    private volatile NbMavenProject mavenProject;
 
     public MavenSharabilityQueryImpl(Project proj) {
         project = proj;
+        basedir = FileUtil.toFile(proj.getProjectDirectory());
     }
     
     public @Override SharabilityQuery.Sharability getSharability(URI uri) {
         //#119541 for the project's root, return MIXED right away.
         File file = FileUtil.normalizeFile(Utilities.toFile(uri));
-        FileObject fo = FileUtil.toFileObject(file);
-        if (fo != null && fo.equals(project.getProjectDirectory())) {
+        if (file.equals(basedir)) {
             return SharabilityQuery.Sharability.MIXED;
         }
-        File basedir = FileUtil.toFile(project.getProjectDirectory());
         // is this condition necessary?
         if (!file.getAbsolutePath().startsWith(basedir.getAbsolutePath())) {
             return SharabilityQuery.Sharability.UNKNOWN;
@@ -89,7 +89,13 @@ public class MavenSharabilityQueryImpl implements SharabilityQueryImplementation
 
         //this part is slow if invoked on built project that is not opened (needs to load the embedder)
         //can it be replaced with code not touching the embedder?
-        MavenProject proj = project.getLookup().lookup(NbMavenProject.class).getMavenProject();
+
+        // TODO (ideal) LazyConstant candidate
+        NbMavenProject nbm = mavenProject;
+        if (nbm == null) {
+            nbm = mavenProject = project.getLookup().lookup(NbMavenProject.class);
+        }
+        MavenProject proj = nbm.getMavenProject();
         Build build = proj.getBuild();
         if (build != null && build.getDirectory() != null) {
             File target = new File(build.getDirectory());

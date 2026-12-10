@@ -844,7 +844,7 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
         performCompletionTest(code, null, "String", "Clazz");
     }
 
-    public void testReturnInlineTag() throws Exception {
+    public void testReturnInlineTag1() throws Exception {
         String code =
                 """
                 package p;
@@ -857,6 +857,38 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
                 """;
 
         performCompletionTest(code, "@return:");
+    }
+
+    public void testReturnInlineTag2() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///
+                    ///{@re|
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@return:");
+    }
+
+    public void testReturnInlineTag3() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///
+                    ///|
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@deprecated:", "@exception:", "@hidden:", "@param:", "@return:", "@see:", "@serialData:", "@since:", "@throws:");
     }
 
     public void testFullReturnInlineTag() throws Exception {

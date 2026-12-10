@@ -972,14 +972,17 @@ public class ElementJavadoc {
             List<? extends DocTree> body = doc.getFullBody();
             List<DocTree> tags = new ArrayList<>();
             tags.addAll(doc.getBlockTags());
-            //search for inline {@returns tag, and add it also as a block tag if present:
-            new DocTreeScanner<>() {
-                @Override
-                public Object visitReturn(ReturnTree node, Object p) {
-                    tags.add(node);
-                    return super.visitReturn(node, p);
-                }
-            }.scan(body, null);
+            if (doc.getBlockTags().stream().noneMatch(dt -> dt.getKind() == DocTree.Kind.RETURN)) {
+                //if there's no block @return,
+                //search for inline {@returns tag, and add it also as a block tag if present:
+                new DocTreeScanner<>() {
+                    @Override
+                    public Object visitReturn(ReturnTree node, Object p) {
+                        tags.add(node);
+                        return super.visitReturn(node, p);
+                    }
+                }.scan(body, null);
+            }
             AtomicBoolean inheritedDocNeeded = new AtomicBoolean(false);
             Map<Object, StringBuilder> inheritedDoc = null;
             Function<ExecutableElement, Map<Object, StringBuilder>> funct = method -> {
@@ -1458,7 +1461,7 @@ public class ElementJavadoc {
         if (html.startsWith("<p>")) {
             html = html.substring("<p>".length());
         }
-        html = html.replace("</p>", "");
+        html = html.replace("</p>", "").trim();
         List<DocTree> result = new ArrayList<>();
         String[] parts = html.split(Pattern.quote("" + REPLACEMENT));
 

@@ -22,6 +22,7 @@ import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.DocTree;
 import com.sun.source.doctree.DocTree.Kind;
 import com.sun.source.doctree.ParamTree;
+import com.sun.source.doctree.RawTextTree;
 import com.sun.source.doctree.ReferenceTree;
 import com.sun.source.tree.Scope;
 import com.sun.source.util.DocSourcePositions;
@@ -236,7 +237,13 @@ public class JavadocCompletionTask<T> extends UserTask {
         if (JavadocCompletionUtils.isBlockTag(tag)) {
             resolveBlockTag(tag, jdctx);
         } else {
-            boolean firstTag = !jdctx.comment.getFirstSentence().isEmpty() && jdctx.comment.getFirstSentence().get(0) == tag.getLeaf();
+            boolean firstTag = jdctx.comment
+                                    .getFirstSentence()
+                                    .stream()
+                                    .filter(dt -> dt.getKind() != Kind.MARKDOWN ||
+                                                  !((RawTextTree) dt).getContent().isBlank())
+                                    .findFirst()
+                                    .orElse(null) == tag.getLeaf();
             resolveInlineTag(tag, jdctx, firstTag);
         }
     }

@@ -103,6 +103,13 @@ public class OptionsDisplayerImpl {
     private static final int DELAY = 500;
     private boolean savingInProgress = false;
     private FileObject configFile;
+    /** Coalesces button updates triggered by config FS events. */
+    final RequestProcessor.Task updateButtonsTask = RP.create(new Runnable() {
+        @Override
+        public void run() {
+            updateButtonsOffEDT();
+        }
+    });
     
     public OptionsDisplayerImpl (boolean modal) {
         this.modal = modal;
@@ -302,9 +309,35 @@ public class OptionsDisplayerImpl {
     }
 
     /** Set visibility of Advanced Options button (AKA classic) according to
-     * existence of advanced options. */
+     * existence of advanced options. Must be called on the EDT. */
     private void updateButtons() {
-        applyButtonsVisibility(bClassic != null && advancedOptionsNotEmpty(), optionsExportNotEmpty());
+        assert SwingUtilities.isEventDispatchThread();
+        applyButtonsVisibility(advancedOptionsNotEmpty(), optionsExportNotEmpty());
+    }
+
+    /** Schedules a coalesced, asynchronous update of the Advanced Options,
+     * Export and Import buttons. Safe to call from any thread.
+     * <p>
+     * FS events are delivered on non-EDT threads (e.g. an editor settings
+     * storage flush holding its lock). Calling setVisible() there blocks on
+     * the AWT tree lock and deadlocks with the EDT reading preferences during
+     * editor layout. Scanning the config FS on the EDT instead would block the
+     * UI on every config change. So the scan runs on {@link #RP}, bursts of
+     * events are merged into one run, and only setVisible() runs on the EDT.
+     */
+    void scheduleUpdateButtons() {
+        updateButtonsTask.schedule(DELAY);
+    }
+
+    private void updateButtonsOffEDT() {
+        final boolean advancedOptionsNotEmpty = advancedOptionsNotEmpty();
+        final boolean optionsExportNotEmpty = optionsExportNotEmpty();
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                applyButtonsVisibility(advancedOptionsNotEmpty, optionsExportNotEmpty);
+            }
+        });
     }
 
     private void applyButtonsVisibility(boolean advancedOptionsNotEmpty, boolean optionsExportNotEmpty) {
@@ -621,32 +654,32 @@ public class OptionsDisplayerImpl {
 
         @Override
         public void fileRenamed(FileRenameEvent fe) {
-            updateButtons();
+            scheduleUpdateButtons();
         }
 
         @Override
         public void fileChanged(FileEvent fe) {
-            updateButtons();
+            scheduleUpdateButtons();
         }
 
         @Override
         public void fileFolderCreated(FileEvent fe) {
-            updateButtons();
+            scheduleUpdateButtons();
         }
 
         @Override
         public void fileDataCreated(FileEvent fe) {
-            updateButtons();
+            scheduleUpdateButtons();
         }
 
         @Override
         public void fileDeleted(FileEvent fe) {
-            updateButtons();
+            scheduleUpdateButtons();
         }
 
         @Override
         public void fileAttributeChanged(FileAttributeEvent fe) {
-            updateButtons();
+            scheduleUpdateButtons();
         }
     };
 }

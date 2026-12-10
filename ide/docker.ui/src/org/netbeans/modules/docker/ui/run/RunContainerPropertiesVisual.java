@@ -18,6 +18,7 @@
  */
 package org.netbeans.modules.docker.ui.run;
 
+import java.awt.Component;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.event.ChangeListener;
@@ -44,9 +45,7 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
     public RunContainerPropertiesVisual() {
         initComponents();
         volumesTable.setModel(volumesModel);
-        for (int i = 0; i < 4; i++) {
-            volumesModel.addRow(new VolumeMapping("", ""));
-        }
+        volumesModel.addRow(new VolumeMapping("", ""));
         volumesTable.setVisible(mountVolumesCheckBox.isSelected());
         nameTextField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -219,6 +218,11 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
             fireTableRowsInserted(mappings.size() - 1, mappings.size() - 1);
         }
 
+        public void removeRow(int row) {
+            mappings.remove(row);
+            fireTableRowsDeleted(row, row);
+        }
+
         public List<VolumeMapping> getMappings() {
             return new ArrayList<>(mappings);
         }
@@ -274,9 +278,19 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
 
         org.openide.awt.Mnemonics.setLocalizedText(addButton, org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.addButton.text")); // NOI18N
         addButton.setEnabled(false);
+        addButton.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                addButtonActionPerformed(evt);
+            }
+        });
 
         org.openide.awt.Mnemonics.setLocalizedText(deleteButton, org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.deleteButton.text")); // NOI18N
         deleteButton.setEnabled(false);
+        deleteButton.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                deleteButtonActionPerformed(evt);
+            }
+        });
 
         volumesTable.setEnabled(false);
         volumesTable.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
@@ -347,6 +361,38 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         addButton.setEnabled(selected);
         deleteButton.setEnabled(selected);
     }//GEN-LAST:event_mountVolumesCheckBoxStateChanged
+
+    private void addButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_addButtonActionPerformed
+        if (volumesTable.isEditing()) {
+            volumesTable.getCellEditor().stopCellEditing();
+        }
+        volumesModel.addRow(new VolumeMapping("", ""));
+        int row = volumesModel.getRowCount() - 1;
+        volumesTable.setRowSelectionInterval(row, row);
+        volumesTable.scrollRectToVisible(volumesTable.getCellRect(row, 0, true));
+        if (volumesTable.editCellAt(row, 0)) {
+            Component editor = volumesTable.getEditorComponent();
+            if (editor != null) {
+                editor.requestFocusInWindow();
+            }
+        }
+    }//GEN-LAST:event_addButtonActionPerformed
+
+    private void deleteButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_deleteButtonActionPerformed
+        if (volumesTable.isEditing()) {
+            volumesTable.getCellEditor().cancelCellEditing();
+        }
+        int selectedRow = volumesTable.getSelectedRow();
+        if (selectedRow < 0) {
+            return;
+        }
+        volumesModel.removeRow(selectedRow);
+        int rowCount = volumesModel.getRowCount();
+        if (rowCount > 0) {
+            int newSelectedRow = Math.min(selectedRow, rowCount - 1);
+            volumesTable.setRowSelectionInterval(newSelectedRow, newSelectedRow);
+        }
+    }//GEN-LAST:event_deleteButtonActionPerformed
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

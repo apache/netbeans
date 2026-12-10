@@ -47,6 +47,7 @@ import java.util.ListIterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -228,7 +229,7 @@ public final class GitUtils {
 
         if (FILENAME_GITIGNORE.equals(file.getName())) return false;
         if (checkSharability) {
-            int sharability = SharabilityQuery.getSharability(FileUtil.normalizeFile(file));
+            int sharability = sharabilityOf(file);
             if (sharability == SharabilityQuery.NOT_SHARABLE) {
                 if (GitModuleConfig.getDefault().getAutoIgnoreFiles()) {
                     ignoreNotSharableAncestor(topFile, file);
@@ -287,6 +288,19 @@ public final class GitUtils {
     // cached not sharable files and folders
     private static final Map<File, Set<String>> notSharable = Collections.synchronizedMap(new HashMap<File, Set<String>>(5));
 
+    /**
+     * Caches SharabilityQuery results per directory. A file's shareability equals its parent directory's.
+     * Expires after {@link #SHARABILITY_CACHE_TTL_MS}.
+     */
+    private static final Map<File, Integer> sharabilityByDir = new ConcurrentHashMap<>();
+
+    /**
+     * The per-directory shareability cache expires after this interval.
+     */
+    private static final long SHARABILITY_CACHE_TTL_MS = 120_000;
+
+    private static volatile long sharabilityCacheExpires = 0;
+
     public static String parseRemoteHeadFromFetch (String fetchRefSpec) {
         if (fetchRefSpec.startsWith("+")) { //NOI18N
             fetchRefSpec = fetchRefSpec.substring(1);
@@ -297,6 +311,26 @@ public final class GitUtils {
         } else {
             return null;
         }
+    }
+
+    private static int sharabilityOf(File file) {
+        long now = System.currentTimeMillis();
+        if (now > sharabilityCacheExpires) {
+            sharabilityByDir.clear();
+            sharabilityCacheExpires = now + SHARABILITY_CACHE_TTL_MS;
+        }
+        File dir = file.isDirectory() ? file : file.getParentFile();
+        if (dir != null) {
+            Integer sharability = sharabilityByDir.get(FileUtil.normalizeFile(dir));
+            if (sharability != null) {
+                return sharability;
+            }
+        }
+        int result = SharabilityQuery.getSharability(FileUtil.normalizeFile(file));
+        if (dir != null && result != SharabilityQuery.NOT_SHARABLE) {
+            sharabilityByDir.put(FileUtil.normalizeFile(dir), result);
+        }
+        return result;
     }
     
     private static void addNotSharable (File topFile, String ignoredPath) {

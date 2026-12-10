@@ -153,6 +153,16 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         return result;
     }
 
+    public void setVolumes(List<VolumeMapping> volumes) {
+        if (volumesTable.isEditing()) {
+            volumesTable.getCellEditor().cancelCellEditing();
+        }
+        volumesModel.setMappings(volumes);
+        if (volumesModel.getRowCount() == 0) {
+            volumesModel.addRow(new VolumeMapping("", ""));
+        }
+    }
+
     /**
      * Commits a cell edit in progress, so that {@link #getVolumes()} sees it.
      * Not done by {@code getVolumes()} itself: the resulting model change
@@ -245,6 +255,12 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
 
         public List<VolumeMapping> getMappings() {
             return new ArrayList<>(mappings);
+        }
+
+        public void setMappings(List<VolumeMapping> mappings) {
+            this.mappings.clear();
+            this.mappings.addAll(mappings);
+            fireTableDataChanged();
         }
     }
 

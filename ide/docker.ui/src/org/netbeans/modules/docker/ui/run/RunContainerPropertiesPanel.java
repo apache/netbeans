@@ -19,6 +19,7 @@
 package org.netbeans.modules.docker.ui.run;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -144,6 +145,11 @@ public class RunContainerPropertiesPanel implements WizardDescriptor.Panel<Wizar
         component.setPrivileged(privileged != null ? privileged : false);
         Boolean mountVolumes = (Boolean) wiz.getProperty(RunTagWizard.VOLUMES_PROPERTY);
         component.setMountVolumesSelected(mountVolumes != null ? mountVolumes : false);
+        @SuppressWarnings("unchecked")
+        List<VolumeMapping> volumes = (List<VolumeMapping>) wiz.getProperty(RunTagWizard.VOLUMES_TABLE_PROPERTY);
+        if (volumes != null) {
+            component.setVolumes(volumes);
+        }
         // XXX revalidate; is this bug?
         changeSupport.fireChange();
     }

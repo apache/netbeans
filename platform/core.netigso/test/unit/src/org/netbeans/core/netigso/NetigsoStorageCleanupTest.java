@@ -21,16 +21,67 @@ package org.netbeans.core.netigso;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.util.Properties;
 import org.netbeans.junit.NbTestCase;
+import org.openide.util.BaseUtilities;
 
 /**
- * The name of the Felix storage folder is kept in the netigso-bundles cache,
- * so that the next start uses the same folder.
+ * The Felix storage must be empty after the netigso-bundles cache is lost.
+ * If files stay in the old storage (for example jars that another JVM holds
+ * open on Windows), Felix reuses the stale bundleN folders and installs
+ * bundles with the wrong manifest.
  */
 public class NetigsoStorageCleanupTest extends NbTestCase {
+    private File cacheDir;
+
     public NetigsoStorageCleanupTest(String name) {
         super(name);
+    }
+
+    @Override
+    protected void setUp() throws Exception {
+        clearWorkDir();
+        cacheDir = new File(getWorkDir(), "cache");
+        cacheDir.mkdirs();
+    }
+
+    public void testCleanStorageDeletesAllStorageFolders() throws Exception {
+        touch(new File(cacheDir, "netigso/bundle1/bundle.info"));
+        touch(new File(cacheDir, "netigso-2/bundle1/version0.0/bundle.jar"));
+        File stampFile = touch(new File(cacheDir, "netigso-bundles"));
+        File otherFolder = touch(new File(cacheDir, "netigso-other/keep.txt")).getParentFile();
+
+        String storage = Netigso.cleanStorage(cacheDir);
+
+        assertEquals("netigso", storage);
+        assertFalse("old storage deleted", new File(cacheDir, "netigso").exists());
+        assertFalse("old numbered storage deleted", new File(cacheDir, "netigso-2").exists());
+        assertTrue("stamp file is not a storage folder", stampFile.isFile());
+        assertTrue("unrelated folder kept", otherFolder.isDirectory());
+    }
+
+    public void testCleanStorageSelectsNewFolderWhenFilesStay() throws Exception {
+        if (!BaseUtilities.isWindows()) {
+            log("Only Windows refuses to delete an open file");
+            return;
+        }
+        File jar = touch(new File(cacheDir, "netigso/bundle1/version0.0/bundle.jar"));
+        touch(new File(cacheDir, "netigso/bundle1/bundle.info"));
+        RandomAccessFile open = new RandomAccessFile(jar, "r");
+        String storage;
+        try {
+            storage = Netigso.cleanStorage(cacheDir);
+        } finally {
+            open.close();
+        }
+
+        assertEquals("netigso-1", storage);
+        assertFalse("new storage has no stale bundle folders", new File(cacheDir, "netigso-1").exists());
+        assertFalse("info deleted from old storage", new File(cacheDir, "netigso/bundle1/bundle.info").exists());
     }
 
     public void testStorageNameIsReadFromCacheProperties() {
@@ -59,5 +110,11 @@ public class NetigsoStorageCleanupTest extends NbTestCase {
         Properties p = new Properties();
         p.load(new ByteArrayInputStream(bytes.toByteArray()));
         assertEquals("netigso", p.getProperty(Netigso.STORAGE_KEY));
+    }
+
+    private static File touch(File f) throws IOException {
+        f.getParentFile().mkdirs();
+        new FileOutputStream(f).close();
+        return f;
     }
 }

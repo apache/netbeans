@@ -471,6 +471,39 @@ implements Cloneable, Stamps.Updater {
     }
 
     /**
+     * Deletes every Felix storage folder in the cache directory and selects
+     * the storage folder to use now. Felix must start on an empty storage:
+     * it reuses an existing bundleN folder for a new bundle id and then
+     * reads the stale jar in it. On Windows a file that another process holds
+     * open cannot be deleted, so a folder can stay. Then a new folder name
+     * is used.
+     *
+     * @param cacheDir the cache directory
+     * @return the name of a storage folder that does not exist
+     */
+    static String cleanStorage(File cacheDir) {
+        File[] old = cacheDir.listFiles();
+        if (old != null) {
+            for (File f : old) {
+                if (f.isDirectory() && isStorageName(f.getName())) {
+                    deleteRec(f);
+                }
+            }
+        }
+        for (int i = 0; ; i++) {
+            String name = i == 0 ? DEFAULT_STORAGE : DEFAULT_STORAGE + "-" + i; // NOI18N
+            if (!new File(cacheDir, name).exists()) {
+                if (i > 0) {
+                    LOG.log(Level.WARNING,
+                        "Cannot delete the OSGi bundle cache in {0}; is another instance using it? Using {1} instead.", // NOI18N
+                        new Object[] { new File(cacheDir, DEFAULT_STORAGE), name });
+                }
+                return name;
+            }
+        }
+    }
+
+    /**
      * Reads and removes the storage folder name from the netigso-bundles
      * cache properties.
      *
@@ -490,7 +523,7 @@ implements Cloneable, Stamps.Updater {
         return DEFAULT_STORAGE.equals(name) || name.matches(DEFAULT_STORAGE + "-[0-9]+"); // NOI18N
     }
 
-    private void deleteRec(File dir) {
+    private static void deleteRec(File dir) {
         File[] arr = dir.listFiles();
         if (arr != null) {
             for (File f : arr) {
@@ -657,13 +690,13 @@ implements Cloneable, Stamps.Updater {
         try {
             InputStream is = Stamps.getModulesJARs().asStream("netigso-bundles");
             if (is == null) {
-                File f;
+                File cacheDir;
                 try {
-                    f = getNetigsoCache();
+                    cacheDir = Places.getCacheDirectory();
                 } catch (IllegalStateException ex) {
                     return;
                 }
-                deleteRec(f);
+                storage = cleanStorage(cacheDir);
                 return;
             }
             Properties p = new Properties();

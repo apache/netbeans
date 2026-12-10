@@ -85,12 +85,17 @@ implements Cloneable, Stamps.Updater {
     static final Logger LOG = Logger.getLogger(Netigso.class.getName());
     private static final AtomicBoolean SELF_QUERY = new AtomicBoolean();
     private static final String[] EMPTY = {};
+    private static final String DEFAULT_STORAGE = "netigso"; // NOI18N
+    /** Key of the Felix storage folder name in the netigso-bundles cache. Not a valid code name base. */
+    static final String STORAGE_KEY = ".storage"; // NOI18N
 
     private Framework framework;
     private ClassLoader frameworkLoader;
     private NetigsoActivator activator;
     private Integer defaultStartLevel;
     private String defaultCoveredPkgs;
+    /** Name of the Felix storage folder in the cache directory. */
+    private volatile String storage = DEFAULT_STORAGE;
     
     @Override
     protected NetigsoFramework clone() {
@@ -462,7 +467,27 @@ implements Cloneable, Stamps.Updater {
 
     private File getNetigsoCache() throws IllegalStateException {
         // Explicitly specify the directory to use for caching bundles.
-        return Places.getCacheSubdirectory("netigso");
+        return Places.getCacheSubdirectory(storage);
+    }
+
+    /**
+     * Reads and removes the storage folder name from the netigso-bundles
+     * cache properties.
+     *
+     * @param p the cache properties
+     * @return the storage folder name, {@code netigso} if the cache has no
+     *   valid name (for example a cache written by an older version)
+     */
+    static String readStorageName(Properties p) {
+        Object name = p.remove(STORAGE_KEY);
+        if (name instanceof String && isStorageName((String) name)) {
+            return (String) name;
+        }
+        return DEFAULT_STORAGE;
+    }
+
+    private static boolean isStorageName(String name) {
+        return DEFAULT_STORAGE.equals(name) || name.matches(DEFAULT_STORAGE + "-[0-9]+"); // NOI18N
     }
 
     private void deleteRec(File dir) {
@@ -644,6 +669,7 @@ implements Cloneable, Stamps.Updater {
             Properties p = new Properties();
             p.load(is);
             is.close();
+            storage = readStorageName(p);
             for (Map.Entry<Object, Object> entry : p.entrySet()) {
                 String k = (String)entry.getKey();
                 String v = (String)entry.getValue();
@@ -668,6 +694,7 @@ implements Cloneable, Stamps.Updater {
             }
             p.setProperty(entry.getKey(), sb.toString());
         }
+        p.setProperty(STORAGE_KEY, storage);
 
         p.store(os, null);
     }

@@ -64,6 +64,29 @@ public class NetigsoStorageCleanupTest extends NbTestCase {
         assertTrue("unrelated folder kept", otherFolder.isDirectory());
     }
 
+    public void testCleanStorageDeletesFoldersLeftByEarlierRename() throws Exception {
+        touch(new File(cacheDir, "netigso.deleted/bundle1/bundle.info"));
+        touch(new File(cacheDir, "netigso-1.deleted/bundle1/bundle.info"));
+        File otherFolder = touch(new File(cacheDir, "other.deleted/keep.txt")).getParentFile();
+
+        String storage = Netigso.cleanStorage(cacheDir);
+
+        assertEquals("netigso", storage);
+        assertFalse("renamed storage deleted", new File(cacheDir, "netigso.deleted").exists());
+        assertFalse("renamed numbered storage deleted", new File(cacheDir, "netigso-1.deleted").exists());
+        assertTrue("unrelated folder kept", otherFolder.isDirectory());
+    }
+
+    public void testCleanStorageKeepsFolderThatCannotBeRenamed() throws Exception {
+        File info = touch(new File(cacheDir, "netigso/bundle1/bundle.info"));
+
+        String storage = Netigso.cleanStorage(cacheDir, (from, to) -> false);
+
+        assertEquals("netigso-1", storage);
+        assertTrue("folder in use is left whole", info.isFile());
+        assertFalse("new storage does not exist yet", new File(cacheDir, "netigso-1").exists());
+    }
+
     public void testCleanStorageSelectsNewFolderWhenFilesStay() throws Exception {
         if (!BaseUtilities.isWindows()) {
             log("Only Windows refuses to delete an open file");
@@ -81,7 +104,9 @@ public class NetigsoStorageCleanupTest extends NbTestCase {
 
         assertEquals("netigso-1", storage);
         assertFalse("new storage has no stale bundle folders", new File(cacheDir, "netigso-1").exists());
-        assertFalse("info deleted from old storage", new File(cacheDir, "netigso/bundle1/bundle.info").exists());
+        assertTrue("storage in use is left whole", new File(cacheDir, "netigso/bundle1/bundle.info").isFile());
+        assertTrue("open jar kept", jar.isFile());
+        assertFalse("no renamed folder left", new File(cacheDir, "netigso.deleted").exists());
     }
 
     public void testStorageNameIsReadFromCacheProperties() {

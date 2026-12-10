@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiPredicate;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
@@ -86,6 +87,8 @@ implements Cloneable, Stamps.Updater {
     private static final AtomicBoolean SELF_QUERY = new AtomicBoolean();
     private static final String[] EMPTY = {};
     private static final String DEFAULT_STORAGE = "netigso"; // NOI18N
+    /** Suffix of a storage folder that was renamed so it can be deleted. */
+    private static final String DELETED_SUFFIX = ".deleted"; // NOI18N
     /** Key of the Felix storage folder name in the netigso-bundles cache. Not a valid code name base. */
     static final String STORAGE_KEY = ".storage"; // NOI18N
 
@@ -482,14 +485,19 @@ implements Cloneable, Stamps.Updater {
      * @return the name of a storage folder that does not exist
      */
     static String cleanStorage(File cacheDir) {
-        File[] old = cacheDir.listFiles();
-        if (old != null) {
-            for (File f : old) {
-                if (f.isDirectory() && isStorageName(f.getName())) {
-                    deleteRec(f);
-                }
-            }
-        }
+        return cleanStorage(cacheDir, File::renameTo);
+    }
+
+    /**
+     * Same as {@link #cleanStorage(File)}, with the operation that renames
+     * a folder before it is deleted.
+     *
+     * @param cacheDir the cache directory
+     * @param rename renames a folder, returns {@code false} on failure
+     * @return the name of a storage folder that does not exist
+     */
+    static String cleanStorage(File cacheDir, BiPredicate<File, File> rename) {
+        deleteStorages(cacheDir, rename);
         for (int i = 0; ; i++) {
             String name = i == 0 ? DEFAULT_STORAGE : DEFAULT_STORAGE + "-" + i; // NOI18N
             if (!new File(cacheDir, name).exists()) {
@@ -499,6 +507,44 @@ implements Cloneable, Stamps.Updater {
                         new Object[] { new File(cacheDir, DEFAULT_STORAGE), name });
                 }
                 return name;
+            }
+        }
+    }
+
+    /**
+     * Deletes the Felix storage folders in the cache directory.
+     * A folder is first renamed and only then deleted. On Windows the rename
+     * fails while another process holds a file in the folder open, so a
+     * storage that another instance uses is left whole: deleting it file by
+     * file would remove the files that are not open and corrupt that storage.
+     *
+     * @param cacheDir the cache directory
+     * @param rename renames a folder, returns {@code false} on failure
+     */
+    static void deleteStorages(File cacheDir, BiPredicate<File, File> rename) {
+        File[] old = cacheDir.listFiles();
+        if (old == null) {
+            return;
+        }
+        for (File f : old) {
+            if (!f.isDirectory()) {
+                continue;
+            }
+            String name = f.getName();
+            if (name.endsWith(DELETED_SUFFIX)
+                    && isStorageName(name.substring(0, name.length() - DELETED_SUFFIX.length()))) {
+                // left by an earlier run that could not finish the delete
+                deleteRec(f);
+            } else if (isStorageName(name)) {
+                File trash = new File(cacheDir, name + DELETED_SUFFIX);
+                if (trash.exists()) {
+                    deleteRec(trash);
+                }
+                if (rename.test(f, trash)) {
+                    deleteRec(trash);
+                } else {
+                    LOG.log(Level.FINE, "Cannot rename {0}; it may be in use", f); // NOI18N
+                }
             }
         }
     }

@@ -304,10 +304,13 @@ public class OptionsDisplayerImpl {
     /** Set visibility of Advanced Options button (AKA classic) according to
      * existence of advanced options. */
     private void updateButtons() {
-        if(bClassic != null) {
-            bClassic.setVisible(advancedOptionsNotEmpty());
+        applyButtonsVisibility(bClassic != null && advancedOptionsNotEmpty(), optionsExportNotEmpty());
+    }
+
+    private void applyButtonsVisibility(boolean advancedOptionsNotEmpty, boolean optionsExportNotEmpty) {
+        if (bClassic != null) {
+            bClassic.setVisible(advancedOptionsNotEmpty);
         }
-        boolean optionsExportNotEmpty = optionsExportNotEmpty();
         if (btnExport != null) {
             btnExport.setVisible(optionsExportNotEmpty);
         }

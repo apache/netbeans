@@ -1007,7 +1007,7 @@ public class ElementJavadoc {
                     ret.put(null, inhBody);
                 }
             } else {
-                ret.put(null, inlineTags(body, path, doc, info.getDocTrees(), inheritedDoc != null ? inheritedDoc.get(null) : null));
+                ret.put(null, inlineTags(body, path, doc, info.getDocTrees(), null, inheritedDoc));
             }
             StringBuilder sb;
             for (DocTree tag : tags) {
@@ -1024,7 +1024,7 @@ public class ElementJavadoc {
                             List<? extends DocTree> desc = paramTag.getDescription();
                             if (!desc.isEmpty()) {
                                 sb.append(" - "); //NOI18N
-                                sb.append(inlineTags(desc, path, doc, info.getDocTrees(), null));
+                                sb.append(inlineTags(desc, path, doc, info.getDocTrees(), null, null));
                             }
                             sb.append("<br>"); //NOI18N                                    
                         } else {
@@ -1037,7 +1037,7 @@ public class ElementJavadoc {
                                         sb = new StringBuilder();
                                         ret.put(idx, sb);
                                     }
-                                    sb.append(inlineTags(desc, path, doc, info.getDocTrees(), inheritedDoc != null ? inheritedDoc.get(idx) : null));
+                                    sb.append(inlineTags(desc, path, doc, info.getDocTrees(), idx, inheritedDoc));
                                 }
                             }
                         }
@@ -1053,7 +1053,7 @@ public class ElementJavadoc {
                                     sb = new StringBuilder();
                                     ret.put(e, sb);
                                 }
-                                sb.append(inlineTags(desc, path, doc, info.getDocTrees(), inheritedDoc != null ? inheritedDoc.get(e) : null));
+                                sb.append(inlineTags(desc, path, doc, info.getDocTrees(), e, inheritedDoc));
                             }
                         }
                         break;
@@ -1063,7 +1063,7 @@ public class ElementJavadoc {
                             sb = new StringBuilder();
                             ret.put(DocTree.Kind.RETURN, sb);
                         }
-                        sb.append(inlineTags(((ReturnTree)tag).getDescription(), path, doc, info.getDocTrees(), inheritedDoc != null ? inheritedDoc.get(DocTree.Kind.RETURN) : null));
+                        sb.append(inlineTags(((ReturnTree)tag).getDescription(), path, doc, info.getDocTrees(), DocTree.Kind.RETURN, inheritedDoc));
                         break;
                     case SEE:
                         sb = ret.get(DocTree.Kind.SEE);
@@ -1075,7 +1075,7 @@ public class ElementJavadoc {
                         if (sb.length() > 0) {
                             sb.append(", "); //NOI18N
                         }
-                        sb.append(inlineTags(seeTag.getReference(), path, doc, info.getDocTrees(), null));
+                        sb.append(inlineTags(seeTag.getReference(), path, doc, info.getDocTrees(), null, null));
                         break;
                     case SINCE:
                         sb = ret.get(DocTree.Kind.SINCE);
@@ -1083,7 +1083,7 @@ public class ElementJavadoc {
                             sb = new StringBuilder();
                             ret.put(DocTree.Kind.SINCE, sb);
                         }
-                        sb.append(inlineTags(((SinceTree)tag).getBody(), path, doc, info.getDocTrees(), null));
+                        sb.append(inlineTags(((SinceTree)tag).getBody(), path, doc, info.getDocTrees(), null, null));
                         break;
                     case DEPRECATED:
                         sb = ret.get(DocTree.Kind.DEPRECATED);
@@ -1091,7 +1091,7 @@ public class ElementJavadoc {
                             sb = new StringBuilder();
                             ret.put(DocTree.Kind.DEPRECATED, sb);
                         }
-                        sb.append(inlineTags(((DeprecatedTree)tag).getBody(), path, doc, info.getDocTrees(), null));
+                        sb.append(inlineTags(((DeprecatedTree)tag).getBody(), path, doc, info.getDocTrees(), null, null));
                         break;
                     case UNKNOWN_BLOCK_TAG:
                         UnknownBlockTagTree unTag = (UnknownBlockTagTree)tag;
@@ -1102,7 +1102,7 @@ public class ElementJavadoc {
                                     sb = new StringBuilder();
                                     ret.put(APINOTE_TAG, sb);
                                 }
-                                sb.append(inlineTags(unTag.getContent(), path, doc, info.getDocTrees(), null));
+                                sb.append(inlineTags(unTag.getContent(), path, doc, info.getDocTrees(), null, null));
                                 break;
                             case IMPLSPEC_TAG:
                                 sb = ret.get(IMPLSPEC_TAG);
@@ -1110,7 +1110,7 @@ public class ElementJavadoc {
                                     sb = new StringBuilder();
                                     ret.put(IMPLSPEC_TAG, sb);
                                 }
-                                sb.append(inlineTags(unTag.getContent(), path, doc, info.getDocTrees(), null));
+                                sb.append(inlineTags(unTag.getContent(), path, doc, info.getDocTrees(), null, null));
                                 break;
                             case IMPLNOTE_TAG:
                                 sb = ret.get(IMPLNOTE_TAG);
@@ -1118,7 +1118,7 @@ public class ElementJavadoc {
                                     sb = new StringBuilder();
                                     ret.put(IMPLNOTE_TAG, sb);
                                 }
-                                sb.append(inlineTags(unTag.getContent(), path, doc, info.getDocTrees(), null));
+                                sb.append(inlineTags(unTag.getContent(), path, doc, info.getDocTrees(), null, null));
                                 break;
                         }
                         break;
@@ -1285,7 +1285,7 @@ public class ElementJavadoc {
         return NbBundle.getMessage(ElementJavadoc.class, "javadoc_content_not_found"); //NOI18N
     }
 
-    private StringBuilder inlineTags(List<? extends DocTree> tags, TreePath docPath, DocCommentTree doc, DocTrees trees, CharSequence inherited) {
+    private StringBuilder inlineTags(List<? extends DocTree> tags, TreePath docPath, DocCommentTree doc, DocTrees trees, Object inheritDocTag, Map<Object, StringBuilder> inheritedDoc) {
         StringBuilder sb = new StringBuilder();
         Integer snippetCount=0;
         for (DocTree tag : resolveMarkdown(trees, tags)) {
@@ -1334,14 +1334,14 @@ public class ElementJavadoc {
                     }
                     break;
                 case INHERIT_DOC:
-                    if (inherited != null) {
+                    if (inheritedDoc != null && inheritedDoc.get(inheritDocTag) instanceof CharSequence inherited) {
                         sb.append(inherited);
                     }
                     break;
                 case START_ELEMENT:
                     StartElementTree startTag = (StartElementTree)tag;
                     List<? extends DocTree> attrs = startTag.getAttributes();
-                    sb.append('<').append(startTag.getName()).append(attrs.isEmpty() ? "" : " ").append(inlineTags(attrs, docPath, doc, trees, null)).append(startTag.isSelfClosing() ? "/>" : ">"); //NOI18N
+                    sb.append('<').append(startTag.getName()).append(attrs.isEmpty() ? "" : " ").append(inlineTags(attrs, docPath, doc, trees, inheritDocTag, inheritedDoc)).append(startTag.isSelfClosing() ? "/>" : ">"); //NOI18N
                     break;
                 case END_ELEMENT:
                     EndElementTree endTag = (EndElementTree)tag;
@@ -1368,7 +1368,7 @@ public class ElementJavadoc {
                             throw new AssertionError();
                     }
                     if (quote != null) {
-                        sb.append("=").append(quote).append(inlineTags(attrTag.getValue(), docPath, doc, trees, null)).append(quote); //NOI18N
+                        sb.append("=").append(quote).append(inlineTags(attrTag.getValue(), docPath, doc, trees, inheritDocTag, inheritedDoc)).append(quote); //NOI18N
                     }
                     break;
                 case DOC_ROOT:
@@ -1391,7 +1391,7 @@ public class ElementJavadoc {
                 case SUMMARY:
                     SummaryTree summaryTag = (SummaryTree)tag;
                     List<? extends DocTree> summary = summaryTag.getSummary();
-                    sb.append(inlineTags(summary, docPath, doc, trees, null));
+                    sb.append(inlineTags(summary, docPath, doc, trees, inheritDocTag, inheritedDoc));
                     break;
                 case SYSTEM_PROPERTY:
                     SystemPropertyTree systemPropTag = (SystemPropertyTree) tag;
@@ -1404,8 +1404,14 @@ public class ElementJavadoc {
                 case RETURN:
                     ReturnTree returnTag = (ReturnTree)tag;
                     List<? extends DocTree> description = returnTag.getDescription();
-                    CharSequence renderedDescription = inlineTags(description, docPath, doc, trees, null);
-                    sb.append(NbBundle.getMessage(ElementJavadoc.class, "JCD-returns-inline", renderedDescription));
+                    CharSequence renderedDescription = inlineTags(description, docPath, doc, trees, DocTree.Kind.RETURN, inheritedDoc);
+                    String key;
+                    if (renderedDescription.isEmpty() || renderedDescription.charAt(renderedDescription.length() - 1) == '.') {
+                        key = "JCD-returns-inline";
+                    } else {
+                        key = "JCD-returns-inline-with-dot";
+                    }
+                    sb.append(NbBundle.getMessage(ElementJavadoc.class, key, renderedDescription));
                     break;
                 default:
                     sb.append("<code>"); //NOI18N
@@ -1989,9 +1995,9 @@ public class ElementJavadoc {
         }
         Element element = trees.getElement(DocTreePath.getPath(docPath, doc, ref));        
         if (element != null) {
-            createLink(sb, element, label == null || label.isEmpty() ? sig : inlineTags(label, docPath, doc, trees, null)); //NOI18N
+            createLink(sb, element, label == null || label.isEmpty() ? sig : inlineTags(label, docPath, doc, trees, null, null)); //NOI18N
         } else {
-            sb.append(label == null || label.isEmpty() ? sig : inlineTags(label, docPath, doc, trees, null));
+            sb.append(label == null || label.isEmpty() ? sig : inlineTags(label, docPath, doc, trees, null, null));
         }
     }
 

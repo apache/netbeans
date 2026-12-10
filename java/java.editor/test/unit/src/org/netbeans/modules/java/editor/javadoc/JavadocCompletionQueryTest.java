@@ -859,6 +859,21 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
         performCompletionTest(code, "@return:");
     }
 
+    public void testFullReturnInlineTag() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{@return|
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@return:");
+    }
+
     private static String stripHTML(String from) {
         StringBuilder result = new StringBuilder();
         boolean inHTMLTag = false;

@@ -151,9 +151,9 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
 
     private static final class VolumesModel extends AbstractTableModel {
 
-        private static final int CONTAINER_PATH_COLUMN = 0;
+        private static final int HOST_PATH_COLUMN = 0;
 
-        private static final int HOST_PATH_COLUMN = 1;
+        private static final int CONTAINER_PATH_COLUMN = 1;
 
         private final List<VolumeMapping> mappings = new ArrayList<>();
 

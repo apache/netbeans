@@ -67,7 +67,7 @@ public class DirectoryGroup extends Group {
 
     @Override
     protected void findProjects(Set<Project> projects, ProgressHandle h, int start, int end) {
-        assert !SwingUtilities.isEventDispatchThread(); 
+        assert !SwingUtilities.isEventDispatchThread();
         String dir = prefs().get(KEY_PATH, null);
         FileObject fo = null;
         try {
@@ -111,6 +111,11 @@ public class DirectoryGroup extends Group {
         return new DirectoryGroupEditPanel(this);
     }
 
+    @Override
+    boolean isSubprojects() {
+        return true;
+    }
+
     private void processFolderChildren(FileObject fo, Set<Project> projects, ProgressHandle h, Counter counter, boolean checkShare) throws IllegalArgumentException {
         Enumeration<? extends FileObject> e = fo.getFolders(false);
         while (e.hasMoreElements()) {
@@ -129,10 +134,11 @@ public class DirectoryGroup extends Group {
                     if (h != null) {
                         h.progress(progressMessage(p), Math.min(++counter.start, counter.end));
                     }
+                    continue;
                 }
                 checkShare = share != SharabilityQuery.Sharability.SHARABLE;
                 // don't need to check the sharability if the current folder is marked as recursively sharable
-                
+
                 processFolderChildren(em, projects, h, counter, checkShare);
             } catch (IOException x) {
                 Exceptions.printStackTrace(x);

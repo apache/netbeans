@@ -56,6 +56,7 @@ import org.netbeans.modules.project.ui.OpenProjectList;
 import org.netbeans.modules.project.ui.OpenProjectListSettings;
 import org.netbeans.modules.project.ui.ProjectTab;
 import org.netbeans.modules.project.ui.ProjectUtilities;
+import org.netbeans.modules.project.ui.SubprojectsResolver;
 import static org.netbeans.modules.project.ui.groups.Bundle.*;
 import org.openide.cookies.CloseCookie;
 import org.openide.filesystems.FileObject;
@@ -471,10 +472,17 @@ public abstract class Group {
     }
 
     /**
-     * The projects (currently) contained in the group.
+     * The projects (currently) contained in the group. This includes all specified
+     * projects as well as <em>required projects</em> when {@link #isSubprojects()}
+     * of the group is on.
      */
-    public Set<Project> getProjects() {
-        return getProjects(null, 0, 0);
+    public final Set<Project> getProjects() {
+        Set<Project> core = getProjects(null, 0, 0);
+        if (isSubprojects()) {
+            var resolver = new SubprojectsResolver();
+            core = resolver.getSubprojectsClosure(core, null, true, null, 0, 0);
+        }
+        return core;
     }
 
     private Set<Project> getProjects(ProgressHandle h, int start, int end) {
@@ -578,7 +586,10 @@ public abstract class Group {
                 oldOpen.add(real != null ? real : open);
             }
 
+            long then = System.currentTimeMillis();
             Set<Project> newOpen = g != null ? g.getProjects(h, 10, 100) : Collections.emptySet();
+            long now = System.currentTimeMillis();
+            LOG.log(Level.FINE, "Found {0} projects of group {1} in {2} ms", new Object[] { newOpen.size(), g, now - then });
             final Set<Project> toClose = new HashSet<Project>(oldOpen);
             toClose.removeAll(newOpen);
             final Set<Project> toOpen = new HashSet<Project>(newOpen);
@@ -591,12 +602,14 @@ public abstract class Group {
             IndexingBridge.Lock lock = IndexingBridge.getDefault().protectedMode();
             try {
                 h.progress(Group_progress_closing(toClose.size()), 110);
+                Project[] arrClose = toClose.toArray(new Project[0]);
                 //close and remember the last opened files in the old group
-                opl.close(toClose.toArray(new Project[0]), false, oldGroupName);
+                opl.close(arrClose, false, oldGroupName);
                 h.switchToIndeterminate();
                 h.progress(Group_progress_opening(toOpen.size()));
                 //open the projects with current group
-                opl.open(toOpen.toArray(new Project[0]), false, false, h, null);
+                Project[] arrOpen = toOpen.toArray(new Project[0]);
+                opl.open(arrOpen, false, g != null && g.isSubprojects(), h, null);
                 
                 if(!isNewGroup) {
                     //for old and new group project intersection, save the old files list,
@@ -753,4 +766,6 @@ public abstract class Group {
           listener.propertyChange(new PropertyChangeEvent(object, property, oldValue, newValue));
         }
     }
+
+    abstract boolean isSubprojects();
 }

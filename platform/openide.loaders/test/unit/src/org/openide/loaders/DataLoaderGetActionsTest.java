@@ -246,7 +246,7 @@ public class DataLoaderGetActionsTest extends NbTestCase {
         
         assertEquals("file disappeared", 0, test.getChildren ().length);
         
-        assertEquals ("Loader deserialized", obj.getLoader (), m.get ());
+        assertEquals ("Loader deserialized", obj.getLoader (), m.get(DataLoader.class));
         assertEquals("Still no actions", 0, node.getActions(false).length);
         
         obj.getLoader ().removePropertyChangeListener (pcl);

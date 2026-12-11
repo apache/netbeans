@@ -324,8 +324,7 @@ public class ExplorerPanelTest extends NbTestCase {
         assertEquals ("The selected node is Filesystems root.", panel.getExplorerManager ().getSelectedNodes ()[0], root);
         
         NbMarshalledObject mar = new NbMarshalledObject (panel);
-        Object obj = mar.get ();
-        ExplorerPanel deserializedPanel = (ExplorerPanel) obj;
+        ExplorerPanel deserializedPanel = mar.get(ExplorerPanel.class);
         
         assertNotNull ("Deserialized panel is not null.", deserializedPanel);
         

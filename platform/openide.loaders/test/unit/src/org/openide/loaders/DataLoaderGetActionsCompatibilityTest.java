@@ -130,7 +130,7 @@ public class DataLoaderGetActionsCompatibilityTest extends NbTestCase {
         pcl.assertEvent (2, "actions");
         assertEquals("No actions after setting empty array", 0, node.getActions(false).length);
         
-        assertEquals ("Loader deserialized", obj.getLoader (), m.get ());
+        assertEquals ("Loader deserialized", obj.getLoader (), m.get(DataLoader.class));
         res = node.getActions(false);
         assertEquals("One action", 1, res.length);
         assertEquals (

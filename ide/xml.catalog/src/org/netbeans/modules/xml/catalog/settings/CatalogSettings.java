@@ -316,23 +316,20 @@ public final class CatalogSettings implements Externalizable {
             String catalogClass = (String) in.readObject();  //IN class name
             NbMarshalledObject marshaled = (NbMarshalledObject) in.readObject(); //IN marshalled object
             try {
-                Object unmarshaled = marshaled.get();
-                if (unmarshaled instanceof CatalogReader) {
-                    CatalogReader catalogObject = (CatalogReader) unmarshaled;
-                    if (! mountedCatalogs.contains(catalogObject)) {
-                        mountedCatalogs.add(catalogObject);
+                CatalogReader catalogObject = marshaled.get(CatalogReader.class);
+                if (catalogObject != null && !mountedCatalogs.contains(catalogObject)) {
+                    mountedCatalogs.add(catalogObject);
 
-                        // add listener to the catalog
-                        try {
-                            catalogObject.addCatalogListener(catalogListener);
-                        } catch (UnsupportedOperationException ex) {
-                            // ignore it, we just can not listen at it and save it on change
-                            // it is fully OK until the catalog instance supports data source
-                            // change
-                        }
-
-                        addPropertyChangeListener(catalogObject, catalogListener);
+                    // add listener to the catalog
+                    try {
+                        catalogObject.addCatalogListener(catalogListener);
+                    } catch (UnsupportedOperationException ex) {
+                        // ignore it, we just can not listen at it and save it on change
+                        // it is fully OK until the catalog instance supports data source
+                        // change
                     }
+
+                    addPropertyChangeListener(catalogObject, catalogListener);
                 }
             } catch (ClassNotFoundException | IOException | RuntimeException ex) {
                 //ignore probably missing provider class

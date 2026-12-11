@@ -89,7 +89,7 @@ public class MultiViewEditorElementTest extends NbTestCase {
         assertEquals("ten", Integer.valueOf(10), mvee.getLookup().lookup(Integer.class));
         
         NbMarshalledObject mar = new NbMarshalledObject(mvee);
-        MultiViewEditorElement deser = (MultiViewEditorElement)mar.get();
+        MultiViewEditorElement deser = mar.get(MultiViewEditorElement.class);
         
         assertEquals("ten", Integer.valueOf(10), deser.getLookup().lookup(Integer.class));
         assertEquals("ces", ces, deser.getLookup().lookup(CloneableEditorSupport.class));

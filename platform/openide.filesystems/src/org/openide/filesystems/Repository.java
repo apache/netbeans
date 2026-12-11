@@ -740,7 +740,7 @@ public class Repository implements Serializable {
             } else {
                 try {
                     NbMarshalledObject mar = (NbMarshalledObject) obj;
-                    fs = (FileSystem) mar.get();
+                    fs = mar.get(FileSystem.class);
                 } catch (IOException ex) {
                     ExternalUtil.exception(ex);
                     fs = null;

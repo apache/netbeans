@@ -19,20 +19,26 @@
 
 package org.openide.loaders;
 
-import javax.swing.SwingUtilities;
-import org.openide.filesystems.*;
-import org.openide.loaders.*;
-import java.beans.*;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.util.logging.Level;
-import org.netbeans.junit.*;
+import javax.swing.SwingUtilities;
+import org.netbeans.junit.Log;
+import org.netbeans.junit.NbTestCase;
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileSystem;
+import org.openide.filesystems.FileUtil;
+import org.openide.filesystems.LocalFileSystem;
+import org.openide.filesystems.Repository;
 import org.openide.nodes.Node;
+import org.openide.util.Lookup;
+import org.openide.util.io.NbMarshalledObject;
 
 /*
  * This class tests the basic functionality of standard DataObjects - Instance,
  * Settings, Default, Folder and Shadow.
  * @author js104452
  */
-import org.openide.util.Lookup;
 public class BasicDataObjectTest extends NbTestCase {
 
     /** Creates new BasicDataObjectTest */
@@ -311,13 +317,14 @@ public class BasicDataObjectTest extends NbTestCase {
     }
 
     private void doSerTest (DataObject obj) throws Exception {
-        org.openide.util.io.NbMarshalledObject mar = new org.openide.util.io.NbMarshalledObject (obj);
-        
-        assertSame ("If my object exists, deserialization returns the same", obj, mar.get ());
+        NbMarshalledObject mar = new NbMarshalledObject(obj);
+
+        DataObject twin = mar.get (DataObject.class);
+        assertSame ("If my object exists, deserialization returns the same", obj, twin);
         obj.delete ();
         
         try {
-            mar.get ();
+            mar.get(DataObject.class);
             fail ("Deserialization is supposed to fire an exception");
         } catch (java.io.FileNotFoundException ex) {
             // ok

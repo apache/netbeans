@@ -305,7 +305,7 @@ public class DataEditorSupportTest extends NbTestCase {
         
         expectedSize = size;
         
-        ed = (CloneableEditor)marshall.get ();
+        ed = marshall.get(CloneableEditor.class);
         
         DataObject newObj = DataObject.find (fileObject);
         

@@ -495,7 +495,8 @@ final class XMLMapAttr implements Map {
 
             while (o instanceof NbMarshalledObject) {
                 try {
-                    o = ((NbMarshalledObject) o).get();
+                    // reading any object from the marshalled stream
+                    o = ((NbMarshalledObject) o).get(Object.class);
                 } catch (IOException e) {
                     ExternalUtil.exception(e);
 

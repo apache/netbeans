@@ -82,7 +82,7 @@ public class ExplorerActionsTest extends NbTestCase {
         setupExplorerManager (panel.getExplorerManager());
         
         NbMarshalledObject mar = new NbMarshalledObject (panel);
-        Object obj = mar.get ();
+        Object obj = mar.get(ExplorerPanel.class);
         EP deserializedPanel = (EP) obj;
         
         // activate the actions

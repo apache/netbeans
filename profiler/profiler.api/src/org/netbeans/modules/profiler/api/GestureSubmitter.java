@@ -223,7 +223,7 @@ public class GestureSubmitter {
 //    }
 
     private static void logUsage(String startType, List<Object> params) {
-        LogRecord record = new LogRecord(Level.INFO, "USG_PROFILER_" + startType); // NOI18N
+        LogRecord record = new LogRecord(Level.FINE, "USG_PROFILER_" + startType); // NOI18N
         record.setResourceBundle(NbBundle.getBundle(GestureSubmitter.class));
         record.setResourceBundleName(GestureSubmitter.class.getPackage().getName() + ".Bundle"); // NOI18N
         record.setLoggerName(USG_LOGGER.getName());

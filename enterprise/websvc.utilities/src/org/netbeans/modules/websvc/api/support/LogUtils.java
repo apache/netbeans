@@ -51,7 +51,7 @@ public class LogUtils {
 
     private static void log(String message, Object[] params) {
         Parameters.notNull("params", params); // NOI18N
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setLoggerName(USG_LOGGER_WEBSVC.getName());
         logRecord.setResourceBundle(NbBundle.getBundle(LogUtils.class));
         logRecord.setResourceBundleName(LogUtils.class.getPackage().getName() + ".Bundle"); // NOI18N

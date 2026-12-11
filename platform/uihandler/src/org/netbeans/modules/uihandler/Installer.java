@@ -548,7 +548,7 @@ public class Installer extends ModuleInstall implements Runnable {
         if (buildInfo != null) {
             params.addAll(buildInfo);
         }
-        userData = new LogRecord(Level.INFO, "USG_SYSTEM_CONFIG");
+        userData = new LogRecord(Level.FINE, "USG_SYSTEM_CONFIG");
         userData.setParameters(params.toArray());
         userData.setLoggerName(logger.getName());
         return userData;
@@ -683,14 +683,14 @@ public class Installer extends ModuleInstall implements Runnable {
             }
         }
         if (!enabled.isEmpty()) {
-            LogRecord rec = new LogRecord(Level.INFO, "USG_ENABLED_MODULES");
+            LogRecord rec = new LogRecord(Level.FINE, "USG_ENABLED_MODULES");
             String[] enabledNames = EnabledModulesCollector.getModuleNames(enabled);
             rec.setParameters(enabledNames);
             rec.setLoggerName(logger.getName());
             enabledRec.add(rec);
         }
         if (!disabled.isEmpty()) {
-            LogRecord rec = new LogRecord(Level.INFO, "USG_DISABLED_MODULES");
+            LogRecord rec = new LogRecord(Level.FINE, "USG_DISABLED_MODULES");
             String[] disabledNames = EnabledModulesCollector.getModuleNames(disabled);
             rec.setParameters(disabledNames);
             rec.setLoggerName(logger.getName());

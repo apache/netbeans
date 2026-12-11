@@ -85,7 +85,7 @@ public class Utils {
         Parameters.notNull("message", message);
         Parameters.notNull("bundle", bundle);
 
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setLoggerName(UI_LOGGER.getName());
         logRecord.setResourceBundle(bundle);
         if (params != null) {
@@ -104,7 +104,7 @@ public class Utils {
     public static void logUsage(Class srcClass, String message, Object[] params) {
         Parameters.notNull("message", message);
 
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setLoggerName(USG_LOGGER.getName());
         logRecord.setResourceBundle(NbBundle.getBundle(srcClass));
         logRecord.setResourceBundleName(srcClass.getPackage().getName() + ".Bundle"); // NOI18N

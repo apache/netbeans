@@ -39,7 +39,7 @@ class GestureSubmitter {
     //~ Methods ------------------------------------------------------------------------------------------------------------------
 
     static void logDebugStart(Session s, List<DebuggerEngine> engines) {
-        LogRecord record = new LogRecord(Level.INFO, "USG_DEBUG_SESSION_START"); // NOI18N
+        LogRecord record = new LogRecord(Level.FINE, "USG_DEBUG_SESSION_START"); // NOI18N
         record.setResourceBundle(NbBundle.getBundle(GestureSubmitter.class));
         record.setResourceBundleName(GestureSubmitter.class.getPackage().getName() + ".Bundle"); // NOI18N
         record.setLoggerName(USG_LOGGER.getName());

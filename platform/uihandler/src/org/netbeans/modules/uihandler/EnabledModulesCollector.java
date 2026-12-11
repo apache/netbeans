@@ -67,7 +67,7 @@ public class EnabledModulesCollector implements Deactivated {
         newDisabled.removeAll(previouslyDisabled);
         
         if (!newEnabled.isEmpty()) {
-            LogRecord rec = new LogRecord(Level.CONFIG, "UI_ENABLED_MODULES");
+            LogRecord rec = new LogRecord(Level.FINE, "UI_ENABLED_MODULES");
             String[] enabledNames = getModuleNames(newEnabled);
             rec.setParameters(enabledNames);
             rec.setLoggerName(uiLogger.getName());
@@ -76,7 +76,7 @@ public class EnabledModulesCollector implements Deactivated {
             uiLogger.log(rec);
         }
         if (!newDisabled.isEmpty()) {
-            LogRecord rec = new LogRecord(Level.CONFIG, "UI_DISABLED_MODULES");
+            LogRecord rec = new LogRecord(Level.FINE, "UI_DISABLED_MODULES");
             String[] disabledNames = getModuleNames(newDisabled);
             rec.setParameters(disabledNames);
             rec.setLoggerName(uiLogger.getName());
@@ -121,14 +121,14 @@ public class EnabledModulesCollector implements Deactivated {
     }
     
     static LogRecord getClusterList (Logger logger) {
-        LogRecord rec = new LogRecord(Level.INFO, "USG_INSTALLED_CLUSTERS");
+        LogRecord rec = new LogRecord(Level.FINE, "USG_INSTALLED_CLUSTERS");
         rec.setParameters(getClusterNames().toArray());
         rec.setLoggerName(logger.getName());
         return rec;
     }
     
     static LogRecord getUserInstalledModules(Logger logger) {
-        LogRecord rec = new LogRecord(Level.INFO, "USG_USER_INSTALLED_MODULES");
+        LogRecord rec = new LogRecord(Level.FINE, "USG_USER_INSTALLED_MODULES");
         Set<String> clusterNames = new HashSet<String>(getClusterNames());
         clusterNames.add("platform");                                           // NOI18N
         List<ModuleInfo> userInstalledModules = new ArrayList<ModuleInfo>();

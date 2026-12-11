@@ -63,7 +63,7 @@ public final class UsageLogging {
     }
 
     private static LogRecord createLogRecord(ResourceBundle bundle, String message, Object... params) {
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setResourceBundle(bundle);
         if (params != null) {
             logRecord.setParameters(params);

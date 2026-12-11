@@ -95,6 +95,9 @@ class IntroduceClass {
         if (returnType == null || !scanner.hasReturns()) {
             TypeMirror type = scanner.getReturnTypeMirror();
             if (type == null) {
+                type = info.getTrees().getTypeMirror(block);
+            }
+            if (type == null) {
                 Element lastStatementElement;
                 if (lastStatement != null && (lastStatementElement = getElement(info, new TreePath(treePath, lastStatement))) != null) {
                     type = lastStatementElement.asType();
@@ -120,6 +123,9 @@ class IntroduceClass {
                 returnType = type.toString();
                 // Prepend a return statement:
                 long lsBegin = sourcePositions.getStartPosition(lastStatement);
+                if (lsBegin < 0) {
+                    lsBegin = 0;
+                }
                 // Make it relative to the beginning of the code snippet:
                 lsBegin -= codeOffset;
                 StringBuilder code = new StringBuilder(this.snippetCode)

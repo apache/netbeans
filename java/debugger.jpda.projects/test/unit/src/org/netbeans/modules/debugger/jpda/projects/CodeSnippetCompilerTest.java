@@ -19,6 +19,7 @@
 package org.netbeans.modules.debugger.jpda.projects;
 
 import com.sun.source.tree.StatementTree;
+import com.sun.source.tree.Tree;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import java.io.ByteArrayInputStream;
@@ -85,30 +86,44 @@ public class CodeSnippetCompilerTest extends NbTestCase {
     }
 
     public void testInferResultType() throws Exception {
-        String code = "package test;\n class A { public void test(java.util.List<String> l) { } }";
-        int pos = code.indexOf("{", code.indexOf("{") + 1);
+        String code = """
+                      package test;
+                      class A {
+                          public void test(java.util.List<String> l) {
+                          }
+                       }
+                       """;
+
+        int pos = code.indexOf("}");
         FileObject java = createFile(root, "test/A.java", code);    //NOI18N
-        JavaSource.forFileObject(java).runUserActionTask((CompilationController cc) -> {
+        JavaSource js = JavaSource.forFileObject(java);
+        js.runUserActionTask((CompilationController cc) -> {
             cc.toPhase(Phase.RESOLVED);
-            TreePath posPath = cc.getTreeUtilities().pathFor(pos);
-            for (String watch : new String[] {
-                "l.stream().map(s -> s.length()).collect(java.util.stream.Collectors.toList());",
-                "l.stream().map(s -> s.length()).collect(java.util.stream.Collectors.toList())",
-                "l.stream().map(s -> s.length()).collect(java.util.stream.Collectors.toList()); \t\n",
-            }) {
-                StatementTree tree = cc.getTreeUtilities().parseStatement(
-                    watch,
-                    new SourcePositions[1]
-                );
-                cc.getTreeUtilities().attributeTree(tree, cc.getTrees().getScope(posPath));
-                TreePath tp = new TreePath(posPath, tree);
-                ClassToInvoke cti = CodeSnippetCompiler.compileToClass(cc, watch, 0, cc.getJavaSource(), java, -1, tp, tree, false);
+            int line = (int) cc.getCompilationUnit().getLineMap().getLineNumber(pos);
+            record TestCase(String snippet, String expectedDescriptor) {}
+            TestCase[] testCases = new TestCase[] {
+                new TestCase("l.stream().map(s -> s.length()).collect(java.util.stream.Collectors.toList());",
+                             "(Ljava/util/List;)Ljava/util/List;"),
+                new TestCase("l.stream().map(s -> s.length()).collect(java.util.stream.Collectors.toList())",
+                             "(Ljava/util/List;)Ljava/util/List;"),
+                new TestCase("l.stream().map(s -> s.length()).collect(java.util.stream.Collectors.toList()); \t\n",
+                             "(Ljava/util/List;)Ljava/util/List;"),
+                new TestCase("l.isEmpty() || l.stream().anyMatch(s -> s.isEmpty())",
+                             "(Ljava/util/List;)Z"),
+            };
+            for (TestCase testCase : testCases) {
+                PreferredCCParser.ParseResult parsed = new PreferredCCParser().parse(java, js, cc, testCase.snippet(), line, new Object() {
+                    public void setTreePath(TreePath tp) {}
+                });
+                Tree tree = parsed.tree();
+                TreePath tp = parsed.treePath();
+                ClassToInvoke cti = CodeSnippetCompiler.compileToClass(cc, testCase.snippet(), parsed.codeOffset(), cc.getJavaSource(), java, line, tp, tree, false);
 
                 ClassFile cf = new ClassFile(new ByteArrayInputStream(cti.bytecode));
 
                 for (Method m : cf.getMethods()) {
                     if (m.getName().equals("invoke")) {
-                        assertEquals("(Ljava/util/List;)Ljava/util/List;", m.getDescriptor());
+                        assertEquals(testCase.expectedDescriptor(), m.getDescriptor());
                     }
                 }
             }

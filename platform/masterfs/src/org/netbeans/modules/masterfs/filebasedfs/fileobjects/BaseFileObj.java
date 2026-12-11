@@ -879,7 +879,13 @@ public abstract class BaseFileObj extends FileObject {
                     final File file = getFileName().getFile();
                     final boolean isDir = file.isDirectory();
                     final boolean isFile = file.isFile();
-                    if (isDir == isFile || isFolder() != isDir || isData() != isFile) {
+                    // A broken symlink (link exists, target missing) is
+                    // neither a file nor a folder and cannot change:
+                    // invalidating it here would re-fire fileDeleted on
+                    // every refresh and re-create the FO via
+                    // computeChildren (self-sustaining event loop).
+                    boolean brokenSymlink = isDir == isFile && Files.isSymbolicLink(file.toPath());
+                    if (!brokenSymlink && (isDir == isFile || isFolder() != isDir || isData() != isFile)) {
                         invalidateFO(fire, expected, true);
                     }
                 } else if (isData()) {
@@ -894,9 +900,13 @@ public abstract class BaseFileObj extends FileObject {
         }
     }
 
-    void refreshExistingParent(final boolean expected, boolean fire) {
-        boolean validityFlag = FileChangedManager.getInstance().exists(getFileName().getFile());
-        if (!validityFlag) {
+    void refreshExistingParent(boolean expected, boolean fire) {
+        File file = getFileName().getFile();
+        boolean validityFlag = FileChangedManager.getInstance().exists(file);
+        // A broken symlink (link exists, target missing) is stable:
+        // invalidating it would re-fire fileDeleted on every refresh and
+        // re-create the FO via computeChildren (self-sustaining event loop).
+        if (!validityFlag && !Files.isSymbolicLink(file.toPath())) {
             invalidateFO(fire, expected, true);
         } 
     }

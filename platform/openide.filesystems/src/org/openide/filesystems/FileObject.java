@@ -56,9 +56,8 @@ import org.openide.util.Lookup.Result;
 * filesystem only and provide a generic mechanism to represent files
 * inside of {@link JarFileSystem JAR archives}, {@link FileUtil#createMemoryFileSystem() memory},
 * {@link XMLFileSystem encoded in XML} and combined intrinsicly as
-* {@link MultiFileSystem sandwitch layers} (an idea later promoted by
-* <a href="https://docs.docker.com/engine/storage/drivers/overlayfs-driver/">Docker Overlay FS</a>).
-* At that time there was no such abstraction in the Java itself.
+* {@link MultiFileSystem sandwitch layers} (an idea later promoted by overlay filesystems,
+* commonly used in containers). At that time there was no such abstraction in the Java itself.
 * <p>
 * Such an abstraction appeared only years later in JDK7 with the introduction
 * of {@link Path}. Since then there was a <em>duality of abstractions</em>

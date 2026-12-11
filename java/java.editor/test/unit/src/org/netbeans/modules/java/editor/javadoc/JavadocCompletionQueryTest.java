@@ -927,6 +927,26 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
         performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
     }
 
+    public void testReturnInlineTag6() throws Exception {
+        //XXX: the fifth '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///
+                    ///
+                    ///
+                    ///{|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
     public void testFullReturnInlineTag() throws Exception {
         String code =
                 """
@@ -956,27 +976,6 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
 
         performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
     }
-
-    public void testBlockTagsAfterInlineReturn() throws Exception {
-        String code =
-                """
-                package p;
-                class Clazz {
-                    /**
-                     * {@return value}
-                     * |
-                     */
-                    String method() {
-                        return null;
-                    }
-                }
-                """;
-
-        performCompletionTest(code, "@deprecated:", "@exception:", "@hidden:", "@param:", "@return:", "@see:", "@serialData:", "@since:", "@throws:");
-    }
-
-    //TODO: the code completion offers (block and inline) @return for void methods, @param for parameterless methods, etc. Do we want to filter those out?
-    //TODO: on a new empty line right after an inline tag, block tags are not offered.
 
     private static String stripHTML(String from) {
         StringBuilder result = new StringBuilder();

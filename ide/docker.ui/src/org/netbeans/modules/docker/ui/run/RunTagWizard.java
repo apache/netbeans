@@ -44,6 +44,7 @@ import org.netbeans.modules.docker.api.DockerImageDetail;
 import org.netbeans.modules.docker.api.DockerTag;
 import org.netbeans.modules.docker.api.DockerException;
 import org.netbeans.modules.docker.api.DockerAction;
+import org.netbeans.modules.docker.ui.UiUtils;
 import org.openide.DialogDisplayer;
 import org.openide.WizardDescriptor;
 import org.openide.util.NbBundle;
@@ -244,7 +245,7 @@ public class RunTagWizard {
                 OutputUtils.openTerminal(result.first(), result.second(), interactive, true, null);
             } catch (DockerException | RuntimeException ex) {
                 LOGGER.log(Level.INFO, null, ex);
-                String msg = ex.getLocalizedMessage();
+                String msg = UiUtils.getErrorMessage(ex);
                 NotifyDescriptor desc = new NotifyDescriptor.Message(msg, NotifyDescriptor.ERROR_MESSAGE);
                 DialogDisplayer.getDefault().notify(desc);
             }

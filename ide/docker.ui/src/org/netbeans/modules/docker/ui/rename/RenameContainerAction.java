@@ -25,6 +25,7 @@ import javax.swing.JButton;
 import org.netbeans.api.progress.ProgressHandle;
 import org.netbeans.modules.docker.api.DockerException;
 import org.netbeans.modules.docker.api.DockerAction;
+import org.netbeans.modules.docker.ui.UiUtils;
 import org.netbeans.modules.docker.ui.node.StatefulDockerContainer;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
@@ -95,7 +96,7 @@ public class RenameContainerAction extends NodeAction {
                     facade.rename(container.getContainer(), name);
                 } catch (DockerException ex) {
                     LOGGER.log(Level.INFO, null, ex);
-                    String msg = ex.getLocalizedMessage();
+                    String msg = UiUtils.getErrorMessage(ex);
                     NotifyDescriptor desc = new NotifyDescriptor.Message(msg, NotifyDescriptor.ERROR_MESSAGE);
                     DialogDisplayer.getDefault().notify(desc);
                 } finally {

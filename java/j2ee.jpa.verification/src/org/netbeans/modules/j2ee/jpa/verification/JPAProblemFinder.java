@@ -54,9 +54,9 @@ import org.openide.util.WeakListeners;
 public abstract class JPAProblemFinder {
     private boolean cancelled = false;
     private FileObject file = null;
-    private Object cancellationLock = new Object();
-    private JPAProblemContext context = null;
-    private List<ErrorDescription> problemsFound = new ArrayList<ErrorDescription>();
+    private final Object cancellationLock = new Object();
+    private final JPAProblemContext context = null;
+    private final List<ErrorDescription> problemsFound = new ArrayList<>();
     
     public static final Logger LOG = Logger.getLogger(JPAProblemFinder.class.getName());
     private static final String PERSISTENCE_SCOPES_LISTENER = "jpa.verification.scopes_listener"; //NOI18N
@@ -118,7 +118,7 @@ public abstract class JPAProblemFinder {
             return;
         }
         
-        LOG.fine("Creating PersistenceScopesListener on " + file.getName());
+        LOG.log(Level.FINE, "Creating PersistenceScopesListener on {0}", file.getName());
         Project project = FileOwnerQuery.getOwner(file);
         
         if (project != null){
@@ -137,7 +137,7 @@ public abstract class JPAProblemFinder {
                     doc.putProperty(PERSISTENCE_SCOPES_LISTENER, listener);
                 }
                 
-                ArrayList<PersistenceXMLListener> pxmlListeners = new ArrayList<PersistenceXMLListener>();
+                ArrayList<PersistenceXMLListener> pxmlListeners = new ArrayList<>();
                 
                 for (PersistenceScope scope : scopes.getPersistenceScopes()){
                     FileObject persistenceXML = scope.getPersistenceXml();
@@ -146,7 +146,7 @@ public abstract class JPAProblemFinder {
                         FileChangeListener weakPXMLListener = WeakListeners.create(FileChangeListener.class, pxmlListener, null);
                         persistenceXML.addFileChangeListener(weakPXMLListener);
                         pxmlListeners.add(pxmlListener);
-                        LOG.fine("Added PersistenceXMLListener to " + persistenceXML.getName());
+                        LOG.log(Level.FINE, "Added PersistenceXMLListener to {0}", persistenceXML.getName());
                     }
                 }
                 
@@ -157,7 +157,7 @@ public abstract class JPAProblemFinder {
     }
     
     private abstract class RescanTrigger{
-        private FileObject file;
+        private final FileObject file;
         
         RescanTrigger(FileObject file){
             this.file = file;
@@ -184,6 +184,7 @@ public abstract class JPAProblemFinder {
             super(file);
         }
         
+        @Override
         public void propertyChange(PropertyChangeEvent evt){
             LOG.fine("Received a change event from PersistenceScopes");
             rescan();
@@ -199,15 +200,21 @@ public abstract class JPAProblemFinder {
             super(file);
         }
         
+        @Override
         public void fileChanged(FileEvent fe){
             LOG.fine("Received a change event from persistence.xml");
             rescan();
         }
         
+        @Override
         public void fileFolderCreated(FileEvent fe){}
+        @Override
         public void fileDataCreated(FileEvent fe){}
+        @Override
         public void fileDeleted(FileEvent fe){}
+        @Override
         public void fileRenamed(FileRenameEvent fe){}
+        @Override
         public void fileAttributeChanged(FileAttributeEvent fe){}
     }
     
@@ -222,6 +229,7 @@ public abstract class JPAProblemFinder {
             super(file);
         }
         
+        @Override
         public void run(CompilationController controller) throws Exception {
             controller.toPhase(JavaSource.Phase.RESOLVED);
             super.run(controller);

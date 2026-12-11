@@ -18,26 +18,15 @@
  */
 package org.netbeans.modules.j2ee.jpa.model;
 
-import com.sun.source.tree.AnnotationTree;
-import com.sun.source.tree.AssignmentTree;
-import com.sun.source.tree.BinaryTree;
-import com.sun.source.tree.ClassTree;
-import com.sun.source.tree.CompilationUnitTree;
-import com.sun.source.tree.ExpressionTree;
-import com.sun.source.tree.LiteralTree;
-import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.util.TreePath;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collection;
-import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import javax.lang.model.element.AnnotationMirror;
+import java.util.stream.Collectors;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Name;
@@ -48,11 +37,9 @@ import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
 import org.netbeans.api.java.source.CompilationInfo;
-import org.netbeans.api.java.source.TreeUtilities;
 import org.netbeans.api.project.FileOwnerQuery;
 import org.netbeans.api.project.Project;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
-import org.netbeans.modules.j2ee.jpa.verification.JPAProblemFinder;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModel;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModelAction;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModelException;
@@ -61,7 +48,6 @@ import org.netbeans.modules.j2ee.persistence.api.metadata.orm.Embeddable;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.Entity;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.EntityMappingsMetadata;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.MappedSuperclass;
-import org.netbeans.modules.j2ee.persistence.dd.PersistenceUtils;
 import org.netbeans.modules.j2ee.persistence.spi.jpql.ManagedTypeProvider;
 import org.netbeans.spi.java.hints.HintContext;
 import org.openide.filesystems.FileObject;
@@ -119,8 +105,8 @@ public class ModelUtils {
     public static TypeElement getTypeElementFromModel(CompilationInfo info, Object modelElement) {
         String className = null;
 
-        if (modelElement instanceof Entity) {
-            className = ((Entity) modelElement).getClass2();
+        if (modelElement instanceof Entity entity) {
+            className = entity.getClass2();
         }
 
         if (className != null) {
@@ -153,13 +139,13 @@ public class ModelUtils {
     // TODO: reimplement this method to take a type argument and assure 100% accuracy 
     public static ExecutableElement getAccesor(TypeElement clazz, String fieldName) {
         for (ExecutableElement method : getMethod(clazz, getAccesorName(fieldName))) {
-            if (method.getParameters().size() == 0) {
+            if (method.getParameters().isEmpty()) {
                 return method;
             }
         }
 
         for (ExecutableElement method : getMethod(clazz, getBooleanAccesorName(fieldName))) {
-            if (method.getParameters().size() == 0) {
+            if (method.getParameters().isEmpty()) {
                 return method;
             }
         }
@@ -186,7 +172,7 @@ public class ModelUtils {
     }
 
     public static ExecutableElement[] getMethod(TypeElement clazz, String methodName) {
-        List<ExecutableElement> methods = new ArrayList<ExecutableElement>();
+        List<ExecutableElement> methods = new ArrayList<>();
 
         for (ExecutableElement method : ElementFilter.methodsIn(clazz.getEnclosedElements())) {
             if (method.getSimpleName().contentEquals(methodName)) {
@@ -243,16 +229,13 @@ public class ModelUtils {
     }
 
     public static Collection<String> extractAnnotationNames(Element elem) {
-        Collection<String> annotationsOnElement = new LinkedList<String>();
-
-        for (AnnotationMirror ann : elem.getAnnotationMirrors()) {
-            TypeMirror annType = ann.getAnnotationType();
-            Element typeElem = ((DeclaredType) annType).asElement();
-            String typeName = ((TypeElement) typeElem).getQualifiedName().toString();
-            annotationsOnElement.add(typeName);
-        }
-
-        return annotationsOnElement;
+        return elem.getAnnotationMirrors().stream()
+                .map(ann -> {
+                    TypeMirror annType = ann.getAnnotationType();
+                    Element typeElem = ((DeclaredType) annType).asElement();
+                    return ((TypeElement) typeElem).getQualifiedName().toString();
+                })
+                .collect(Collectors.toUnmodifiableList());
     }
 
     public static String shortAnnotationName(String annClass) {
@@ -368,6 +351,13 @@ public class ModelUtils {
             Exceptions.printStackTrace(ex);
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
+        }
+        JPAProblemContext context = result[0];
+        if (context != null && !hc.isCanceled()) {
+            String xmlVersion = JPAHelper.getPersistenceXmlVersion(file);
+            context.setPersistenceXmlVersion(xmlVersion);
+            context.setJpaVersion(JPAHelper.getEffectiveJPAVersion(
+                    JPAHelper.getJPAVersion(info.getElements()), xmlVersion));
         }
         return result[0];
     }

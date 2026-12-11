@@ -24,6 +24,7 @@ import com.sun.source.util.TreePath;
 import javax.lang.model.element.NestingKind;
 import javax.lang.model.element.TypeElement;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
@@ -53,11 +54,15 @@ import org.openide.util.NbBundle;
 public class TopLevelClass {
     
     @TriggerPatterns(value = {
-        @TriggerPattern(value = JPAAnnotations.ENTITY),
-        @TriggerPattern(value = JPAAnnotations.EMBEDDABLE),
-        @TriggerPattern(value = JPAAnnotations.MAPPED_SUPERCLASS)})
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_MAPPED_SUPERCLASS),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_MAPPED_SUPERCLASS)
+    })
     public static ErrorDescription apply(HintContext hc) {
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if it is an annotation
         }
 

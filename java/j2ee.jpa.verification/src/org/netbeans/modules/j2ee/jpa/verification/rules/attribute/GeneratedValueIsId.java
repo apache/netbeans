@@ -40,10 +40,12 @@ import org.openide.util.NbBundle;
  */
 public class GeneratedValueIsId extends JPAEntityAttributeCheck {
 
+    @Override
     public Collection<ErrorDescription> check(JPAProblemContext ctx, HintContext hc, AttributeWrapper attrib) {
 
         if (!(attrib.getModelElement() instanceof Id)) {
-            if (Utilities.hasAnnotation(attrib.getJavaElement(), JPAAnnotations.GENERATED_VALUE)) {
+            if (Utilities.hasAnnotation(attrib.getJavaElement(), JPAAnnotations.JAKARTA_GENERATED_VALUE)
+                    || Utilities.hasAnnotation(attrib.getJavaElement(), JPAAnnotations.JAVAX_GENERATED_VALUE)) {
 
                 Tree elementTree = ctx.getCompilationInfo().getTrees().getTree(attrib.getJavaElement());
 

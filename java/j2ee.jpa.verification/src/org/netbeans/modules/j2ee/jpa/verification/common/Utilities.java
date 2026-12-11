@@ -51,7 +51,7 @@ public class Utilities {
         return null;
     }
     public static List<AnnotationMirror> findAnnotations(Element element, String annotationClass){
-        ArrayList<AnnotationMirror> ret = new ArrayList<AnnotationMirror>();
+        ArrayList<AnnotationMirror> ret = new ArrayList<>();
         for (AnnotationMirror ann : element.getAnnotationMirrors()){
             if (annotationClass.equals(ann.getAnnotationType().toString())){
                 ret.add(ann);
@@ -140,8 +140,8 @@ public class Utilities {
      * Represents a span of text
      */
     public static class TextSpan{
-        private int startOffset;
-        private int endOffset;
+        private final int startOffset;
+        private final int endOffset;
         
         public TextSpan(int startOffset, int endOffset){
             this.startOffset = startOffset;

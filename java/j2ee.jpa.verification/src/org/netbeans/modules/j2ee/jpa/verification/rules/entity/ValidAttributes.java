@@ -18,7 +18,6 @@
  */
 package org.netbeans.modules.j2ee.jpa.verification.rules.entity;
 
-import com.sun.source.tree.Tree;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -27,6 +26,7 @@ import javax.lang.model.element.TypeElement;
 import org.netbeans.modules.j2ee.jpa.model.AccessType;
 import org.netbeans.modules.j2ee.jpa.model.AttributeWrapper;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAEntityAttributeCheck;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
@@ -71,7 +71,7 @@ import org.openide.util.NbBundle;
     "ValidAttributes.desc=This validation cover nimber of issues like valid column name, valid attribute modifiers, valid basic type, relationships etc"})
 public class ValidAttributes {//TODO: split at least problems with default error level with problems with warning level
 
-    private static JPAEntityAttributeCheck[] attribChecks = new JPAEntityAttributeCheck[]{
+    private static final JPAEntityAttributeCheck[] ATTRIB_CHECKS = new JPAEntityAttributeCheck[]{
         new ValidColumnName(),
         new ValidModifiers(),
         new ValidBasicType(),
@@ -83,11 +83,15 @@ public class ValidAttributes {//TODO: split at least problems with default error
     };
 
     @TriggerPatterns(value = {
-        @TriggerPattern(value = JPAAnnotations.ENTITY),
-        @TriggerPattern(value = JPAAnnotations.EMBEDDABLE),
-        @TriggerPattern(value = JPAAnnotations.MAPPED_SUPERCLASS)})
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_MAPPED_SUPERCLASS),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_MAPPED_SUPERCLASS)
+    })
     public static Collection<ErrorDescription> apply(HintContext hc) {
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if it is an annotation
         }
 
@@ -110,18 +114,15 @@ public class ValidAttributes {//TODO: split at least problems with default error
                     Basic basicFields[] = null;
                     Id idFields[] = null;
                     Version versionFields[] = null;
-                    if (ctx.getModelElement() instanceof Entity) {
-                        Entity entity = (Entity) ctx.getModelElement();
+                    if (ctx.getModelElement() instanceof Entity entity) {
                         basicFields = entity.getAttributes().getBasic();
 
                         idFields = entity.getAttributes().getId();
                         versionFields = entity.getAttributes().getVersion();
-                    } else if (ctx.getModelElement() instanceof Embeddable) {
-                        Embeddable embeddable = (Embeddable) ctx.getModelElement();
+                    } else if (ctx.getModelElement() instanceof Embeddable embeddable) {
                         basicFields = embeddable.getAttributes().getBasic();
 
-                    } else if (ctx.getModelElement() instanceof MappedSuperclass) {
-                        MappedSuperclass mappedSuperclass = (MappedSuperclass) ctx.getModelElement();
+                    } else if (ctx.getModelElement() instanceof MappedSuperclass mappedSuperclass) {
                         basicFields = mappedSuperclass.getAttributes().getBasic();
 
                         idFields = mappedSuperclass.getAttributes().getId();
@@ -163,10 +164,13 @@ public class ValidAttributes {//TODO: split at least problems with default error
                 ModelUtils.resolveJavaElementFromModel(jpaCtx, attr);
 
                 if (attr.getJavaElement() == null) {
-                    JPAProblemFinder.LOG.severe("Failed to resolve java model element for JPA merged model element "
+                    // expected, temporary state: the metadata model reflects the saved file only,
+                    // so it may list attributes that are missing in the editor content, or the
+                    // access type may not be determined yet (no JPA annotation on any member)
+                    JPAProblemFinder.LOG.fine("Failed to resolve java model element for JPA merged model element "
                             + subject.getSimpleName() + "." + attr.getName());
                 } else {
-                    for (JPAEntityAttributeCheck check : attribChecks) {
+                    for (JPAEntityAttributeCheck check : ATTRIB_CHECKS) {
                         Collection<ErrorDescription> attrProblems = check.check(jpaCtx, hc, attr);
 
                         if (attrProblems != null) {

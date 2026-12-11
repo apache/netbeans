@@ -20,7 +20,6 @@ package org.netbeans.modules.j2ee.jpa.verification;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.logging.Level;
 import org.netbeans.api.java.source.JavaSource;
@@ -46,6 +45,7 @@ public class JPAVerificationTaskProvider extends FileTaskScanner {
                 null);
     }
     
+    @Override
     public List<? extends Task> scan(FileObject file) {
         JavaSource javaSrc = null;
         try {
@@ -66,7 +66,7 @@ public class JPAVerificationTaskProvider extends FileTaskScanner {
             }
         }
         
-        List<Task> tasks = new ArrayList<Task>();
+        List<Task> tasks = new ArrayList<>();
         
         for (ErrorDescription error : compControl.getProblemsFound()){
             try{
@@ -84,6 +84,7 @@ public class JPAVerificationTaskProvider extends FileTaskScanner {
         return tasks;
     }
     
+    @Override
     public void attach(Callback callback) {
     }
     

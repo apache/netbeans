@@ -20,20 +20,16 @@
 package org.netbeans.modules.j2ee.jpa.verification.fixes;
 
 import com.sun.source.tree.AnnotationTree;
-import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import java.io.IOException;
-import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Set;
 import java.util.logging.Level;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.util.ElementFilter;
@@ -44,6 +40,7 @@ import org.netbeans.api.java.source.JavaSource;
 import org.netbeans.api.java.source.TreeMaker;
 import org.netbeans.api.java.source.WorkingCopy;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemFinder;
 import org.netbeans.spi.editor.hints.ChangeInfo;
@@ -55,18 +52,21 @@ import org.openide.util.NbBundle;
  * @author Tomasz.Slota@Sun.COM
  */
 public abstract class UnifyAccessType implements Fix {
-    private FileObject fileObject;
-    private ElementHandle<TypeElement> classHandle;
+    private final FileObject fileObject;
+    private final ElementHandle<TypeElement> classHandle;
     
     public UnifyAccessType(FileObject fileObject, ElementHandle<TypeElement> classHandle) {
         this.classHandle = classHandle;
         this.fileObject = fileObject;
     }
     
+    @Override
     public ChangeInfo implement(){
         CancellableTask<WorkingCopy> task = new CancellableTask<WorkingCopy>(){
+            @Override
             public void cancel() {}
             
+            @Override
             public void run(WorkingCopy workingCopy) throws Exception {
                 workingCopy.toPhase(JavaSource.Phase.RESOLVED);
                 TypeElement clazz = classHandle.resolve(workingCopy);
@@ -83,18 +83,18 @@ public abstract class UnifyAccessType implements Fix {
                                 
                                 ModifiersTree srcModifiersTree = getSourceModifiers(fieldTree, methodTree);
                                 
-                                List <AnnotationTree> remainingAnnotations = new LinkedList<AnnotationTree>();
-                                List <AnnotationTree> newTargetAnnots = new LinkedList<AnnotationTree>();
+                                List <AnnotationTree> remainingAnnotations = new LinkedList<>();
+                                List <AnnotationTree> newTargetAnnots = new LinkedList<>();
                                 
                                 for (AnnotationTree annTree : srcModifiersTree.getAnnotations()){
-                                    if (isJPAAttrAnnotation(workingCopy, annTree)){
+                                    if (isJPAAttrAnnotation(workingCopy, clazz,annTree)){
                                         newTargetAnnots.add(annTree);
                                     } else {
                                         remainingAnnotations.add(annTree);
                                     }
                                 }
                                 
-                                if (newTargetAnnots.size() > 0){
+                                if (!newTargetAnnots.isEmpty()){
                                     TreeMaker make = workingCopy.getTreeMaker();
                                     ModifiersTree targetModifiers = getTargetModifiers(fieldTree, methodTree);
                                     
@@ -122,20 +122,24 @@ public abstract class UnifyAccessType implements Fix {
     protected abstract ModifiersTree getSourceModifiers(VariableTree fieldTree, MethodTree methodTree);
     protected abstract ModifiersTree getTargetModifiers(VariableTree fieldTree, MethodTree methodTree);
     
+    @Override
     public int hashCode(){
         return 1;
     }
     
+    @Override
     public boolean equals(Object o){
         // TODO: implement equals properly
         return super.equals(o);
     }
     
-    private boolean isJPAAttrAnnotation(CompilationInfo cinfo, AnnotationTree ann){
+    private boolean isJPAAttrAnnotation(CompilationInfo cinfo, TypeElement clazz,AnnotationTree ann){
         TreePath path = cinfo.getTrees().getPath(cinfo.getCompilationUnit(), ann.getAnnotationType());
         Element elem = cinfo.getTrees().getElement(path);
         String annType = elem.toString();
-        return JPAAnnotations.MEMBER_LEVEL.contains(annType);
+        return JPAHelper.isJakarta(clazz, cinfo.getElements())
+                ? JPAAnnotations.JAKARTA_MEMBER_LEVEL.contains(annType)
+                : JPAAnnotations.JAVAX_MEMBER_LEVEL.contains(annType);
     }
     
     public static class UnifyPropertyAccess extends UnifyAccessType{
@@ -143,14 +147,17 @@ public abstract class UnifyAccessType implements Fix {
             super(fileObject, classHandle);
         }
         
+        @Override
         public String getText(){
             return NbBundle.getMessage(CreatePersistenceUnit.class, "LBL_UnifyPropertyAccess");
         }
         
+        @Override
         protected ModifiersTree getSourceModifiers(VariableTree fieldTree, MethodTree methodTree) {
             return fieldTree.getModifiers();
         }
         
+        @Override
         protected ModifiersTree getTargetModifiers(VariableTree fieldTree, MethodTree methodTree) {
             return methodTree.getModifiers();
         }
@@ -161,14 +168,17 @@ public abstract class UnifyAccessType implements Fix {
             super(fileObject, classHandle);
         }
         
+        @Override
         public String getText(){
             return NbBundle.getMessage(CreatePersistenceUnit.class, "LBL_UnifyFieldAccess");
         }
         
+        @Override
         protected ModifiersTree getSourceModifiers(VariableTree fieldTree, MethodTree methodTree) {
             return methodTree.getModifiers();
         }
         
+        @Override
         protected ModifiersTree getTargetModifiers(VariableTree fieldTree, MethodTree methodTree) {
             return fieldTree.getModifiers();
         }

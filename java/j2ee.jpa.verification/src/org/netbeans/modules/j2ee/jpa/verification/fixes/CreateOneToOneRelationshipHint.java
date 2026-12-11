@@ -34,8 +34,11 @@ public class CreateOneToOneRelationshipHint extends AbstractCreateRelationshipHi
             ElementHandle<TypeElement> classHandle,
             AccessType accessType,
             String localAttrName,
-            String targetEntityClassName) {
+            String targetEntityClassName,
+            boolean isJakarta) {
         super(fileObject, classHandle, accessType, localAttrName, targetEntityClassName,
-                JPAAnnotations.ONE_TO_ONE, JPAAnnotations.ONE_TO_ONE);
+                isJakarta ? JPAAnnotations.JAKARTA_ONE_TO_ONE : JPAAnnotations.JAVAX_ONE_TO_ONE,
+                isJakarta ? JPAAnnotations.JAKARTA_ONE_TO_ONE : JPAAnnotations.JAVAX_ONE_TO_ONE,
+                isJakarta);
     }
 }

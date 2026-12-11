@@ -40,6 +40,7 @@ import org.netbeans.api.java.source.WorkingCopy;
 import org.netbeans.modules.j2ee.core.api.support.java.GenerationUtils;
 import org.netbeans.modules.j2ee.jpa.model.AccessType;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemFinder;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModel;
@@ -57,9 +58,9 @@ import org.openide.util.Utilities;
  * @author Tomasz.Slota@Sun.COM
  */
 public class CreateId implements Fix {
-    private FileObject fileObject;
-    private ElementHandle<TypeElement> classHandle;
-    private AccessType accessType;
+    private final FileObject fileObject;
+    private final ElementHandle<TypeElement> classHandle;
+    private final AccessType accessType;
     
     public CreateId(FileObject fileObject, ElementHandle<TypeElement> classHandle, AccessType accessType) {
         this.classHandle = classHandle;
@@ -67,6 +68,7 @@ public class CreateId implements Fix {
         this.accessType = accessType;
     }
     
+    @Override
     public ChangeInfo implement(){
         PickOrCreateFieldPanel pnlPickOrCreateField = new PickOrCreateFieldPanel();
         pnlPickOrCreateField.setAvailableFields(getAvailableFields());
@@ -103,8 +105,9 @@ public class CreateId implements Fix {
         if (emModel != null){
             try {
                 result = emModel.runReadAction(new org.netbeans.modules.j2ee.metadata.model.api.MetadataModelAction<org.netbeans.modules.j2ee.persistence.api.metadata.orm.EntityMappingsMetadata, java.lang.String[]>() {
-                    java.util.List<java.lang.String> fieldNames = new java.util.ArrayList<java.lang.String>();
+                    java.util.List<java.lang.String> fieldNames = new java.util.ArrayList<>();
                     
+                    @Override
                     public java.lang.String[] run(org.netbeans.modules.j2ee.persistence.api.metadata.orm.EntityMappingsMetadata metadata) {
                         org.netbeans.modules.j2ee.persistence.api.metadata.orm.Entity entity = org.netbeans.modules.j2ee.jpa.model.ModelUtils.getEntity(metadata, classHandle.getQualifiedName());
                         if (entity != null) {
@@ -126,23 +129,29 @@ public class CreateId implements Fix {
         return result;
     }
     
+    @Override
     public int hashCode(){
         return 1;
     }
     
+    @Override
     public boolean equals(Object o){
         // TODO: implement equals properly
         return super.equals(o);
     }
     
+    @Override
     public String getText(){
         return NbBundle.getMessage(CreatePersistenceUnit.class, "MSG_MissingIDAnnotationHint");
     }
     
-    private void createIDField(final String fieldName, final String typeName){
+    // package-private for tests: implement() asks for the field in a dialog first
+    void createIDField(final String fieldName, final String typeName){
         CancellableTask<WorkingCopy> task = new CancellableTask<WorkingCopy>(){
+            @Override
             public void cancel() {}
             
+            @Override
             public void run(WorkingCopy workingCopy) throws Exception {
                 workingCopy.toPhase(JavaSource.Phase.RESOLVED);
                 TypeElement clazz = classHandle.resolve(workingCopy);
@@ -206,7 +215,9 @@ public class CreateId implements Fix {
                     ModifiersTree toAnnotate = accessType == AccessType.FIELD ?
                         fieldTree.getModifiers() : accesorTree.getModifiers();
                     
-                    AnnotationTree idAnnotation = genUtils.createAnnotation(JPAAnnotations.ID);
+                    AnnotationTree idAnnotation = JPAHelper.isJakarta(clazz, workingCopy.getElements())
+                            ? genUtils.createAnnotation(JPAAnnotations.JAKARTA_ID)
+                            : genUtils.createAnnotation(JPAAnnotations.JAVAX_ID);
                     
                     workingCopy.rewrite(toAnnotate, make.addModifiersAnnotation(toAnnotate, idAnnotation));
                     

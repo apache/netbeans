@@ -36,10 +36,6 @@ import org.openide.filesystems.FileUtil;
  * @author Radek Matous
  */
 public class FolderObjCacheTest extends NbTestCase {
-    static {
-        System.setSecurityManager(FileChangedManager.getInstance());
-    }
-    
     Logger LOG;
     
     public FolderObjCacheTest(String testName) {
@@ -92,6 +88,7 @@ public class FolderObjCacheTest extends NbTestCase {
         assertNull(FileBasedFileSystem.getFileObject(fold));
         assertNull(workDirFo.getFileObject(fold.getName()));                
         assertFalse(existsChild(workDirFo, fold.getName()));
+        FileChangedManager.getInstance().checkWrite(fold.getPath());
         fold.mkdir();
         assertNotNull((workDirFo.getFileSystem()).findResource(workDirFo.getPath()+"/"+fold.getName()));                
         assertNotNull(workDirFo.getFileObject(fold.getName()));                        
@@ -101,6 +98,7 @@ public class FolderObjCacheTest extends NbTestCase {
         assertTrue(existsChild(workDirFo, fold.getName()));        
         FileObject gcFo = workDirFo.getFileObject(fold.getName());
         assertNotNull("One exists", gcFo);
+        FileChangedManager.getInstance().checkDelete(fold.getPath());
         fold.delete();
         assertNull("Immediatelly invalidated thanks to FileChangedManager", workDirFo.getFileObject(fold.getName()));
         assertFalse(existsChild(workDirFo, fold.getName()));
@@ -113,6 +111,7 @@ public class FolderObjCacheTest extends NbTestCase {
         }
         
         LOG.info("Before mkdir: " + fold);
+        FileChangedManager.getInstance().checkWrite(fold.getPath());
         fold.mkdir();
         LOG.info("After mkdir: " + fold);
         final FileObject okFn = workDirFo.getFileObject(fold.getName());
@@ -128,6 +127,7 @@ public class FolderObjCacheTest extends NbTestCase {
         foldFo.delete();
         assertNull(workDirFo.getFileObject(fold.getName()));                                        
         assertFalse(existsChild(workDirFo, fold.getName()));        
+        FileChangedManager.getInstance().checkWrite(fold.getPath());
         fold.mkdir();
         //assertNull(((FileBasedFileSystem)workDirFo.getFileSystem()).findFileObject(fold));                
         //assertNull(MasterFileSystem.getFileObject(fold));                                
@@ -136,6 +136,7 @@ public class FolderObjCacheTest extends NbTestCase {
         workDirFo.getFileSystem().refresh(false);
         assertNotNull(workDirFo.getFileObject(fold.getName()));                                        
         assertTrue(existsChild(workDirFo, fold.getName()));        
+        FileChangedManager.getInstance().checkDelete(fold.getPath());
         fold.delete();
         assertNull(workDirFo.getFileObject(fold.getName()));                                
         assertFalse(existsChild(workDirFo, fold.getName()));                

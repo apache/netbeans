@@ -75,7 +75,7 @@ public class RunTagWizard {
 
     public static final String START_PROPERTY = "start";
 
-    public static final boolean START_DEFAULT = true;
+    public static final boolean START_DEFAULT = false;
 
     public static final String VOLUMES_PROPERTY = "mountVolumes";
 

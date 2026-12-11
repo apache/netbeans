@@ -67,8 +67,29 @@ public final class HttpUtils {
         return new Response(responseCode, message, headers);
     }
 
+    /**
+     * Reads the whole response body as a string.
+     *
+     * @param is the stream positioned at the start of the body: either the
+     *     raw connection stream or the one returned by
+     *     {@link #getResponseStream(InputStream, Response, boolean)}
+     * @param response the response the body belongs to
+     * @return the body, or {@code null} when the response has none
+     */
     @CheckForNull
     public static String readContent(InputStream is, Response response) throws IOException {
+        if (isChunked(response.getHeaders())) {
+            // Without Content-Length the body ends with the last chunk;
+            // getResponseStream() may already have wrapped the stream.
+            InputStream chunked = is instanceof ChunkedInputStream
+                    ? is
+                    : new ChunkedInputStream(is);
+            byte[] content = chunked.readAllBytes();
+            if (content.length == 0) {
+                return null;
+            }
+            return new String(content, getCharset(response));
+        }
         Integer length = getLength(response.getHeaders());
         if (length == null || length == 0) {
             return null;

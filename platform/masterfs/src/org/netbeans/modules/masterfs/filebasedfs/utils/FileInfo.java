@@ -21,6 +21,7 @@ package org.netbeans.modules.masterfs.filebasedfs.utils;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import javax.swing.filechooser.FileSystemView;
 import org.netbeans.modules.masterfs.filebasedfs.fileobjects.WriteLockUtils;
 import org.netbeans.modules.masterfs.filebasedfs.naming.FileNaming;
@@ -158,11 +159,20 @@ public final class FileInfo {
     
     public FileInfo getRoot() {
         if (root == null) {
-            File tmp = getFile();
-            File retVal = tmp;
-            while (tmp != null) {
+            File retVal;
+            // windows would have required at least two more checks to avoid InvalidPathExceptions in UNC paths
+            // -> always use slow path
+            Path rootPath = IS_WINDOWS ? null : getFile().toPath().getRoot();
+            if (rootPath != null) {
+                retVal = rootPath.toFile();
+            } else {
+                // all windows paths, plus POSIX relative/empty
+                File tmp = getFile();
                 retVal = tmp;
-                tmp = tmp.getParentFile();
+                while (tmp != null) {
+                    retVal = tmp;
+                    tmp = tmp.getParentFile();
+                }
             }
             if ("\\\\".equals(retVal.getPath())) {  // NOI18N
                 // UNC paths => return \\computerName\sharedFolder (or \\ if path is only \\ or \\computerName)

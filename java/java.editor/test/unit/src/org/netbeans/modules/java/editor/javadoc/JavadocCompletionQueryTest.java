@@ -30,7 +30,6 @@ import org.netbeans.spi.editor.completion.CompletionProvider;
 import org.netbeans.modules.java.editor.base.javadoc.JavadocTestSupport;
 import org.netbeans.spi.java.queries.SourceLevelQueryImplementation2;
 import org.openide.filesystems.FileObject;
-import org.openide.util.lookup.ServiceProvider;
 
 /**
  *
@@ -876,7 +875,7 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
     }
 
     public void testReturnInlineTag3() throws Exception {
-        //XXX: the second '///' is there to workaround a JDK/javac bug
+        //XXX: the third '///' is there to workaround a JDK/javac bug
         String code =
                 """
                 package p;
@@ -894,13 +893,30 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
     }
 
     public void testReturnInlineTag4() throws Exception {
-        //XXX: the second '///' is there to workaround a JDK/javac bug
+        //XXX: the third '///' is there to workaround a JDK/javac bug
         String code =
                 """
                 package p;
                 class Clazz {
                     ///
                     ///text {|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
+    public void testReturnInlineTag5() throws Exception {
+        //XXX: the second '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    /// Text. {|
                     ///
                     String method() {
                         return null;
@@ -940,6 +956,27 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
 
         performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
     }
+
+    public void testBlockTagsAfterInlineReturn() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    /**
+                     * {@return value}
+                     * |
+                     */
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@deprecated:", "@exception:", "@hidden:", "@param:", "@return:", "@see:", "@serialData:", "@since:", "@throws:");
+    }
+
+    //TODO: the code completion offers (block and inline) @return for void methods, @param for parameterless methods, etc. Do we want to filter those out?
+    //TODO: on a new empty line right after an inline tag, block tags are not offered.
 
     private static String stripHTML(String from) {
         StringBuilder result = new StringBuilder();

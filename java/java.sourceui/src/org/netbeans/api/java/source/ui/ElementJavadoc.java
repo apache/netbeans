@@ -976,9 +976,13 @@ public class ElementJavadoc {
                 //if there's no block @return,
                 //search for inline {@returns tag, and add it also as a block tag if present:
                 new DocTreeScanner<>() {
+                    private boolean returnSeen;
                     @Override
                     public Object visitReturn(ReturnTree node, Object p) {
-                        tags.add(node);
+                        if (!returnSeen) {
+                            tags.add(node);
+                            returnSeen = true;
+                        }
                         return super.visitReturn(node, p);
                     }
                 }.scan(body, null);

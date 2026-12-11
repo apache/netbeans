@@ -315,4 +315,18 @@ public class ElementJavadocTest extends NbTestCase {
         assertEquals(expectedJavadoc, actualJavadoc);
     }
 
+    public void testDuplicatedInlineReturnPromotionToBlock() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                        /**
+                         * {@return some value} {@return other value}
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value. Returns other value.<p><b>Returns:</b><blockquote>some value</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
 }

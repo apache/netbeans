@@ -24,6 +24,7 @@ import org.netbeans.api.progress.ProgressHandle;
 import org.netbeans.modules.docker.api.DockerContainer;
 import org.netbeans.modules.docker.api.DockerContainerDetail;
 import org.netbeans.modules.docker.api.DockerException;
+import org.netbeans.modules.docker.ui.UiUtils;
 import org.netbeans.modules.docker.ui.output.ExceptionHandler;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -109,7 +110,7 @@ public abstract class AbstractContainerAction extends NodeAction implements Exce
     @Override
     public final void handleException(Exception ex) {
         LOGGER.log(Level.INFO, null, ex);
-        String msg = ex.getLocalizedMessage();
+        String msg = UiUtils.getErrorMessage(ex);
         NotifyDescriptor desc = new NotifyDescriptor.Message(msg, NotifyDescriptor.ERROR_MESSAGE);
         DialogDisplayer.getDefault().notify(desc);
     }

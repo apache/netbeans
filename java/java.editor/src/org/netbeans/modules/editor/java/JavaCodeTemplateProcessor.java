@@ -746,24 +746,14 @@ public class JavaCodeTemplateProcessor implements CodeTemplateProcessor {
         try {
             typeName = typeName.trim();
             if (cInfo != null && typeName.length() > 0) {
-                SourcePositions[] sourcePositions = new SourcePositions[1];
                 TreeUtilities tu = cInfo.getTreeUtilities();
-                StatementTree stmt = tu.parseStatement("{" + typeName + " a;}", sourcePositions); //NOI18N
-                if (!Utilities.containErrors(stmt) && stmt.getKind() == Tree.Kind.BLOCK) {
-                    List<? extends StatementTree> stmts = ((BlockTree)stmt).getStatements();
-                    if (!stmts.isEmpty()) {
-                        StatementTree var = stmts.get(0);
-                        if (var.getKind() == Tree.Kind.VARIABLE) {
-                            tu.attributeTree(stmt, scope);
-                            TypeMirror ret = cInfo.getTrees().getTypeMirror(new TreePath(treePath, ((VariableTree)var).getType()));
-                            if (ret != null)
-                                return ret;
-                        }
-                    }
-                }
+                TypeMirror ret = tu.parseType(typeName, scope);
+                if (ret != null)
+                    return ret;
                 return cInfo.getTreeUtilities().parseType(typeName, enclClass);
             }
         } catch (Exception e) {            
+            e.printStackTrace();
         }
         return null;
     }

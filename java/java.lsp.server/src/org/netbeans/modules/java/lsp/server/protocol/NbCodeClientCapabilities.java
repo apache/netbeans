@@ -22,7 +22,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import org.eclipse.lsp4j.ClientCapabilities;
 import org.eclipse.lsp4j.InitializeParams;
-import org.netbeans.api.annotations.common.CheckForNull;
 import org.netbeans.api.annotations.common.NonNull;
 import org.netbeans.api.annotations.common.NullAllowed;
 import org.netbeans.modules.java.lsp.server.Utils;
@@ -198,25 +197,24 @@ public final class NbCodeClientCapabilities {
      * defaults.
      *
      * @param initParams the initialize request's parameters or {@code null}
-     * @return the capabilities based on {@code initParams} or
-     *   {@code null} if the {@coe initParams} are {@code null}
+     * @return the capabilities, never {@code null}
      */
-    @CheckForNull
+    @NonNull
     public static NbCodeClientCapabilities get(@NullAllowed InitializeParams initParams) {
-        if (initParams == null) {
-            return null;
-        }
-        InitializationExtendedCapabilities root =  switch (initParams.getInitializationOptions()) {
-            case JsonElement jsonElement -> new GsonBuilder().
+        Object ext = initParams != null ? initParams.getInitializationOptions() : null;
+        InitializationExtendedCapabilities root = ext instanceof JsonElement jsonElement
+            ? new GsonBuilder().
                 create().
-                fromJson(jsonElement, InitializationExtendedCapabilities.class);
-            case null, default -> null;
-        };
+                fromJson(jsonElement, InitializationExtendedCapabilities.class)
+            : null;
         NbCodeClientCapabilities caps = root == null ? null : root.getNbcodeCapabilities();
         if (caps == null) {
             caps = new NbCodeClientCapabilities();
+            caps.setWantGroovySupport(false);
         }
-        return caps.withCapabilities(initParams.getCapabilities());
+        return initParams != null 
+            ? caps.withCapabilities(initParams.getCapabilities())
+            : caps.withCapabilities(new ClientCapabilities());
     }
 
     public static NbCodeClientCapabilities find(UIContext ui) {

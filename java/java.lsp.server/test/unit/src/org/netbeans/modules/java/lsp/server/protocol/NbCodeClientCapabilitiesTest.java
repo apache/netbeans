@@ -42,8 +42,10 @@ public class NbCodeClientCapabilitiesTest extends NbTestCase {
 
     @Test
     public void testNoInitializeParams() {
-        NbCodeClientCapabilities caps = NbCodeClientCapabilities.get(null);
-        assertNull("No the defaults for no initialize params", caps);
+        final NbCodeClientCapabilities caps = NbCodeClientCapabilities.get(null);
+        assertNotNull("Always getting the defaults", caps);
+        assertDefaults(caps);
+        assertNotNull("Official capabilities are never null", caps.getClientCapabilities());
     }
 
     @Test
@@ -132,7 +134,7 @@ public class NbCodeClientCapabilitiesTest extends NbTestCase {
         assertFalse(caps.hasTestResultsSupport());
         assertFalse(caps.hasShowHtmlPageSupport());
         assertTrue(caps.wantsJavaSupport());
-        assertTrue(caps.wantsGroovySupport());
+        assertFalse("By default groovy is off", caps.wantsGroovySupport());
         assertEquals(Utils.DEFAULT_COMMAND_PREFIX, caps.getCommandPrefix());
         assertEquals("netbeans.", caps.getConfigurationPrefix());
         assertEquals("java+.", caps.getAltConfigurationPrefix());

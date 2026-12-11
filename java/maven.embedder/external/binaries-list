@@ -15,5 +15,4 @@
 # specific language governing permissions and limitations
 # under the License.
 DC15DFF8F701B227EE523EEB7A17F77C10EAFE2F org.jdom:jdom2:2.0.6.1
-7ACCF1D0566347360716B15203CDAE7E291696C0 org.apache.maven:apache-maven:3.10.2:bin@zip
-
+5D26E9BE4E81280CA0D098E467896ADC389345F2 org.apache.maven:apache-maven:3.10.3:bin@zip

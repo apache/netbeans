@@ -1324,6 +1324,16 @@ jobs:
       - name: Extract
         run: tar --zstd -xf build.tar.zst
 
+      - name: build tests
+        # excludes mx.project since it isn't tested here and it clones other repos
+        run: ant $OPTS -quiet -Dcluster.config=java -Dnb.clusters.list=nb.cluster.java -Dtest.modules.exclude=java/java.mx.project test -Dtest.includes=NoTestsJustBuild
+
+      # two longest steps (~14min each):
+      # start java.source.base now refactoring.java in the middle, everything else runs concurrently
+      - name: java.source.base
+        background: true
+        run: ant $OPTS -f java/java.source.base test
+
       - name: api.java
         run: ant $OPTS -f java/api.java test
 
@@ -1363,6 +1373,10 @@ jobs:
 #      - name: java.metrics
 #        run: ant $OPTS -f java/java.metrics test
 
+      - name: refactoring.java
+        background: true
+        run: ant $OPTS -f java/refactoring.java test-unit
+
       - name: java.module.graph
         run: ant $OPTS -f java/java.module.graph test
 
@@ -1395,9 +1409,6 @@ jobs:
 
 #      - name: java.source.ant
 #        run: ant $OPTS -f java/java.source.ant test
-
-      - name: java.source.base
-        run: ant $OPTS -f java/java.source.base test
 
       - name: java.source.compat8
         run: ant $OPTS -f java/java.source.compat8 test
@@ -1465,14 +1476,15 @@ jobs:
       - name: java.lexer
         run: ant $OPTS -f java/java.lexer test
 
-      - name: refactoring.java
-        run: ant $OPTS -f java/refactoring.java test-unit
-
       - name: form
         run: ant $OPTS -f java/form test-unit
 
       - name: javadoc
         run: ant $OPTS -f java/javadoc test
+
+      # collect the background pole tests
+      - name: Wait for all background steps
+        wait-all:
 
       - name: Create Test Summary
         uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2.6
@@ -2452,7 +2464,10 @@ jobs:
       - name: Extract
         run: tar --zstd -xf build.tar.zst
 
-      # longest step (~40min): start it first, everything else runs behind it
+      - name: build tests
+        run: ant $OPTS -quiet -Dcluster.config=php -Dnb.clusters.list=nb.cluster.php test -Dtest.includes=NoTestsJustBuild
+
+      # longest step (~40min): start it first, running concurrently to the rest
       - name: php.editor
         background: true
         run: ant $OPTS -Dtest.config=stable -f php/php.editor test

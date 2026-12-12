@@ -630,8 +630,8 @@ jobs:
       - name: ide/editor.bookmarks
         run: ant $OPTS -f ide/editor.bookmarks test
 
-#      - name: ide/editor.bracesmatching
-#        run: ant $OPTS -f ide/editor.bracesmatching test
+      - name: ide/editor.bracesmatching
+        run: ant $OPTS -f ide/editor.bracesmatching test
 
       - name: ide/editor.document
         run: ant $OPTS -f ide/editor.document test
@@ -930,9 +930,6 @@ jobs:
       - name: java/maven.hints
         run: ant $OPTS -f java/maven.hints test
 
-#      - name: java/maven.htmlui
-#        run: ant $OPTS -f java/maven.htmlui test
-
       - name: java/maven.indexer
         run: ant $OPTS -f java/maven.indexer test
 
@@ -966,14 +963,14 @@ jobs:
       - name: ide/project.ant.ui
         run: ant $OPTS -f ide/project.ant.ui test
 
-#      - name: java/ant.debugger
-#        run: ant $OPTS -f java/ant.debugger test
+      - name: java/ant.debugger
+        run: ant $OPTS -f java/ant.debugger test
 
       - name: java/ant.freeform
         run: ant $OPTS -f java/ant.freeform test
 
-#      - name: java/ant.grammar
-#        run: ant $OPTS -f java/ant.grammar test
+      - name: java/ant.grammar
+        run: ant $OPTS -f java/ant.grammar test
 
       - name: extide/o.apache.tools.ant.module
         run: ant $OPTS -f extide/o.apache.tools.ant.module test
@@ -1455,11 +1452,11 @@ jobs:
       - name: testng
         run: ant $OPTS -f java/testng test
 
-#      - name: testng.ant
-#        run: ant $OPTS -f java/testng.ant test
+      - name: testng.ant
+        run: ant $OPTS -f java/testng.ant test
 
-#      - name: testng.ui
-#        run: ant $OPTS -f java/testng.ui test
+      - name: testng.ui
+        run: ant $OPTS -f java/testng.ui test
 
       - name: whitelist
         run: ant $OPTS -f java/whitelist test
@@ -1475,7 +1472,7 @@ jobs:
 
       - name: form
         run: ant $OPTS -f java/form test-unit
-        
+
       - name: javadoc
         run: ant $OPTS -f java/javadoc test
 
@@ -1885,6 +1882,9 @@ jobs:
 
 #      - name: javafx2.project
 #        run: ant $OPTS -f javafx/javafx2.project test
+
+      - name: javafx/maven.htmlui
+        run: ant $OPTS -f javafx/maven.htmlui test
 
       - name: Create Test Summary
         uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2.6

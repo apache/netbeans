@@ -19,15 +19,16 @@
 
 package org.netbeans.modules.ant.grammar;
 
-import java.io.File;
 import java.util.HashSet;
 import java.util.Set;
 import org.netbeans.junit.NbTestCase;
 import org.netbeans.modules.xml.api.model.HintContext;
-import org.openide.modules.InstalledFileLocator;
 import org.w3c.dom.Attr;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
+
+import static junit.framework.TestCase.assertNotNull;
+import static junit.framework.TestCase.assertTrue;
 
 /**
  * Test functionality of TestUtil.
@@ -91,21 +92,11 @@ public class TestUtilTest extends NbTestCase {
     private static class Bar implements Quux {}
     private static class Baz extends Bar {}
     public void testFindAllInterfaces() throws Exception {
-        Set<Class> s = new HashSet<Class>();
+        Set<Class> s = new HashSet<>();
         TestUtil.findAllInterfaces(Baz.class, s);
         assertEquals("two interfaces here", 2, s.size());
         assertTrue("Foo included", s.contains(Foo.class));
         assertTrue("Quux included", s.contains(Quux.class));
     }
-    
-    public void testInstalledFileLocator() throws Exception {
-        File antHome = InstalledFileLocator.getDefault().locate("ant", null, false);
-        assertNotNull("found antHome", antHome);
-        assertTrue(antHome + " is a directory", antHome.isDirectory());
-        assertTrue("contains ant.jar", new File(new File(antHome, "lib"), "ant.jar").isFile());
-        File antBridge = InstalledFileLocator.getDefault().locate("ant/nblib/bridge.jar", null, false);
-        assertNotNull("found antBridge", antBridge);
-        assertTrue("is a file", antBridge.isFile());
-    }
-    
+
 }

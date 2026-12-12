@@ -22,6 +22,7 @@ package org.netbeans.modules.ant.debugger;
 import java.io.File;
 import org.apache.tools.ant.module.api.support.ActionUtils;
 import org.netbeans.junit.NbTestCase;
+import org.netbeans.modules.openide.util.NbMutexEventProvider;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.modules.InstalledFileLocator;
@@ -66,6 +67,7 @@ public class StepTest extends NbTestCase {
                 Lookups.fixed(new Object[] {
                     new IFL(),
                     Class.forName("org.netbeans.modules.masterfs.MasterURLMapper").getDeclaredConstructor().newInstance(),
+                    new NbMutexEventProvider(),
                     new DebuggerAntLogger ()
                 }),
             });

@@ -573,6 +573,7 @@ public class DockerAction {
                 }
 
                 String authFailure = null;
+                boolean failed = false;
                 JSONParser parser = new JSONParser();
                 try (InputStreamReader r = new InputStreamReader(is, HttpUtils.getCharset(response))) {
                     String line;
@@ -583,6 +584,7 @@ public class DockerAction {
                             if (authFailure == null) {
                                 authFailure = getAuthenticationFailure(e);
                             }
+                            failed |= e.isError();
                             listener.onEvent(e);
                         }
                         parser.reset();
@@ -593,6 +595,18 @@ public class DockerAction {
 
                 if (authFailure != null) {
                     throw new DockerAuthenticationException(authFailure);
+                }
+
+                // the daemon reports the pull on its event stream as well, so the
+                // listeners get it twice; notify them directly so the images are
+                // refreshed right away, with the id the daemon reports
+                if (emitEvents && !failed) {
+                    String id = imageName;
+                    if (parsed.getTag() == null && imageName.indexOf('@') < 0) {
+                        id = imageName + ":latest"; // NOI18N
+                    }
+                    fireEvent(new DockerEvent(instance, DockerEvent.Status.PULL,
+                            id, null, System.currentTimeMillis() / 1000));
                 }
             } finally {
                 closeEndpoint(s);
@@ -980,6 +994,14 @@ public class DockerAction {
                     (String) configuration.get("Image"),
                     "/" + name,
                     DockerContainer.Status.STOPPED);
+
+            // the daemon reports the creation on its event stream as well; notify
+            // the listeners directly so the containers are refreshed right away
+            if (emitEvents) {
+                fireEvent(new DockerEvent(instance, DockerEvent.Status.CREATE,
+                        container.getId(), container.getImage(), System.currentTimeMillis() / 1000));
+            }
+
             ActionStreamResult r = attach(container, true, true);
 
             os.write(("POST /containers/" + id + "/start HTTP/1.1\r\n").getBytes(ISO_8859_1));
@@ -1069,15 +1091,16 @@ public class DockerAction {
                 try (InputStreamReader r = new InputStreamReader(is, HttpUtils.getCharset(response))) {
                     String line;
                     while ((line = readEventObject(r)) != null) {
-                        JSONObject o = (JSONObject) parser.parse(line);
-                        DockerEvent.Status status = DockerEvent.Status.parse((String) o.get("status"));
-                        String id = (String) o.get("id");
-                        String from = (String) o.get("from");
-                        long time = (Long) o.get("time");
-                        if (status == null) {
-                            LOGGER.log(Level.INFO, "Unknown event {0}", o);
-                        } else {
-                            listener.onEvent(new DockerEvent(instance, status, id, from, time));
+                        Object o = parser.parse(line);
+                        try {
+                            DockerEvent event = parseEvent(instance, (JSONObject) o);
+                            if (event != null) {
+                                listener.onEvent(event);
+                            }
+                        } catch (RuntimeException ex) {
+                            // an event in an unexpected shape, or a failing listener,
+                            // must not terminate the event stream
+                            LOGGER.log(Level.INFO, "Cannot process event " + o, ex);
                         }
                         parser.reset();
                     }
@@ -1252,6 +1275,73 @@ public class DockerAction {
             detail = new StatusEvent.Progress(current, total);
         }
         return new StatusEvent(instance, id, status, progress, error, detail);
+    }
+
+    /**
+     * Creates the event the daemon reported, or <code>null</code> if it is not
+     * an event of an image or a container this API knows about.
+     * <p>
+     * Daemons report the <code>Type</code>, the <code>Action</code> and the
+     * <code>Actor</code> of an event since API 1.22. The legacy fields
+     * <code>status</code>, <code>id</code> and <code>from</code> were sent
+     * along until API 1.51 and are no longer sent since API 1.52; they are
+     * only used when <code>Action</code> is missing (daemons older than 1.22).
+     */
+    static DockerEvent parseEvent(DockerInstance instance, JSONObject o) {
+        String type = (String) o.get("Type"); // NOI18N
+        // only images and containers are shown, events of other types are irrelevant
+        if (type != null && !"container".equals(type) && !"image".equals(type)) { // NOI18N
+            LOGGER.log(Level.FINE, "Ignored event {0}", o);
+            return null;
+        }
+
+        String action = (String) o.get("Action"); // NOI18N
+        String id;
+        String from;
+        if (action != null) {
+            id = null;
+            from = null;
+            Object actor = o.get("Actor"); // NOI18N
+            if (actor instanceof JSONObject) {
+                id = (String) ((JSONObject) actor).get("ID"); // NOI18N
+                Object attributes = ((JSONObject) actor).get("Attributes"); // NOI18N
+                if (attributes instanceof JSONObject) {
+                    // the image of a container
+                    from = (String) ((JSONObject) attributes).get("image"); // NOI18N
+                }
+            }
+        } else {
+            action = (String) o.get("status"); // NOI18N
+            id = (String) o.get("id"); // NOI18N
+            from = (String) o.get("from"); // NOI18N
+        }
+        if (action != null) {
+            // some actions carry details, e.g. "exec_create: sh -c ls" or "health_status: healthy"
+            int index = action.indexOf(':');
+            if (index >= 0) {
+                action = action.substring(0, index).trim();
+            }
+        }
+
+        DockerEvent.Status status = DockerEvent.Status.parse(action);
+        Object time = o.get("time"); // NOI18N
+        if (status == null || !(time instanceof Number)) {
+            LOGGER.log(Level.INFO, "Unknown event {0}", o);
+            return null;
+        }
+        return new DockerEvent(instance, status, id, from, ((Number) time).longValue());
+    }
+
+    /**
+     * Notifies the listeners of an event the daemon reports as well; a failing
+     * listener must not fail the action that already succeeded.
+     */
+    private void fireEvent(DockerEvent event) {
+        try {
+            instance.getEventBus().sendEvent(event);
+        } catch (RuntimeException ex) {
+            LOGGER.log(Level.INFO, "Cannot notify event " + event, ex);
+        }
     }
 
     private Endpoint createEndpoint() throws IOException {

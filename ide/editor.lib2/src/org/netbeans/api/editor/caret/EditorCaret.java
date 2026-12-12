@@ -52,6 +52,8 @@ import java.awt.event.MouseMotionListener;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.IOException;
+import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -284,7 +286,14 @@ public final class EditorCaret implements Caret {
     private Action selectLineAction;
 
     private AbstractDocument activeDoc;
-    
+
+    /**
+     * Document that the positions of the current caret items belong to.
+     * Unlike {@link #activeDoc} it is kept across deinstall/install so that
+     * an IME-style reinstall into the same document can preserve the caret.
+     */
+    private Reference<Document> caretDocRef;
+
     private Thread lockThread;
     
     private int lockDepth;
@@ -1888,15 +1897,21 @@ public final class EditorCaret implements Caret {
             }
 
             // #269262 when IME is used, deinstall and install method is invoked
-            // so in such case, the existing position shoud be used
-            // because newDoc.StartPosition() may be an incorrect position
-            CaretInfo lastCaret = getLastCaret();
-            Position dotPos = lastCaret.getDotPosition();
+            // on the same document, so in such case the existing position should be used
+            // because newDoc.getStartPosition() may be an incorrect position.
+            // Otherwise (a different document) the existing position belongs to
+            // the previous document and its offset may be invalid in newDoc,
+            // so set caret to zero position (DefaultCaret impl does this too).
+            Document caretDoc = (caretDocRef != null) ? caretDocRef.get() : null;
+            Position dotPos = null;
+            if (caretDoc == newDoc) {
+                dotPos = getLastCaret().getDotPosition();
+            }
             if (dotPos == null) {
                 dotPos = newDoc.getStartPosition();
             }
+            caretDocRef = new WeakReference<>(newDoc);
 
-            // Set caret to zero position upon document change (DefaultCaret impl does this too)
             runTransaction(CaretTransaction.RemoveType.REMOVE_ALL_CARETS, 0,
                     new CaretItem[] { new CaretItem(this, dotPos, Position.Bias.Forward,
                             null, Position.Bias.Forward ) }, null);

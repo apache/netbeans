@@ -2452,6 +2452,11 @@ jobs:
       - name: Extract
         run: tar --zstd -xf build.tar.zst
 
+      # longest step (~40min): start it first, everything else runs behind it
+      - name: php.editor
+        background: true
+        run: ant $OPTS -Dtest.config=stable -f php/php.editor test
+
       - name: hudson.php
         run: ant $OPTS -f php/hudson.php test
 
@@ -2499,13 +2504,6 @@ jobs:
       - name: php.doctrine2
         run: ant $OPTS -f php/php.doctrine2 test
 
-      # longest step (~40min)
-      - name: php.editor
-        run: ant $OPTS -Dtest.config=stable -f php/php.editor test
-
-      - name: php.editor (unreliable tests)
-        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f php/php.editor test
-
       - name: php.latte
         run: ant $OPTS -f php/php.latte test
 
@@ -2541,6 +2539,14 @@ jobs:
 
       - name: spellchecker.bindings.php
         run: ant $OPTS -f php/spellchecker.bindings.php test
+
+      # collect the background php.editor tests
+      - name: Wait for all background steps
+        wait-all:
+
+      # after php.editor (stable) finished, so both configs never build the same module concurrently
+      - name: php.editor (unreliable tests)
+        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f php/php.editor test
 
       - name: Create Test Summary
         uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2.6

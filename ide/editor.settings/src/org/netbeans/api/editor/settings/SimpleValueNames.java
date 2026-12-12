@@ -469,6 +469,15 @@ public final class SimpleValueNames {
      */
     public static final String BRACE_FIRST_TOOLTIP = "editor-brace-first-tooltip"; // NOI18N
 
+    /**
+     * Merge external changes of a file into an open document instead of
+     * asking the user to reload the document.
+     * Values: Boolean instances.
+     * Default: true
+     * @since 1.93
+     */
+    public static final String MERGE_EXTERNAL_CHANGES = "editor-merge-external-changes"; // NOI18N
+
     @PatchedPublic
     private SimpleValueNames() {
         // to prevent instantialization

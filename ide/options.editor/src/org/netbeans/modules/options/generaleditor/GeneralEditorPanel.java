@@ -61,7 +61,10 @@ public class GeneralEditorPanel extends JPanel implements ActionListener {
         
         loc (cbBraceTooltip, "Brace_First_Tooltip");
         loc (cbShowBraceOutline, "Brace_Show_Outline");
-                
+
+        loc (cbMergeExternalChanges, "Merge_External_Changes");
+        cbMergeExternalChanges.setToolTipText(loc("AD_Merge_External_Changes"));
+
         cboEditorSearchType.setRenderer(new EditorSearchTypeRenderer(cboEditorSearchType.getRenderer()));
         cboEditorSearchType.setModel(new DefaultComboBoxModel<String>(new String [] { "default", "closing"})); //NOI18N
         cboEditorSearchType.addActionListener( new ActionListener() {
@@ -97,8 +100,11 @@ public class GeneralEditorPanel extends JPanel implements ActionListener {
         lEditorSearchType = new javax.swing.JLabel();
         jSeparator5 = new javax.swing.JSeparator();
         lSearch = new javax.swing.JLabel();
-        cboEditorSearchType = new javax.swing.JComboBox<String>();
+        cboEditorSearchType = new javax.swing.JComboBox<>();
         lSearchtypeTooltip = new javax.swing.JLabel();
+        lExternalFileChanges = new javax.swing.JLabel();
+        jSeparator7 = new javax.swing.JSeparator();
+        cbMergeExternalChanges = new javax.swing.JCheckBox();
         filler1 = new javax.swing.Box.Filler(new java.awt.Dimension(0, 0), new java.awt.Dimension(0, 0), new java.awt.Dimension(32767, 32767));
 
         setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
@@ -228,9 +234,38 @@ public class GeneralEditorPanel extends JPanel implements ActionListener {
         gridBagConstraints.weightx = 0.1;
         gridBagConstraints.insets = new java.awt.Insets(6, 1, 12, 0);
         add(lSearchtypeTooltip, gridBagConstraints);
+
+        lExternalFileChanges.setText(org.openide.util.NbBundle.getMessage(GeneralEditorPanel.class, "EXT_FILE_CHANGES")); // NOI18N
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 9;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.ABOVE_BASELINE_LEADING;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 5);
+        add(lExternalFileChanges, gridBagConstraints);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 9;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.ABOVE_BASELINE_LEADING;
+        gridBagConstraints.weightx = 0.1;
+        add(jSeparator7, gridBagConstraints);
+
+        org.openide.awt.Mnemonics.setLocalizedText(cbMergeExternalChanges, "&Merge externally changed files");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 10;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.insets = new java.awt.Insets(5, 15, 12, 0);
+        add(cbMergeExternalChanges, gridBagConstraints);
+        cbMergeExternalChanges.getAccessibleContext().setAccessibleName(org.openide.util.NbBundle.getMessage(GeneralEditorPanel.class, "AN_Merge_External_Changes")); // NOI18N
+        cbMergeExternalChanges.getAccessibleContext().setAccessibleDescription(org.openide.util.NbBundle.getMessage(GeneralEditorPanel.class, "AD_Merge_External_Changes")); // NOI18N
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 11;
         gridBagConstraints.fill = java.awt.GridBagConstraints.VERTICAL;
         gridBagConstraints.weighty = 0.1;
         add(filler1, gridBagConstraints);
@@ -240,16 +275,19 @@ public class GeneralEditorPanel extends JPanel implements ActionListener {
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JCheckBox cbBraceTooltip;
     private javax.swing.JCheckBox cbCamelCaseBehavior;
+    private javax.swing.JCheckBox cbMergeExternalChanges;
     private javax.swing.JCheckBox cbShowBraceOutline;
     private javax.swing.JComboBox<String> cboEditorSearchType;
     private javax.swing.Box.Filler filler1;
     private javax.swing.JSeparator jSeparator3;
     private javax.swing.JSeparator jSeparator5;
     private javax.swing.JSeparator jSeparator6;
+    private javax.swing.JSeparator jSeparator7;
     private javax.swing.JLabel lBracesMatching;
     private javax.swing.JLabel lCamelCaseBehavior;
     private javax.swing.JLabel lCamelCaseBehaviorExample;
     private javax.swing.JLabel lEditorSearchType;
+    private javax.swing.JLabel lExternalFileChanges;
     private javax.swing.JLabel lSearch;
     private javax.swing.JLabel lSearchtypeTooltip;
     // End of variables declaration//GEN-END:variables
@@ -264,16 +302,10 @@ public class GeneralEditorPanel extends JPanel implements ActionListener {
             c.getAccessibleContext ().setAccessibleName (loc ("AN_" + key));
             c.getAccessibleContext ().setAccessibleDescription (loc ("AD_" + key));
         }
-        if (c instanceof AbstractButton) {
-            Mnemonics.setLocalizedText (
-                (AbstractButton) c, 
-                loc ("CTL_" + key)
-            );
-        } else if (c instanceof JLabel) {
-            Mnemonics.setLocalizedText (
-                (JLabel) c, 
-                loc ("CTL_" + key)
-            );
+        if (c instanceof AbstractButton ab) {
+            Mnemonics.setLocalizedText(ab, loc("CTL_" + key));
+        } else if (c instanceof JLabel l) {
+            Mnemonics.setLocalizedText(l, loc ("CTL_" + key));
         }
     }
     
@@ -283,10 +315,11 @@ public class GeneralEditorPanel extends JPanel implements ActionListener {
         listen = false;
         if (model == null) {
             model = new Model ();
-            cbCamelCaseBehavior.addActionListener (this);
+            cbCamelCaseBehavior.addActionListener(this);
             cboEditorSearchType.addActionListener(this);
             cbBraceTooltip.addActionListener(this);
             cbShowBraceOutline.addActionListener(this);
+            cbMergeExternalChanges.addActionListener(this);
         }
         
         // Java Camel Case Navigation
@@ -305,6 +338,8 @@ public class GeneralEditorPanel extends JPanel implements ActionListener {
         cbBraceTooltip.setSelected(model.isBraceTooltip());
         cbShowBraceOutline.setSelected(model.isBraceOutline());
 
+        cbMergeExternalChanges.setSelected(model.isMergeExternalChanges());
+
         listen = true;
         changed = false;
     }
@@ -320,6 +355,8 @@ public class GeneralEditorPanel extends JPanel implements ActionListener {
         
         model.setBraceOutline(cbShowBraceOutline.isSelected());
         model.setBraceTooltip(cbBraceTooltip.isSelected());
+
+        model.setMergeExternalChanges(cbMergeExternalChanges.isSelected());
 
         changed = false;
     }
@@ -342,7 +379,8 @@ public class GeneralEditorPanel extends JPanel implements ActionListener {
         changed = model.isCamelCaseJavaNavigation() != cbCamelCaseBehavior.isSelected()
                 || !model.getEditorSearchType().equals((String) cboEditorSearchType.getSelectedItem())
                 || model.isBraceOutline() != cbShowBraceOutline.isSelected()
-                || model.isBraceTooltip() != cbBraceTooltip.isSelected();
+                || model.isBraceTooltip() != cbBraceTooltip.isSelected()
+                || model.isMergeExternalChanges() != cbMergeExternalChanges.isSelected();
     }
     
     

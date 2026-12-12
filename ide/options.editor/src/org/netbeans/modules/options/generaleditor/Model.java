@@ -29,7 +29,6 @@ import org.netbeans.api.editor.mimelookup.MimeLookup;
 import org.netbeans.api.editor.mimelookup.MimePath;
 import org.netbeans.api.editor.settings.SimpleValueNames;
 import org.netbeans.modules.editor.settings.storage.api.EditorSettings;
-import org.openide.util.Lookup;
 import org.openide.util.NbPreferences;
 
 
@@ -74,12 +73,12 @@ public class Model {
         boolean foldMethods,
         boolean foldTags
     ) {
-        Collection<String> mimeTypes = new ArrayList<String>(EditorSettings.getDefault().getAllMimeTypes());
+        Collection<String> mimeTypes = new ArrayList<>(EditorSettings.getDefault().getAllMimeTypes());
         mimeTypes.add("");
         for(String mimeType : mimeTypes) {
             Preferences prefs = MimeLookup.getLookup(mimeType).lookup(Preferences.class);
             
-            prefs.putBoolean(SimpleValueNames.CODE_FOLDING_ENABLE, Boolean.valueOf(showCodeFolding));
+            prefs.putBoolean(SimpleValueNames.CODE_FOLDING_ENABLE, showCodeFolding);
             prefs.putBoolean("code-folding-collapse-import", foldImports); //NOI18N
             prefs.putBoolean("code-folding-collapse-initial-comment", foldInitialComent); //NOI18N
             prefs.putBoolean("code-folding-collapse-innerclass", foldInnerClasses); //NOI18N
@@ -122,6 +121,16 @@ public class Model {
         prefs.putBoolean(SimpleValueNames.BRACE_FIRST_TOOLTIP, show);
     }
     
+    boolean isMergeExternalChanges() {
+        Preferences prefs = MimeLookup.getLookup(MimePath.EMPTY).lookup(Preferences.class);
+        return prefs.getBoolean(SimpleValueNames.MERGE_EXTERNAL_CHANGES, true);
+    }
+    
+    void setMergeExternalChanges(boolean value) {
+        Preferences prefs = MimeLookup.getLookup(MimePath.EMPTY).lookup(Preferences.class);
+        prefs.putBoolean(SimpleValueNames.MERGE_EXTERNAL_CHANGES, value);
+    }
+    
     String getEditorSearchType() {
         Preferences prefs = MimeLookup.getLookup(MimePath.EMPTY).lookup(Preferences.class);
         return prefs.get(SimpleValueNames.EDITOR_SEARCH_TYPE, "default");
@@ -144,7 +153,7 @@ public class Model {
     
     private boolean getParameter(String parameterName, boolean defaultValue) {
         Set<String> mimeTypes = EditorSettings.getDefault().getAllMimeTypes();
-        List<String> list = new ArrayList<String>(PRIVILEDGED_MIME_TYPES);
+        List<String> list = new ArrayList<>(PRIVILEDGED_MIME_TYPES);
         list.addAll(mimeTypes);
         
         for(String mimeType : list) {
@@ -159,19 +168,4 @@ public class Model {
         return defaultValue;
     }
     
-    private Preferences getJavaModulePreferenes() {
-        try {
-            ClassLoader cl = Lookup.getDefault().lookup(ClassLoader.class);
-            Class accpClass = cl.loadClass("org.netbeans.modules.editor.java.AbstractCamelCasePosition"); // NOI18N
-            if (accpClass == null) {
-                return null;
-            }
-            return NbPreferences.forModule(accpClass);
-        } catch (ClassNotFoundException ex) {
-            return null;
-        }
-    }
-    
 }
-
-

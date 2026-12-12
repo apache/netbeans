@@ -32,12 +32,13 @@ import org.openide.filesystems.FileObject;
  */
 @org.openide.util.lookup.ServiceProvider(service=org.netbeans.api.java.source.JavaSourceTaskFactory.class)
 public class JPAProblemFinderFactory extends EditorAwareJavaSourceTaskFactory {
-    private FileObject file = null;
+    private final FileObject file = null;
     
     public JPAProblemFinderFactory(){
         super(Phase.RESOLVED, Priority.BELOW_NORMAL);
     }
     
+    @Override
     public CancellableTask<CompilationInfo> createTask(FileObject file) {
         return new JPAProblemFinder.ProblemFinderCompInfo(file);
     }

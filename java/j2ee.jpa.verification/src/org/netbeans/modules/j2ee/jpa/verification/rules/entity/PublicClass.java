@@ -19,12 +19,12 @@
 
 package org.netbeans.modules.j2ee.jpa.verification.rules.entity;
 
-import com.sun.source.tree.Tree;
 import java.io.IOException;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import org.netbeans.api.java.source.ElementHandle;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.fixes.MakeClassPublic;
@@ -41,6 +41,7 @@ import org.netbeans.spi.java.hints.ErrorDescriptionFactory;
 import org.netbeans.spi.java.hints.Hint;
 import org.netbeans.spi.java.hints.HintContext;
 import org.netbeans.spi.java.hints.TriggerPattern;
+import org.netbeans.spi.java.hints.TriggerPatterns;
 import org.openide.util.NbBundle;
 
 /**
@@ -60,10 +61,13 @@ import org.openide.util.NbBundle;
 public class PublicClass {
     
     
-    @TriggerPattern(value = JPAAnnotations.ID_CLASS)//NOI18N
+    @TriggerPatterns(value = {
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ID_CLASS),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ID_CLASS)
+    })
     public static ErrorDescription apply(HintContext hc){
         
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if it is an annotation
         }
 
@@ -79,11 +83,11 @@ public class PublicClass {
             model.runReadAction(new MetadataModelAction<EntityMappingsMetadata, Void>() {
                 @Override
                 public Void run(EntityMappingsMetadata metadata) {
-                    if(ctx.getModelElement() instanceof Entity) {
-                        idclass[0] = ((Entity) ctx.getModelElement()).getIdClass();
+                    if(ctx.getModelElement() instanceof Entity entity) {
+                        idclass[0] = entity.getIdClass();
 
-                    } else if (ctx.getModelElement() instanceof MappedSuperclass) {
-                        idclass[0] = ((MappedSuperclass) ctx.getModelElement()).getIdClass();
+                    } else if (ctx.getModelElement() instanceof MappedSuperclass mappedSuperclass) {
+                        idclass[0] = mappedSuperclass.getIdClass();
                     } 
                     return null;
                 }

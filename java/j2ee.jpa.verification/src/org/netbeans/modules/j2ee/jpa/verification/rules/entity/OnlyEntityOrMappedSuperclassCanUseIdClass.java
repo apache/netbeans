@@ -21,11 +21,12 @@ package org.netbeans.modules.j2ee.jpa.verification.rules.entity;
 
 import com.sun.source.tree.Tree;
 import com.sun.source.util.TreePath;
-import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.TypeElement;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
@@ -64,14 +65,18 @@ public class OnlyEntityOrMappedSuperclassCanUseIdClass {
             return null;
         }
         TypeElement subject = ctx.getJavaClass();
-        AnnotationMirror isENtityMapped = getFirstAnnotationFromGivenSet(subject,
-                Arrays.asList(JPAAnnotations.ENTITY, JPAAnnotations.MAPPED_SUPERCLASS));
+        boolean isJakarta = JPAHelper.isJakarta(subject, hc.getInfo().getElements());
+        AnnotationMirror isEntityMapped = isJakarta ?
+                getFirstAnnotationFromGivenSet(subject,
+                List.of(JPAAnnotations.JAKARTA_ENTITY, JPAAnnotations.JAKARTA_MAPPED_SUPERCLASS))
+                :  getFirstAnnotationFromGivenSet(subject,
+                List.of(JPAAnnotations.JAVAX_ENTITY, JPAAnnotations.JAVAX_MAPPED_SUPERCLASS));
         
-        if(isENtityMapped != null) {
+        if(isEntityMapped != null) {
             return null;
         }
         
-        if (Utilities.hasAnnotation(subject, JPAAnnotations.ID_CLASS)){
+        if (Utilities.hasAnnotation(subject, isJakarta ? JPAAnnotations.JAKARTA_ID_CLASS : JPAAnnotations.JAVAX_ID_CLASS)){
             
            TreePath par = hc.getPath();
             while (par != null && par.getParentPath() != null && par.getLeaf().getKind() != Tree.Kind.CLASS) {

@@ -21,11 +21,13 @@ package org.netbeans.modules.j2ee.jpa.verification.rules.entity;
 import com.sun.source.tree.Tree;
 import com.sun.source.util.TreePath;
 import java.io.IOException;
+import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
 import org.netbeans.api.java.source.ElementHandle;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
@@ -36,6 +38,7 @@ import org.netbeans.modules.j2ee.persistence.api.metadata.orm.Entity;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.EntityMappingsMetadata;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.IdClass;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.MappedSuperclass;
+import org.netbeans.modules.j2ee.persistence.dd.common.Persistence;
 import org.netbeans.spi.editor.hints.ErrorDescription;
 import org.netbeans.spi.editor.hints.Fix;
 import org.netbeans.spi.java.hints.ErrorDescriptionFactory;
@@ -62,11 +65,15 @@ import org.openide.util.NbBundle;
 public class SerializableClass {
 
     @TriggerPatterns(value = {
-        @TriggerPattern(value = JPAAnnotations.ENTITY),
-        @TriggerPattern(value = JPAAnnotations.EMBEDDABLE),
-        @TriggerPattern(value = JPAAnnotations.ID_CLASS)})
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ID_CLASS),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ID_CLASS)
+    })
     public static ErrorDescription apply(HintContext hc) {
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if it is an annotation
         }
 
@@ -74,10 +81,19 @@ public class SerializableClass {
         if (ctx == null || hc.isCanceled()) {
             return null;
         }
+        if (JPAHelper.isAtLeast(ctx.getJpaVersion(), Persistence.VERSION_3_2)) {
+            // since Jakarta Persistence 3.2 neither entities nor primary key classes
+            // are required to implement Serializable
+            return null;
+        }
 
         TypeElement subject = ctx.getJavaClass();
 
-        boolean idClass = "IdClass".equals(hc.getPath().getLeaf().toString());
+        // works for @IdClass as well as fully qualified @javax/jakarta.persistence.IdClass
+        Element annType = hc.getInfo().getTrees().getElement(hc.getPath());
+        boolean idClass = annType instanceof TypeElement
+                && (((TypeElement) annType).getQualifiedName().contentEquals(JPAAnnotations.JAKARTA_ID_CLASS)
+                    || ((TypeElement) annType).getQualifiedName().contentEquals(JPAAnnotations.JAVAX_ID_CLASS));
         if (idClass) {
             final IdClass[] idclass = {null};
             try {
@@ -85,11 +101,11 @@ public class SerializableClass {
                 model.runReadAction(new MetadataModelAction<EntityMappingsMetadata, Void>() {
                     @Override
                     public Void run(EntityMappingsMetadata metadata) {
-                        if (ctx.getModelElement() instanceof Entity) {
-                            idclass[0] = ((Entity) ctx.getModelElement()).getIdClass();
+                        if (ctx.getModelElement() instanceof Entity entity) {
+                            idclass[0] = entity.getIdClass();
 
-                        } else if (ctx.getModelElement() instanceof MappedSuperclass) {
-                            idclass[0] = ((MappedSuperclass) ctx.getModelElement()).getIdClass();
+                        } else if (ctx.getModelElement() instanceof MappedSuperclass mappedSuperclass) {
+                            idclass[0] = mappedSuperclass.getIdClass();
                         }
                         return null;
                     }
@@ -154,8 +170,7 @@ public class SerializableClass {
         for (TypeMirror iface : subject.getInterfaces()) {
             if ("java.io.Serializable".equals(iface.toString())) { //NOI18N
                 return true;
-            } else if (iface instanceof DeclaredType) {
-                DeclaredType iType = (DeclaredType) iface;
+            } else if (iface instanceof DeclaredType iType) {
                 if (extendsFromSerializable((TypeElement) iType.asElement())) {
                     return true;
                 }

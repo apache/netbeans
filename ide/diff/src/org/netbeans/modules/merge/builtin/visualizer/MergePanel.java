@@ -32,6 +32,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.*;
 import javax.swing.text.*;
+import org.netbeans.modules.diff.builtin.visualizer.DocumentEnd;
 import org.netbeans.api.diff.Difference;
 import org.netbeans.api.editor.settings.SimpleValueNames;
 import org.openide.actions.CopyAction;
@@ -714,8 +715,8 @@ public class MergePanel extends javax.swing.JPanel implements java.awt.event.Act
     private void initGlobalSizes() {
         StyledDocument doc1 = (StyledDocument) jEditorPane1.getDocument();
         StyledDocument doc2 = (StyledDocument) jEditorPane2.getDocument();
-        int numLines1 = org.openide.text.NbDocument.findLineNumber(doc1, doc1.getEndPosition().getOffset());
-        int numLines2 = org.openide.text.NbDocument.findLineNumber(doc2, doc2.getEndPosition().getOffset());
+        int numLines1 = DocumentEnd.lastLineIndex(doc1);
+        int numLines2 = DocumentEnd.lastLineIndex(doc2);
         int numLines = Math.max(numLines1, numLines2);
         if (numLines < 1) numLines = 1;
         this.totalLines = numLines;
@@ -1078,9 +1079,9 @@ public class MergePanel extends javax.swing.JPanel implements java.awt.event.Act
         linesComp3 = new LinesComponent(jEditorPane3);
         resultScrollPane.setRowHeaderView(linesComp3);
         resultLineNumbers = new int[1];
+        // doc is a StyledDocument: non-styled kit documents are replaced above.
         assureResultLineNumbersLength(
-            org.openide.text.NbDocument.findLineNumber((StyledDocument) doc,
-                                                       doc.getEndPosition().getOffset()) + 1);
+            DocumentEnd.lastLineIndex((StyledDocument) doc) + 1);
         for (int i = 0; i < resultLineNumbers.length; i++) resultLineNumbers[i] = i;
     }
     
@@ -1620,25 +1621,31 @@ public class MergePanel extends javax.swing.JPanel implements java.awt.event.Act
     }
     
     private void addEmptyLines(StyledDocument doc, int line, int numLines) {
-        int lastOffset = doc.getEndPosition().getOffset();
-        int totLines = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
-        //int totLines = doc.getDefaultRootElement().getElementIndex(lastOffset);
-        int offset = lastOffset;
-        if (line <= totLines) {
-            offset = org.openide.text.NbDocument.findLineOffset(doc, line);
-            //offset = doc.getDefaultRootElement().getElement(line).getStartOffset();
-        } else {
-            offset = lastOffset - 1;
-            Logger logger = Logger.getLogger(MergePanel.class.getName());
-            logger.log(Level.WARNING, "line({0}) > totLines({1}): final offset({2})", new Object[] {line, totLines, offset}); //NOI18N
-            logger.log(Level.INFO, null, new Exception());
-        }
+        // Find the insert offset under the read lock; insertString takes the
+        // write lock itself and must stay outside render().
+        int[] insertOffset = new int[1];
+        doc.render(() -> {
+            int lastOffset = DocumentEnd.endOffset(doc);
+            int totLines = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
+            //int totLines = doc.getDefaultRootElement().getElementIndex(lastOffset);
+            int offset = lastOffset;
+            if (line <= totLines) {
+                offset = org.openide.text.NbDocument.findLineOffset(doc, line);
+                //offset = doc.getDefaultRootElement().getElement(line).getStartOffset();
+            } else {
+                offset = lastOffset - 1;
+                Logger logger = Logger.getLogger(MergePanel.class.getName());
+                logger.log(Level.WARNING, "line({0}) > totLines({1}): final offset({2})", new Object[] {line, totLines, offset}); //NOI18N
+                logger.log(Level.INFO, null, new Exception());
+            }
+            insertOffset[0] = offset;
+        });
         //int endOffset = doc.getEndPosition().getOffset();
         //if (offset > endOffset) offset = endOffset;
         String insStr = strCharacters('\n', numLines);
         //System.out.println("addEmptyLines = '"+insStr+"'");
         try {
-            doc.insertString(offset, insStr, null);
+            doc.insertString(insertOffset[0], insStr, null);
         } catch (BadLocationException e) {
             org.openide.ErrorManager.getDefault().notify(e);
         }

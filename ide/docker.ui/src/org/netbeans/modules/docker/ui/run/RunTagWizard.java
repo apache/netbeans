@@ -144,11 +144,11 @@ public class RunTagWizard {
         final boolean privileged = (Boolean) wiz.getProperty(PRIVILEGED_PROPERTY);
         final boolean randomBind = portRandom != null ? portRandom : RANDOM_BIND_DEFAULT;
         final boolean mountVolumes = (Boolean) wiz.getProperty(VOLUMES_PROPERTY);
-        Map<String, String> volumesTableVar = (Map<String, String>) wiz.getProperty(VOLUMES_TABLE_PROPERTY);
-        if (volumesTableVar == null) {
-            volumesTableVar = new HashMap<>();
+        List<VolumeMapping> volumesVar = (List<VolumeMapping>) wiz.getProperty(VOLUMES_TABLE_PROPERTY);
+        if (volumesVar == null) {
+            volumesVar = Collections.emptyList();
         }
-        final Map<String, String> volumesTable = volumesTableVar;
+        final List<VolumeMapping> volumes = volumesVar;
         final List<EnvEntry> envEntries = (List<EnvEntry>) wiz.getProperty(ENV_ENTRIES);
         final String envFileString = (String) wiz.getProperty(ENV_FILE);
 
@@ -207,11 +207,17 @@ public class RunTagWizard {
                         portBindings.put(e.getKey(), arr);
                     }
                 }
-                if (mountVolumes) {
-                    JSONArray binds = new JSONArray();
-                    hostConfig.put("Binds", binds);
-                    for (String target : volumesTable.keySet()) {
-                        binds.add(volumesTable.get(target) + ":" + target);
+                if (mountVolumes && !volumes.isEmpty()) {
+                    // Mounts rather than Binds: no "host:container" string
+                    // to split, which is ambiguous with Windows drive letters.
+                    JSONArray mounts = new JSONArray();
+                    hostConfig.put("Mounts", mounts);
+                    for (VolumeMapping volume : volumes) {
+                        JSONObject mount = new JSONObject();
+                        mount.put("Type", "bind");
+                        mount.put("Source", volume.hostPath());
+                        mount.put("Target", volume.containerPath());
+                        mounts.add(mount);
                     }
                 }
                 JSONArray env = new JSONArray();

@@ -264,7 +264,9 @@ public class NbMainSequence extends WizardSequence {
                 LogManager.log("    zipping OSGi caches");
                 File zipFile = new File(tmpCacheDir, "populate.zip");
                 ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(zipFile));            
-                FileUtils.zip(new File (tmpCacheDir, "netigso"), zos, tmpCacheDir, new ArrayList <File> ());
+                for (File storage : felixStorages(tmpCacheDir)) {
+                    FileUtils.zip(storage, zos, tmpCacheDir, new ArrayList <File> ());
+                }
                 zos.close();
                 LogManager.log("    .... success ");
             } catch (Exception ioe) {
@@ -283,7 +285,9 @@ public class NbMainSequence extends WizardSequence {
             
             compositeProgress.setDetail((ResourceUtils.getString(NbMainSequence.class, "NBMS.CACHE.cleaning"))); // NOI18N
             try {
-                FileUtils.deleteFile(new File(tmpCacheDir, "netigso"), true, removeUselessFileProgress);
+                for (File storage : felixStorages(tmpCacheDir)) {
+                    FileUtils.deleteFile(storage, true, removeUselessFileProgress);
+                }
                 FileUtils.deleteFile(new File(tmpCacheDir, "lastModified"), true, removeUselessFileProgress);
                 FileUtils.deleteFile(new File(tmpCacheDir, "catalogcache"), true, removeUselessFileProgress);
                 
@@ -525,6 +529,22 @@ public class NbMainSequence extends WizardSequence {
         }
     }
     
+    /**
+     * Lists the Felix storage folders in a cache directory: {@code netigso}
+     * and, when it could not be deleted, {@code netigso-<n>}. Keep in sync
+     * with {@code org.netbeans.core.netigso.Netigso}.
+     */
+    private static File[] felixStorages(File cacheDir) {
+        File[] storages = cacheDir.listFiles(new FilenameFilter() {
+            @Override
+            public boolean accept(File dir, String name) {
+                return (name.equals("netigso") || name.matches("netigso-[0-9]+")) // NOI18N
+                        && new File(dir, name).isDirectory();
+            }
+        });
+        return storages == null ? new File[0] : storages;
+    }
+
     private static URL getExtraUC() {
         URL urlExtra = null;
         String extraUC = null;

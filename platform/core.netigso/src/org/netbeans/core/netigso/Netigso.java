@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiPredicate;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
@@ -85,12 +86,19 @@ implements Cloneable, Stamps.Updater {
     static final Logger LOG = Logger.getLogger(Netigso.class.getName());
     private static final AtomicBoolean SELF_QUERY = new AtomicBoolean();
     private static final String[] EMPTY = {};
+    private static final String DEFAULT_STORAGE = "netigso"; // NOI18N
+    /** Suffix of a storage folder that was renamed so it can be deleted. */
+    private static final String DELETED_SUFFIX = ".deleted"; // NOI18N
+    /** Key of the Felix storage folder name in the netigso-bundles cache. Not a valid code name base. */
+    static final String STORAGE_KEY = ".storage"; // NOI18N
 
     private Framework framework;
     private ClassLoader frameworkLoader;
     private NetigsoActivator activator;
     private Integer defaultStartLevel;
     private String defaultCoveredPkgs;
+    /** Name of the Felix storage folder in the cache directory. */
+    private volatile String storage = DEFAULT_STORAGE;
     
     @Override
     protected NetigsoFramework clone() {
@@ -462,10 +470,107 @@ implements Cloneable, Stamps.Updater {
 
     private File getNetigsoCache() throws IllegalStateException {
         // Explicitly specify the directory to use for caching bundles.
-        return Places.getCacheSubdirectory("netigso");
+        return Places.getCacheSubdirectory(storage);
     }
 
-    private void deleteRec(File dir) {
+    /**
+     * Deletes every Felix storage folder in the cache directory and selects
+     * the storage folder to use now. Felix must start on an empty storage:
+     * it reuses an existing bundleN folder for a new bundle id and then
+     * reads the stale jar in it. On Windows a file that another process holds
+     * open cannot be deleted, so a folder can stay. Then a new folder name
+     * is used.
+     *
+     * @param cacheDir the cache directory
+     * @return the name of a storage folder that does not exist
+     */
+    static String cleanStorage(File cacheDir) {
+        return cleanStorage(cacheDir, File::renameTo);
+    }
+
+    /**
+     * Same as {@link #cleanStorage(File)}, with the operation that renames
+     * a folder before it is deleted.
+     *
+     * @param cacheDir the cache directory
+     * @param rename renames a folder, returns {@code false} on failure
+     * @return the name of a storage folder that does not exist
+     */
+    static String cleanStorage(File cacheDir, BiPredicate<File, File> rename) {
+        deleteStorages(cacheDir, null, rename);
+        for (int i = 0; ; i++) {
+            String name = i == 0 ? DEFAULT_STORAGE : DEFAULT_STORAGE + "-" + i; // NOI18N
+            if (!new File(cacheDir, name).exists()) {
+                if (i > 0) {
+                    LOG.log(Level.WARNING,
+                        "Cannot delete the OSGi bundle cache in {0}; is another instance using it? Using {1} instead.", // NOI18N
+                        new Object[] { new File(cacheDir, DEFAULT_STORAGE), name });
+                }
+                return name;
+            }
+        }
+    }
+
+    /**
+     * Deletes the Felix storage folders in the cache directory, except one.
+     * A folder is first renamed and only then deleted. On Windows the rename
+     * fails while another process holds a file in the folder open, so a
+     * storage that another instance uses is left whole: deleting it file by
+     * file would remove the files that are not open and corrupt that storage.
+     *
+     * @param cacheDir the cache directory
+     * @param keep name of the storage folder to keep, {@code null} to delete all
+     * @param rename renames a folder, returns {@code false} on failure
+     */
+    static void deleteStorages(File cacheDir, String keep, BiPredicate<File, File> rename) {
+        File[] old = cacheDir.listFiles();
+        if (old == null) {
+            return;
+        }
+        for (File f : old) {
+            if (!f.isDirectory()) {
+                continue;
+            }
+            String name = f.getName();
+            if (name.endsWith(DELETED_SUFFIX)
+                    && isStorageName(name.substring(0, name.length() - DELETED_SUFFIX.length()))) {
+                // left by an earlier run that could not finish the delete
+                deleteRec(f);
+            } else if (isStorageName(name) && !name.equals(keep)) {
+                File trash = new File(cacheDir, name + DELETED_SUFFIX);
+                if (trash.exists()) {
+                    deleteRec(trash);
+                }
+                if (rename.test(f, trash)) {
+                    deleteRec(trash);
+                } else {
+                    LOG.log(Level.FINE, "Cannot rename {0}; it may be in use", f); // NOI18N
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads and removes the storage folder name from the netigso-bundles
+     * cache properties.
+     *
+     * @param p the cache properties
+     * @return the storage folder name, {@code netigso} if the cache has no
+     *   valid name (for example a cache written by an older version)
+     */
+    static String readStorageName(Properties p) {
+        Object name = p.remove(STORAGE_KEY);
+        if (name instanceof String && isStorageName((String) name)) {
+            return (String) name;
+        }
+        return DEFAULT_STORAGE;
+    }
+
+    private static boolean isStorageName(String name) {
+        return DEFAULT_STORAGE.equals(name) || name.matches(DEFAULT_STORAGE + "-[0-9]+"); // NOI18N
+    }
+
+    private static void deleteRec(File dir) {
         File[] arr = dir.listFiles();
         if (arr != null) {
             for (File f : arr) {
@@ -632,18 +737,27 @@ implements Cloneable, Stamps.Updater {
         try {
             InputStream is = Stamps.getModulesJARs().asStream("netigso-bundles");
             if (is == null) {
-                File f;
+                File cacheDir;
                 try {
-                    f = getNetigsoCache();
+                    cacheDir = Places.getCacheDirectory();
                 } catch (IllegalStateException ex) {
                     return;
                 }
-                deleteRec(f);
+                storage = cleanStorage(cacheDir);
                 return;
             }
             Properties p = new Properties();
             p.load(is);
             is.close();
+            storage = readStorageName(p);
+            if (!DEFAULT_STORAGE.equals(storage)) {
+                // an earlier start could not delete the old storage; try again
+                try {
+                    deleteStorages(Places.getCacheDirectory(), storage, File::renameTo);
+                } catch (IllegalStateException ex) {
+                    // no cache directory
+                }
+            }
             for (Map.Entry<Object, Object> entry : p.entrySet()) {
                 String k = (String)entry.getKey();
                 String v = (String)entry.getValue();
@@ -668,6 +782,7 @@ implements Cloneable, Stamps.Updater {
             }
             p.setProperty(entry.getKey(), sb.toString());
         }
+        p.setProperty(STORAGE_KEY, storage);
 
         p.store(os, null);
     }

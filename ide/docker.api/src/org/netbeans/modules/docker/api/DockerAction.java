@@ -1271,6 +1271,8 @@ public class DockerAction {
             } else if ("file".equals(realUrl.getProtocol())) {
                 SocketChannel channel = SocketChannel.open(UnixDomainSocketAddress.of(Path.of(realUrl.getFile())));
                 return Endpoint.forSocketChannel(channel);
+            } else if ("npipe".equals(realUrl.getProtocol())) {
+                return Endpoint.forNamedPipe(realUrl);
             } else {
                 throw new IOException("Unknown protocol: " + realUrl.getProtocol());
             }
@@ -1281,11 +1283,16 @@ public class DockerAction {
 
     private Pair<String, String> getHostHeader() throws MalformedURLException {
         URL url = getUrl();
+        String host = url.getHost();
+        if (host == null || host.isEmpty()) {
+            // unix socket and named pipe URLs have no host
+            host = "localhost"; // NOI18N
+        }
         int port = url.getPort();
         if (port <= 0) {
-            return Pair.of("Host", url.getHost()); // NOI18N
+            return Pair.of("Host", host); // NOI18N
         } else {
-            return Pair.of("Host", url.getHost() + ":" + port); // NOI18N
+            return Pair.of("Host", host + ":" + port); // NOI18N
         }
     }
 

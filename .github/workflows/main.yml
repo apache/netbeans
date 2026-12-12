@@ -84,6 +84,9 @@ env:
   # 'ci:no-build' disables the build job (and test jobs too)
   # 'ci:dev-build' produces an artifact containing a runnable NetBeans zip distribution
 
+  # 'IDE' label
+  test_ide: ${{ contains(github.event.pull_request.labels.*.name, 'IDE') || contains(github.event.pull_request.labels.*.name, 'ci:all-tests') || github.event_name != 'pull_request' }}
+
   # 'Java' label
   test_java: ${{ contains(github.event.pull_request.labels.*.name, 'Java') || contains(github.event.pull_request.labels.*.name, 'ci:all-tests') || github.event_name != 'pull_request' }}
 
@@ -542,6 +545,8 @@ jobs:
 
   ide-modules-test:
     name: IDE Modules on Linux/JDK ${{ matrix.java }}
+    # equals env.test_platform == 'true'
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'IDE') || contains(github.event.pull_request.labels.*.name, 'ci:all-tests') || github.event_name != 'pull_request' }}
     needs: base-build
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 60

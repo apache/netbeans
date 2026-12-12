@@ -178,6 +178,155 @@ public class ElementJavadocTest extends NbTestCase {
         assertEquals(expectedJavadoc, actualJavadoc);
     }
     
+    public void testReturnInlineTag() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test {
+                        /**
+                         * {@return some value.}
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.<p><b>Returns:</b><blockquote>some value.</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
     
-    
+    public void testInheritedReturnInlineTag1() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                        public int ge<caret>t() { return 0; }
+                    }
+                    class Base {
+                        /**
+                         * {@return some value.}
+                         */
+                        public int get() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.<p><b>Returns:</b><blockquote>some value.</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testInheritedReturnInlineTag2() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                        /**
+                         * {@return prefix {@inheritDoc} suffix}
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    class Base {
+                        /**
+                         * {@return some value}
+                         */
+                        public int get() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns prefix some value suffix.<p><b>Returns:</b><blockquote>prefix some value suffix</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testReturnInlineTagDotAdded() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                        /**
+                         * {@return some value}
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.<p><b>Returns:</b><blockquote>some value</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testReturnInlineTagDotAddedMarkdown1a() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                         ///{@return some value}
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.\n<p><b>Returns:</b><blockquote>some value\n</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testReturnInlineTagDotAddedMarkdown1b() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                         ///{@return some {@code null} value}
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some <code>null</code> value.\n<p><b>Returns:</b><blockquote>some <code>null</code> value\n</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testReturnInlineTagDotAddedMarkdown1c() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                         ///{@return {@code null}}
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns <code>null</code>.<p><b>Returns:</b><blockquote><code>null</code></blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testReturnInlineTagDotAddedMarkdown2() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                         ///{@return some value.}
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value.\n<p><b>Returns:</b><blockquote>some value.\n</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testReturnInlinePreferBlockReturn() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                        /**
+                         * {@return inline}
+                         * @return block
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns inline.<p><b>Returns:</b><blockquote>block</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testDuplicatedInlineReturnPromotionToBlock() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                        /**
+                         * {@return some value} {@return other value}
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value. Returns other value.<p><b>Returns:</b><blockquote>some value</blockquote>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
 }

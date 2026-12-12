@@ -542,7 +542,8 @@ public class MavenProjectGrammar extends AbstractSchemaBasedGrammar {
         }
         
         if (path.endsWith("dependencies/dependency/groupId") || //NOI18N
-            path.endsWith("extensions/extension/groupId")) {    //NOI18N
+            path.endsWith("extensions/extension/groupId") ||     //NOI18N
+            path.endsWith("exclusions/exclusion/groupId")) {    //NOI18N
                 Result<String> result = RepositoryQueries.getGroupsResult(RepositoryPreferences.getInstance().getRepositoryInfos());
                 List<String> elems = result.getResults();
                 ArrayList<GrammarResult> texts = new ArrayList<>();
@@ -571,7 +572,8 @@ public class MavenProjectGrammar extends AbstractSchemaBasedGrammar {
            
         }
         if (path.endsWith("dependencies/dependency/artifactId") || //NOI18N
-            path.endsWith("extensions/extension/artifactId")) {    //NOI18N
+            path.endsWith("extensions/extension/artifactId") ||    //NOI18N
+            path.endsWith("exclusions/exclusion/artifactId")) {    //NOI18N
             Node previous;
             if (virtualTextCtx.getCurrentPrefix().length() == 0) {
                 previous = virtualTextCtx.getPreviousSibling();

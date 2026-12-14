@@ -125,11 +125,9 @@
           <Layout class="org.netbeans.modules.form.compat2.layouts.support.JScrollPaneSupportLayout"/>
           <SubComponents>
             <Component class="javax.swing.JEditorPane" name="jpqlEditor">
-              <Properties>
-                <Property name="contentType" type="java.lang.String" editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
-                  <Connection code="&quot;text/x-jpql&quot;" type="code"/>
-                </Property>
-              </Properties>
+              <AuxValues>
+                <AuxValue name="JavaCodeGenerator_CreateCodePost" type="java.lang.String" value="jpqlEditor.setEditorKit(org.openide.text.CloneableEditorSupport.getEditorKit(&quot;text/x-jpql&quot;));"/>
+              </AuxValues>
             </Component>
           </SubComponents>
         </Container>

@@ -582,6 +582,7 @@ public final class JPQLEditorTopComponent extends TopComponent {
         splitPane = new javax.swing.JSplitPane();
         jScrollPane1 = new javax.swing.JScrollPane();
         jpqlEditor = new javax.swing.JEditorPane();
+        jpqlEditor.setEditorKit(org.openide.text.CloneableEditorSupport.getEditorKit("text/x-jpql"));
         containerPanel = new javax.swing.JPanel();
         toolBar2 = new javax.swing.JToolBar();
         resultToggleButton = new javax.swing.JToggleButton();
@@ -639,7 +640,6 @@ public final class JPQLEditorTopComponent extends TopComponent {
         splitPane.setDividerSize(7);
         splitPane.setOrientation(javax.swing.JSplitPane.VERTICAL_SPLIT);
 
-        jpqlEditor.setContentType("text/x-jpql");
         jScrollPane1.setViewportView(jpqlEditor);
 
         splitPane.setTopComponent(jScrollPane1);

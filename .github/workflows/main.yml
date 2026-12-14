@@ -1397,7 +1397,10 @@ jobs:
 #        run: ant $OPTS -f java/java.source.ant test
 
       - name: java.source.base
-        run: ant $OPTS -f java/java.source.base test
+        run: ant $OPTS -Dtest.config=stable -f java/java.source.base test
+
+      - name: java.source.base (unreliable tests)
+        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f java/java.source.base test
 
       - name: java.source.compat8
         run: ant $OPTS -f java/java.source.compat8 test

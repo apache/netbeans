@@ -109,7 +109,9 @@ public class ReformatterTest extends NbTestCase {
         File cacheFolder = new File(getWorkDir(), "var/cache/index");
         cacheFolder.mkdirs();
         IndexUtil.setCacheFolder(cacheFolder);
-        MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class).clear();
+        Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
+        preferences.clear();
+        preferences.flush();
     }
 
     public void testClass() throws Exception {
@@ -124,6 +126,7 @@ public class ReformatterTest extends NbTestCase {
         final int[] counter = new int[]{0};
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putInt("text-limit-width", 30);
+        preferences.flush();
         Task<WorkingCopy> task = new Task<WorkingCopy>() {
 
             @Override
@@ -145,42 +148,54 @@ public class ReformatterTest extends NbTestCase {
         testSource.runModificationTask(task).commit();
 
         preferences.putBoolean("spaceBeforeClassDeclLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeClassDeclLeftBrace", true);
 
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.putBoolean("indentTopLevelClassMembers", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("indentTopLevelClassMembers", true);
 
         preferences.put("wrapExtendsImplementsKeyword", CodeStyle.WrapStyle.WRAP_IF_LONG.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("wrapExtendsImplementsKeyword", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("wrapExtendsImplementsList", CodeStyle.WrapStyle.WRAP_IF_LONG.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.putBoolean("alignMultilineImplements", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("wrapExtendsImplementsKeyword", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.put("wrapExtendsImplementsList", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.putBoolean("alignMultilineImplements", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("wrapExtendsImplementsList", CodeStyle.WrapStyle.WRAP_NEVER.name());
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -273,8 +288,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("spaceBeforeClassDeclLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeClassDeclLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -284,6 +301,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -294,6 +312,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "  }\n";
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -304,8 +323,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "    }\n";
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -314,8 +335,10 @@ public class ReformatterTest extends NbTestCase {
                 + "}\n"
                 + "}\n";
         preferences.putBoolean("indentTopLevelClassMembers", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("indentTopLevelClassMembers", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -325,6 +348,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("wrapExtendsImplementsKeyword", CodeStyle.WrapStyle.WRAP_IF_LONG.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -336,6 +360,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("wrapExtendsImplementsKeyword", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -348,6 +373,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("wrapExtendsImplementsList", CodeStyle.WrapStyle.WRAP_IF_LONG.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -360,6 +386,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("alignMultilineImplements", true);
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -372,6 +399,7 @@ public class ReformatterTest extends NbTestCase {
         preferences.put("wrapExtendsImplementsKeyword", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.put("wrapExtendsImplementsList", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
         preferences.putInt("text-limit-width", 50);
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -383,9 +411,11 @@ public class ReformatterTest extends NbTestCase {
                 + "}\n";
 
         preferences.putBoolean("alignMultilineImplements", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("wrapExtendsImplementsList", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.putInt("text-limit-width", 80);
+        preferences.flush();
     }
 
     public void testEnum() throws Exception {
@@ -401,6 +431,7 @@ public class ReformatterTest extends NbTestCase {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putInt("text-limit-width", 20);
         preferences.putInt("blankLinesAfterEnumHeader", 1);
+        preferences.flush();
         Task<WorkingCopy> task = new Task<WorkingCopy>() {
 
             @Override
@@ -427,29 +458,37 @@ public class ReformatterTest extends NbTestCase {
         testSource.runModificationTask(task).commit();
 
         preferences.putBoolean("spaceBeforeClassDeclLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeClassDeclLeftBrace", true);
 
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.putBoolean("indentTopLevelClassMembers", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("indentTopLevelClassMembers", true);
 
         preferences.put("wrapEnumConstants", CodeStyle.WrapStyle.WRAP_IF_LONG.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("wrapEnumConstants", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("wrapEnumConstants", CodeStyle.WrapStyle.WRAP_NEVER.name());
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -508,8 +547,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    NORTH, EAST, SOUTH, WEST\n"
                 + "}\n";
         preferences.putBoolean("spaceBeforeClassDeclLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeClassDeclLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -518,6 +559,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    NORTH, EAST, SOUTH, WEST\n"
                 + "}\n";
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -527,6 +569,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    NORTH, EAST, SOUTH, WEST\n"
                 + "  }\n";
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -536,8 +579,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    NORTH, EAST, SOUTH, WEST\n"
                 + "    }\n";
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -545,8 +590,10 @@ public class ReformatterTest extends NbTestCase {
                 + "NORTH, EAST, SOUTH, WEST\n"
                 + "}\n";
         preferences.putBoolean("indentTopLevelClassMembers", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("indentTopLevelClassMembers", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -555,6 +602,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    SOUTH, WEST\n"
                 + "}\n";
         preferences.put("wrapEnumConstants", CodeStyle.WrapStyle.WRAP_IF_LONG.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -566,9 +614,11 @@ public class ReformatterTest extends NbTestCase {
                 + "    WEST\n"
                 + "}\n";
         preferences.put("wrapEnumConstants", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("wrapEnumConstants", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.putInt("text-limit-width", 80);
+        preferences.flush();
     }
 
     public void testMethod() throws Exception {
@@ -602,20 +652,25 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeMethodDeclParen", true);
         preferences.putBoolean("spaceWithinMethodDeclParens", true);
         preferences.putBoolean("spaceBeforeMethodDeclLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeMethodDeclParen", false);
         preferences.putBoolean("spaceWithinMethodDeclParens", false);
         preferences.putBoolean("spaceBeforeMethodDeclLeftBrace", true);
 
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -672,10 +727,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeMethodDeclParen", true);
         preferences.putBoolean("spaceWithinMethodDeclParens", true);
         preferences.putBoolean("spaceBeforeMethodDeclLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeMethodDeclParen", false);
         preferences.putBoolean("spaceWithinMethodDeclParens", false);
         preferences.putBoolean("spaceBeforeMethodDeclLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -686,6 +743,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -697,6 +755,7 @@ public class ReformatterTest extends NbTestCase {
                 + "      }\n"
                 + "}\n";
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -708,8 +767,10 @@ public class ReformatterTest extends NbTestCase {
                 + "        }\n"
                 + "}\n";
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
     }
 
     public void testStaticBlock() throws Exception {
@@ -740,18 +801,23 @@ public class ReformatterTest extends NbTestCase {
 
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("spaceBeforeStaticInitLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeStaticInitLeftBrace", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -798,8 +864,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("spaceBeforeStaticInitLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeStaticInitLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -809,6 +877,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -819,6 +888,7 @@ public class ReformatterTest extends NbTestCase {
                 + "      }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -829,8 +899,10 @@ public class ReformatterTest extends NbTestCase {
                 + "        }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
     }
 
     public void testFor() throws Exception {
@@ -867,36 +939,45 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeForParen", false);
         preferences.putBoolean("spaceWithinForParens", true);
         preferences.putBoolean("spaceBeforeForLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeForParen", true);
         preferences.putBoolean("spaceWithinForParens", false);
         preferences.putBoolean("spaceBeforeForLeftBrace", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.put("redundantForBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("wrapForStatement", CodeStyle.WrapStyle.WRAP_NEVER.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("redundantForBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
         preferences.put("wrapForStatement", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
 
         preferences.put("wrapFor", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.putBoolean("alignMultilineFor", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("wrapFor", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.putBoolean("alignMultilineFor", false);
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -973,10 +1054,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeForParen", false);
         preferences.putBoolean("spaceWithinForParens", true);
         preferences.putBoolean("spaceBeforeForLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeForParen", true);
         preferences.putBoolean("spaceWithinForParens", false);
         preferences.putBoolean("spaceBeforeForLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -989,6 +1072,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1002,6 +1086,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1015,8 +1100,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1027,6 +1114,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("redundantForBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1037,9 +1125,11 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("wrapForStatement", CodeStyle.WrapStyle.WRAP_NEVER.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("redundantForBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
         preferences.put("wrapForStatement", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1053,6 +1143,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("wrapFor", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1067,9 +1158,11 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("alignMultilineFor", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("wrapFor", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.putBoolean("alignMultilineFor", false);
+        preferences.flush();
     }
 
     public void testForEach() throws Exception {
@@ -1106,24 +1199,30 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeForParen", false);
         preferences.putBoolean("spaceWithinForParens", true);
         preferences.putBoolean("spaceBeforeForLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeForParen", true);
         preferences.putBoolean("spaceWithinForParens", false);
         preferences.putBoolean("spaceBeforeForLeftBrace", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.put("redundantForBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("redundantForBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -1189,10 +1288,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeForParen", false);
         preferences.putBoolean("spaceWithinForParens", true);
         preferences.putBoolean("spaceBeforeForLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeForParen", true);
         preferences.putBoolean("spaceWithinForParens", false);
         preferences.putBoolean("spaceBeforeForLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1205,6 +1306,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1218,6 +1320,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1231,8 +1334,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1243,8 +1348,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("redundantForBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("redundantForBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
+        preferences.flush();
     }
 
     public void testIf() throws Exception {
@@ -1283,6 +1390,7 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeIfLeftBrace", false);
         preferences.putBoolean("spaceBeforeElse", false);
         preferences.putBoolean("spaceBeforeElseLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeIfParen", true);
         preferences.putBoolean("spaceWithinIfParens", false);
@@ -1291,26 +1399,33 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeElseLeftBrace", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.put("redundantIfBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("redundantIfBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
 
         preferences.putBoolean("placeElseOnNewLine", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("placeElseOnNewLine", false);
 
         preferences.putBoolean("specialElseIf", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("specialElseIf", true);
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -1438,12 +1553,14 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeIfLeftBrace", false);
         preferences.putBoolean("spaceBeforeElse", false);
         preferences.putBoolean("spaceBeforeElseLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeIfParen", true);
         preferences.putBoolean("spaceWithinIfParens", false);
         preferences.putBoolean("spaceBeforeIfLeftBrace", true);
         preferences.putBoolean("spaceBeforeElse", true);
         preferences.putBoolean("spaceBeforeElseLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1462,6 +1579,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1481,6 +1599,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1500,8 +1619,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1516,8 +1637,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("redundantIfBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("redundantIfBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1535,8 +1658,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("placeElseOnNewLine", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("placeElseOnNewLine", false);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1554,8 +1679,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("specialElseIf", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("specialElseIf", true);
+        preferences.flush();
         
        content = """
                   package hierbas.del.litoral;
@@ -1662,24 +1789,30 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeWhileParen", false);
         preferences.putBoolean("spaceWithinWhileParens", true);
         preferences.putBoolean("spaceBeforeWhileLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeWhileParen", true);
         preferences.putBoolean("spaceWithinWhileParens", false);
         preferences.putBoolean("spaceBeforeWhileLeftBrace", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.put("redundantWhileBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("redundantWhileBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -1745,10 +1878,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeWhileParen", false);
         preferences.putBoolean("spaceWithinWhileParens", true);
         preferences.putBoolean("spaceBeforeWhileLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeWhileParen", true);
         preferences.putBoolean("spaceWithinWhileParens", false);
         preferences.putBoolean("spaceBeforeWhileLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1761,6 +1896,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1774,6 +1910,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -1787,8 +1924,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1799,8 +1938,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("redundantWhileBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("redundantWhileBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
+        preferences.flush();
     }
 
     public void testSwitch() throws Exception {
@@ -1843,24 +1984,30 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeSwitchParen", false);
         preferences.putBoolean("spaceWithinSwitchParens", true);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeSwitchParen", true);
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.putBoolean("indentCasesFromSwitch", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("indentCasesFromSwitch", true);
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -1964,10 +2111,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeSwitchParen", false);
         preferences.putBoolean("spaceWithinSwitchParens", true);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeSwitchParen", true);
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -1984,6 +2133,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -2001,6 +2151,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -2018,8 +2169,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -2035,8 +2188,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("indentCasesFromSwitch", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("indentCasesFromSwitch", true);
+        preferences.flush();
     }
 
     public void testSwitchOnJDK17() throws Exception {
@@ -2079,24 +2234,30 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeSwitchParen", false);
         preferences.putBoolean("spaceWithinSwitchParens", true);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeSwitchParen", true);
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.putBoolean("indentCasesFromSwitch", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("indentCasesFromSwitch", true);
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -2200,10 +2361,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeSwitchParen", false);
         preferences.putBoolean("spaceWithinSwitchParens", true);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeSwitchParen", true);
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -2220,6 +2383,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -2237,6 +2401,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -2254,8 +2419,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -2271,8 +2438,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("indentCasesFromSwitch", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("indentCasesFromSwitch", true);
+        preferences.flush();
 
     }
 
@@ -2459,10 +2628,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeSwitchParen", false);
         preferences.putBoolean("spaceWithinSwitchParens", true);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeSwitchParen", true);
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -2478,6 +2649,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -2494,6 +2666,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -2510,8 +2683,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -2526,8 +2701,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("indentCasesFromSwitch", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("indentCasesFromSwitch", true);
+        preferences.flush();
     }
     public void testSwitchExpression() throws Exception {
         try {
@@ -2589,6 +2766,7 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -2613,12 +2791,14 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceWithinSwitchParens", true);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", false);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         preferences.putBoolean("spaceBeforeSwitchParen", true);
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -2644,6 +2824,7 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", false);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -2668,12 +2849,14 @@ public class ReformatterTest extends NbTestCase {
                 + "}\n";
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         preferences.putBoolean("spaceBeforeSwitchParen", true);
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
     }
     public void testSwitchExprWithRuleCase() throws Exception {
         try {
@@ -2731,11 +2914,13 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceWithinSwitchParens", true);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
                 reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeSwitchParen", true);
         preferences.putBoolean("spaceWithinSwitchParens", false);
         preferences.putBoolean("spaceBeforeSwitchLeftBrace", true);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
             content =
                 "package hierbas.del.litoral;"
                 + "public class Test{"
@@ -2955,6 +3140,7 @@ public class ReformatterTest extends NbTestCase {
                 """;
         reformat(doc, content, golden);
         preferences.put("wrapCaseStatements", CodeStyle.WrapStyle.WRAP_NEVER.name());
+        preferences.flush();
         reformat(doc, content, content);
 
     }
@@ -3723,6 +3909,7 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceWithinWhileParens", true);
         preferences.putBoolean("spaceBeforeDoLeftBrace", false);
         preferences.putBoolean("spaceBeforeWhile", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeWhileParen", true);
         preferences.putBoolean("spaceWithinWhileParens", false);
@@ -3730,22 +3917,28 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeWhile", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.put("redundantDoWhileBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("redundantDoWhileBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
 
         preferences.putBoolean("placeWhileOnNewLine", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("placeWhileOnNewLine", false);
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -3818,11 +4011,13 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceWithinWhileParens", true);
         preferences.putBoolean("spaceBeforeDoLeftBrace", false);
         preferences.putBoolean("spaceBeforeWhile", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeWhileParen", true);
         preferences.putBoolean("spaceWithinWhileParens", false);
         preferences.putBoolean("spaceBeforeDoLeftBrace", true);
         preferences.putBoolean("spaceBeforeWhile", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -3835,6 +4030,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -3848,6 +4044,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -3861,8 +4058,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -3874,8 +4073,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("redundantDoWhileBraces", CodeStyle.BracesGenerationStyle.ELIMINATE.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("redundantDoWhileBraces", CodeStyle.BracesGenerationStyle.GENERATE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -3888,8 +4089,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("placeWhileOnNewLine", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("placeWhileOnNewLine", false);
+        preferences.flush();
     }
 
     public void testSynchronized() throws Exception {
@@ -3926,20 +4129,25 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeSynchronizedParen", false);
         preferences.putBoolean("spaceWithinSynchronizedParens", true);
         preferences.putBoolean("spaceBeforeSynchronizedLeftBrace", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeSynchronizedParen", true);
         preferences.putBoolean("spaceWithinSynchronizedParens", false);
         preferences.putBoolean("spaceBeforeSynchronizedLeftBrace", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -4004,10 +4212,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeSynchronizedParen", false);
         preferences.putBoolean("spaceWithinSynchronizedParens", true);
         preferences.putBoolean("spaceBeforeSynchronizedLeftBrace", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeSynchronizedParen", true);
         preferences.putBoolean("spaceWithinSynchronizedParens", false);
         preferences.putBoolean("spaceBeforeSynchronizedLeftBrace", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -4020,6 +4230,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -4033,6 +4244,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -4046,8 +4258,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
     }
 
     public void testTry() throws Exception {
@@ -4088,6 +4302,7 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeFinallyLeftBrace", false);
         preferences.putBoolean("spaceBeforeCatch", false);
         preferences.putBoolean("spaceBeforeFinally", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceBeforeCatchParen", true);
         preferences.putBoolean("spaceWithinCatchParens", false);
@@ -4098,20 +4313,25 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeFinally", true);
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
 
         preferences.putBoolean("placeCatchOnNewLine", true);
         preferences.putBoolean("placeFinallyOnNewLine", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("placeCatchOnNewLine", false);
         preferences.putBoolean("placeFinallyOnNewLine", false);
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -4227,6 +4447,7 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeFinallyLeftBrace", false);
         preferences.putBoolean("spaceBeforeCatch", false);
         preferences.putBoolean("spaceBeforeFinally", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceBeforeCatchParen", true);
         preferences.putBoolean("spaceWithinCatchParens", false);
@@ -4235,6 +4456,7 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("spaceBeforeFinallyLeftBrace", true);
         preferences.putBoolean("spaceBeforeCatch", true);
         preferences.putBoolean("spaceBeforeFinally", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -4253,6 +4475,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -4272,6 +4495,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -4291,8 +4515,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.SAME_LINE.name());
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -4311,9 +4537,11 @@ public class ReformatterTest extends NbTestCase {
                 + "}\n";
         preferences.putBoolean("placeCatchOnNewLine", true);
         preferences.putBoolean("placeFinallyOnNewLine", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("placeCatchOnNewLine", false);
         preferences.putBoolean("placeFinallyOnNewLine", false);
+        preferences.flush();
     }
 
     public void testOperators() throws Exception {
@@ -4348,38 +4576,47 @@ public class ReformatterTest extends NbTestCase {
 
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("spaceWithinParens", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceWithinParens", false);
 
         preferences.putBoolean("spaceAroundUnaryOps", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceAroundUnaryOps", false);
 
         preferences.putBoolean("spaceAroundBinaryOps", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceAroundBinaryOps", true);
 
         preferences.putBoolean("spaceAroundAssignOps", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceAroundAssignOps", true);
 
         preferences.put("wrapAssignOps", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
         preferences.putBoolean("wrapAfterAssignOps", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.putBoolean("alignMultilineAssignment", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("wrapAssignOps", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.putBoolean("wrapAfterAssignOps", false);
         preferences.putBoolean("alignMultilineAssignment", false);
 
         preferences.put("wrapBinaryOps", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         preferences.putBoolean("alignMultilineBinaryOp", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.put("wrapBinaryOps", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.putBoolean("alignMultilineBinaryOp", false);
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -4460,8 +4697,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("spaceWithinParens", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceWithinParens", false);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -4473,8 +4712,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("spaceAroundUnaryOps", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceAroundUnaryOps", false);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -4486,8 +4727,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("spaceAroundBinaryOps", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceAroundBinaryOps", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -4499,8 +4742,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("spaceAroundAssignOps", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceAroundAssignOps", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -4515,6 +4760,7 @@ public class ReformatterTest extends NbTestCase {
                 + "}\n";
         preferences.put("wrapAssignOps", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
         preferences.putBoolean("wrapAfterAssignOps", true);
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -4529,6 +4775,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("wrapAfterAssignOps", false);
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -4543,9 +4790,11 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("alignMultilineAssignment", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("wrapAssignOps", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.putBoolean("alignMultilineAssignment", false);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -4560,6 +4809,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.put("wrapBinaryOps", CodeStyle.WrapStyle.WRAP_ALWAYS.name());
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -4575,9 +4825,11 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("alignMultilineBinaryOp", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.put("wrapBinaryOps", CodeStyle.WrapStyle.WRAP_NEVER.name());
         preferences.putBoolean("alignMultilineBinaryOp", false);
+        preferences.flush();
     }
 
     public void testTypeCast() throws Exception {
@@ -4613,9 +4865,11 @@ public class ReformatterTest extends NbTestCase {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("spaceWithinTypeCastParens", true);
         preferences.putBoolean("spaceAfterTypeCast", false);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("spaceWithinTypeCastParens", false);
         preferences.putBoolean("spaceAfterTypeCast", true);
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -4667,9 +4921,11 @@ public class ReformatterTest extends NbTestCase {
                 + "}\n";
         preferences.putBoolean("spaceWithinTypeCastParens", true);
         preferences.putBoolean("spaceAfterTypeCast", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("spaceWithinTypeCastParens", false);
         preferences.putBoolean("spaceAfterTypeCast", true);
+        preferences.flush();
     }
 
     public void testLabelled() throws Exception {
@@ -4704,12 +4960,15 @@ public class ReformatterTest extends NbTestCase {
 
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putInt("labelIndent", 4);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putInt("labelIndent", 0);
 
         preferences.putBoolean("absoluteLabelIndent", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
         preferences.putBoolean("absoluteLabelIndent", false);
+        preferences.flush();
 
         ec.saveDocument();
         String res = TestUtilities.copyFileToString(testFile);
@@ -4756,8 +5015,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putInt("labelIndent", 4);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putInt("labelIndent", 0);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n\n"
@@ -4767,8 +5028,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("absoluteLabelIndent", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.putBoolean("absoluteLabelIndent", false);
+        preferences.flush();
     }
 
     public void testJavadoc() throws Exception {
@@ -4787,6 +5050,7 @@ public class ReformatterTest extends NbTestCase {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
 
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
 
         String content =
                 "package hierbas.del.litoral;\n"
@@ -4815,6 +5079,7 @@ public class ReformatterTest extends NbTestCase {
 
         preferences.putInt("text-limit-width", 45);
         preferences.putBoolean("generateParagraphTagOnBlankLines", true);
+        preferences.flush();
 
         String golden =
                 "package hierbas.del.litoral;\n"
@@ -4879,8 +5144,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("enableCommentFormatting", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("enableCommentFormatting");
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n"
@@ -4912,8 +5179,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("wrapCommentText", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("wrapCommentText");
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n"
@@ -4950,6 +5219,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("addLeadingStarInComment", false);
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -4988,8 +5258,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("preserveNewLinesInComments", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("addLeadingStarInComment");
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n"
@@ -5028,6 +5300,7 @@ public class ReformatterTest extends NbTestCase {
                 + "}\n";
         reformat(doc, content, golden);
         preferences.remove("preserveNewLinesInComments");
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n"
@@ -5064,6 +5337,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("generateParagraphTagOnBlankLines", false);
+        preferences.flush();
         reformat(doc, content, golden);
 
         golden =
@@ -5101,9 +5375,11 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("addLeadingStarInComment", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("addLeadingStarInComment");
         preferences.putBoolean("generateParagraphTagOnBlankLines", true);
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n"
@@ -5138,8 +5414,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("wrapOneLineComment", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("wrapOneLineComment");
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n"
@@ -5175,8 +5453,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("blankLineAfterJavadocDescription", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("blankLineAfterJavadocDescription");
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n"
@@ -5217,10 +5497,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("alignJavadocParameterDescriptions", true);
         preferences.putBoolean("alignJavadocReturnDescription", true);
         preferences.putBoolean("alignJavadocExceptionDescriptions", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("alignJavadocExceptionDescriptions");
         preferences.remove("alignJavadocReturnDescription");
         preferences.remove("alignJavadocParameterDescriptions");
+        preferences.flush();
 
         golden =
                 "package hierbas.del.litoral;\n"
@@ -5260,9 +5542,11 @@ public class ReformatterTest extends NbTestCase {
                 + "}\n";
         preferences.putBoolean("blankLineAfterJavadocParameterDescriptions", true);
         preferences.putBoolean("blankLineAfterJavadocReturnTag", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("blankLineAfterJavadocReturnTag");
         preferences.remove("blankLineAfterJavadocParameterDescriptions");
+        preferences.flush();
 
         content =
                 "package hierbas.del.litoral;\n"
@@ -5292,6 +5576,7 @@ public class ReformatterTest extends NbTestCase {
                 + "}\n";
         reformat(doc, content, golden);
         preferences.remove("generateParagraphTagOnBlankLines");
+        preferences.flush();
 
         content =
                 "package hierbas.del.litoral;\n"
@@ -5541,10 +5826,12 @@ public class ReformatterTest extends NbTestCase {
         preferences.putBoolean("addLeadingStarInComment", false);
         preferences.putBoolean("wrapCommentText", false);
         preferences.putBoolean("blankLineAfterJavadocDescription", false);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("blankLineAfterJavadocDescription");
         preferences.remove("wrapCommentText");
         preferences.remove("addLeadingStarInComment");
+        preferences.flush();
 
         content =
                 "package hierbas.del.litoral;\n"
@@ -5583,8 +5870,10 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("alignJavadocParameterDescriptions", true);
+        preferences.flush();
         reformat(doc, content, golden);
         preferences.remove("alignJavadocParameterDescriptions");
+        preferences.flush();
 
         content =
                 "package hierbas.del.litoral;\n"
@@ -5613,6 +5902,7 @@ public class ReformatterTest extends NbTestCase {
                 + "    }\n"
                 + "}\n";
         preferences.putBoolean("alignJavadocParameterDescriptions", true);
+        preferences.flush();
         reformat(doc, content, golden);
 
         content =
@@ -5677,6 +5967,7 @@ public class ReformatterTest extends NbTestCase {
         preferences.remove("alignJavadocParameterDescriptions");
 
         preferences.remove("text-limit-width");
+        preferences.flush();
     }
 
     /**
@@ -5723,6 +6014,7 @@ public class ReformatterTest extends NbTestCase {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("spaceWithinMethodDeclParens", true);
         preferences.putBoolean("spaceWithinMethodCallParens", true);
+        preferences.flush();
         testSource.runModificationTask(task).commit();
 
         ec.saveDocument();
@@ -5772,6 +6064,7 @@ public class ReformatterTest extends NbTestCase {
         reformat(doc, content, golden);
         preferences.putBoolean("spaceWithinMethodDeclParens", false);
         preferences.putBoolean("spaceWithinMethodCallParens", false);
+        preferences.flush();
     }
 
     public void testJavadocSnippetAnnotation()throws Exception{
@@ -6340,12 +6633,14 @@ public class ReformatterTest extends NbTestCase {
         final String wrapAfterLambdaArrow = FmtOptions.wrapAfterLambdaArrow;
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean(wrapAfterLambdaArrow, true);
+        preferences.flush();
 
         // Testing with wrapping lambda arrow activated
         reformat(doc, content, golden);
 
         // Returning the setting to the default value
         preferences.putBoolean(wrapAfterLambdaArrow, FmtOptions.getDefaultAsBoolean(wrapAfterLambdaArrow));
+        preferences.flush();
     }
 
     public void testForNoCondition() throws Exception {
@@ -6945,6 +7240,7 @@ public class ReformatterTest extends NbTestCase {
                 JavaTokenId.language().mimeType()).lookup(Preferences.class);
 
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE.name());
+        preferences.flush();
         String golden = """
                     package hierbas.del.litoral;
 
@@ -6965,6 +7261,7 @@ public class ReformatterTest extends NbTestCase {
 
         preferences.put("classDeclBracePlacement",
                 CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         golden = """
                     package hierbas.del.litoral;
 
@@ -6985,6 +7282,7 @@ public class ReformatterTest extends NbTestCase {
 
         preferences.put("classDeclBracePlacement",
                 CodeStyle.BracePlacement.NEW_LINE_INDENTED.name());
+        preferences.flush();
         golden = """
                     package hierbas.del.litoral;
 
@@ -7055,6 +7353,7 @@ public class ReformatterTest extends NbTestCase {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("spaceWithinMethodDeclParens", true);
         preferences.putInt("blankLinesAfterClassHeader", 0);
+        preferences.flush();
 
         String content ="""
                         package test;
@@ -7076,6 +7375,7 @@ public class ReformatterTest extends NbTestCase {
         reformat(doc, content, golden);
 
         preferences.putBoolean("spaceWithinMethodDeclParens", false);
+        preferences.flush();
         golden =        """
                         package test;
 

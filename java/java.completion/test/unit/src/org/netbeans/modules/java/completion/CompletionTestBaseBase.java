@@ -183,6 +183,7 @@ public class CompletionTestBaseBase extends NbTestCase {
         Main.initializeURLFactory();
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("completion-case-sensitive", true);
+        preferences.flush();
     }
 
     private URL[] prepareLayers(String... paths) throws IOException {

@@ -53,6 +53,7 @@ public class JavaFormatterArrayInitOrEnumUnitTest extends JavaFormatterUnitTestC
         prefs.putInt(FmtOptions.blankLinesBeforeMethods, 0);
         prefs.putInt(FmtOptions.blankLinesAfterClassHeader, 0);
         prefs.putBoolean(FmtOptions.spaceBeforeArrayInitLeftBrace, true);
+        prefs.flush();
     }
 
     public void testReformatIntArray() {

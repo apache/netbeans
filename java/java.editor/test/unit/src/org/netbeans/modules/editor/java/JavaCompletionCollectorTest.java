@@ -472,6 +472,7 @@ public class JavaCompletionCollectorTest extends NbTestCase {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         try {
             alterSettings.accept(preferences);
+            preferences.flush();
             SourceUtilsTestUtil.compileRecursively(src);
             EditorCookie ec = primaryTestFO.getLookup().lookup(EditorCookie.class);
             Document doc = ec.openDocument();
@@ -485,6 +486,7 @@ public class JavaCompletionCollectorTest extends NbTestCase {
             validator.validate(completions);
         } finally {
             preferences.clear();
+            preferences.flush();
         }
     }
 

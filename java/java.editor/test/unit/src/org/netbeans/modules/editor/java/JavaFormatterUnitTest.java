@@ -54,6 +54,7 @@ public class JavaFormatterUnitTest extends JavaFormatterUnitTestCase {
         prefs.putInt(FmtOptions.blankLinesBeforeClass, 0);
         prefs.putInt(FmtOptions.blankLinesBeforeMethods, 0);
         prefs.putInt(FmtOptions.blankLinesAfterClassHeader, 0);
+        prefs.flush();
     }
 
     // indent new line tests
@@ -425,13 +426,15 @@ public class JavaFormatterUnitTest extends JavaFormatterUnitTestCase {
      * Test reformatting of array initializer with newlines on
      * @see http://www.netbeans.org/issues/show_bug.cgi?id=47069
      */
-    public void testReformatArrayInitializerWithNewline() {
+    public void testReformatArrayInitializerWithNewline() throws Exception {
         Preferences prefs = MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE).lookup(Preferences.class);
         String originalPlacement = prefs.get(FmtOptions.methodDeclBracePlacement, FmtOptions.getDefaultAsString(FmtOptions.methodDeclBracePlacement));
         assertTrue(!originalPlacement.equals(CodeStyle.BracePlacement.NEW_LINE.toString()));
         prefs.put(FmtOptions.methodDeclBracePlacement, CodeStyle.BracePlacement.NEW_LINE.toString());
+        prefs.flush();
         boolean originalSpaceBeforeInit = prefs.getBoolean(FmtOptions.spaceBeforeArrayInitLeftBrace, FmtOptions.getDefaultAsBoolean(FmtOptions.spaceBeforeArrayInitLeftBrace));
         prefs.putBoolean(FmtOptions.spaceBeforeArrayInitLeftBrace, true);
+        prefs.flush();
         setLoadDocumentText(
                 "public class Test {\n" +
                 "    void test() {\n" +
@@ -448,6 +451,7 @@ public class JavaFormatterUnitTest extends JavaFormatterUnitTestCase {
                 "}\n");
         prefs.put(FmtOptions.methodDeclBracePlacement, originalPlacement);
         prefs.putBoolean(FmtOptions.spaceBeforeArrayInitLeftBrace, originalSpaceBeforeInit);
+        prefs.flush();
     }
     
     /**

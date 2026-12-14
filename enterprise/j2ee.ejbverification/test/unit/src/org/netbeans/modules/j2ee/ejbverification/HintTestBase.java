@@ -891,6 +891,7 @@ public class HintTestBase {
         private void doApplyFix(Fix f) throws Exception {
             Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
             preferences.putBoolean("importInnerClasses", true);
+            preferences.flush();
             try {
                 if (requiresJavaFix) {
                     assertTrue("The fix must be a JavaFix", f instanceof JavaFixImpl);
@@ -911,6 +912,7 @@ public class HintTestBase {
                 }
             } finally {
                 preferences.remove("importInnerClasses");
+                preferences.flush();
             }
         }
         private ModificationResult runJavaFix(final JavaFix jf) throws IOException {

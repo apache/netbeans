@@ -39,17 +39,11 @@ public class OrganizeMembersTest extends NbTestCase {
     protected void setUp() throws Exception {
         super.setUp();
         HintTest.create(); // initializes lookup (stolen from bugs.TinyTest)
-        MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE)
-                  .lookup(Preferences.class)
-                  .putBoolean(FmtOptions.sortMembersInGroups, true);
+        Preferences prefs = MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE).lookup(Preferences.class);
+        prefs.putBoolean(FmtOptions.sortMembersInGroups, true);
+        prefs.flush();
     }
 
-    @Override
-    protected boolean runInEQ() {
-        // without it, hint markers are sometimes not found
-        return true;
-    }
-    
     public void testSimpleMemberSort() throws Exception {
         HintTest.create()
             .sourceLevel(11)

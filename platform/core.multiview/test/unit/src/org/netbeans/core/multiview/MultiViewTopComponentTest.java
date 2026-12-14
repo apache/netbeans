@@ -88,7 +88,7 @@ public class MultiViewTopComponentTest extends AbstractMultiViewTopComponentTest
         tc.close();
         
         NbMarshalledObject mars = new NbMarshalledObject(tc);
-        Object obj = mars.get();
+        Object obj = mars.get(TopComponent.class);
         assertNotNull(obj);
         assertEquals(getTopComponentClass(), obj.getClass());
         tc = (MultiViewTopComponent)obj;

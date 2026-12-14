@@ -65,7 +65,7 @@ public class CloneableOpenSupportTest extends NbTestCase {
         assertGC("Can GC away", first);
         
         
-        CloneableTopComponent newCtc = (CloneableTopComponent)mar.get();
+        CloneableTopComponent newCtc = mar.get(CloneableTopComponent.class);
         Ref newRef = newCtc.getReference();
         MyCOS newOne = MyCOS.find("test1");
         

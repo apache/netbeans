@@ -457,7 +457,7 @@ public class FolderLookupTest extends NbTestCase implements LookupListener {
         org.openide.util.RequestProcessor.Task task = l.computeChildrenList (r);
 
         r.doWrongThing = true;
-        r.lookup = (Lookup)mar.get ();
+        r.lookup = mar.get(Lookup.class);
 
         // one of the next two lines was causing the deadlock
         o = r.lookup.lookup (StringBuffer.class);
@@ -544,7 +544,7 @@ public class FolderLookupTest extends NbTestCase implements LookupListener {
         assertGC ("Folder can disappear", ref2);
 
 
-        Lookup lookup = (Lookup)mar.get ();
+        Lookup lookup = mar.get(Lookup.class);
         ((FolderLookup.ProxyLkp)lookup).waitFinished ();
         res = lookup.lookup (Hashtable.class);
         assertNotNull ("A table is there", res);

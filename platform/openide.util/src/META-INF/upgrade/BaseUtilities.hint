@@ -22,3 +22,9 @@ $uri.normalize() <!suppress-warnings="URI.normalize"> :: $uri instanceof java.ne
 =>
 org.openide.util.BaseUtilities.normalizeURI($uri)
 ;;
+
+"NbMarshalledObject.get() via safe type":
+($type)$obj.get() :: $obj instanceof org.openide.util.io.NbMarshalledObject
+=>
+$obj.get($type.class)
+;;

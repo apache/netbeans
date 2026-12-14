@@ -22,8 +22,10 @@ package org.openide.util.io;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.ObjectStreamClass;
 import java.io.Serializable;
 import java.util.Arrays;
 
@@ -84,25 +86,35 @@ public final class NbMarshalledObject implements Serializable {
     }
 
     /**
+     * @deprecated reading any object in the system is not (type) safe
+     * @see #get(java.lang.Class) for a replacement
+     */
+    @Deprecated
+    public Object get() throws IOException, ClassNotFoundException {
+        return get(Object.class);
+    }
+
+    /**
     * Returns a new copy of the contained marshalledobject.
-    * The object is deserialized by NbObjectInputStream, so it
+    * The object is deserialized by {@link NbObjectInputStream}, so it
     * is assumed that it can be located in some module.
     *
+    * @param <T> type of the object to read
+    * @param type requested type of the "to be read" object
     * @return a copy of the contained object
     * @exception IOException on any I/O problem
     * @exception ClassNotFoundException if the class of the object cannot be found
+    * @since 9.44
     */
-    public Object get() throws IOException, ClassNotFoundException {
-        if (objBytes == null) { // must have been a null object
-
+    public <T> T get(Class<T> type) throws IOException, ClassNotFoundException {
+        if (objBytes == null) {
+            // must have been a null object
             return null;
         }
 
         ByteArrayInputStream bin = new ByteArrayInputStream(objBytes);
-        ObjectInputStream ois = new NbObjectInputStream(bin);
-
-        try {
-            return ois.readObject();
+        try (ObjectInputStream ois = new NbObjectInputStream(bin)) {
+            return NbObjectInputStream.readObject(ois, type);
         } catch (RuntimeException weird) {
             // Probably need to know what the bad ser actually was.
             StringBuffer buf = new StringBuffer((objBytes.length * 2) + 20);
@@ -122,8 +134,6 @@ public final class NbMarshalledObject implements Serializable {
             IOException ioe = new IOException(weird.toString() + ": " + buf); // NOI18N
             ioe.initCause(weird);
             throw ioe;
-        } finally {
-            ois.close();
         }
     }
 

@@ -467,7 +467,7 @@ public final class NbLoaderPool extends DataLoaderPool implements PropertyChange
             Exception t = null;
 
             try {
-                DataLoader loader = (DataLoader) obj.get();
+                DataLoader loader = obj.get(DataLoader.class);
 
                 if (loader == null) {
                     // loader that wishes to be skipped (right now WSLoader from
@@ -499,7 +499,7 @@ public final class NbLoaderPool extends DataLoaderPool implements PropertyChange
             Exception t = null;
             try {
                 // Just reads its shared state, nothing more.
-                DataLoader loader = (DataLoader) obj.get ();
+                DataLoader loader = obj.get (DataLoader.class);
                 if (err.isLoggable(Level.FINE)) err.fine("reading " + loader.getClass().getName());
             } catch (IOException ex) {
                 t = ex;

@@ -99,7 +99,7 @@ public class PriorityListenerListTest extends NbTestCase {
         ll.add(new L(), 1);
         
         NbMarshalledObject mo = new NbMarshalledObject(ll);
-        PriorityListenerList sll = (PriorityListenerList)mo.get();
+        PriorityListenerList sll = mo.get(PriorityListenerList.class);
         EventListener[][] lla = ll.getListenersArray();
         EventListener[][] slla = sll.getListenersArray();
         assertEquals(lla.length, slla.length);

@@ -24,11 +24,14 @@ import org.openide.util.BaseUtilities;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InvalidObjectException;
 import java.io.ObjectInput;
 import java.io.ObjectInputStream;
 import java.io.ObjectStreamClass;
+import java.io.Serializable;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.Objects;
 import org.openide.util.Exceptions;
 
 
@@ -43,6 +46,9 @@ import org.openide.util.Exceptions;
 * @see #readClassDescriptor
 */
 public class NbObjectInputStream extends ObjectInputStream {
+    /** check to use on subsequent loads or {@code null} */
+    private transient Check check;
+
     /** Create a new object input.
     * @param is underlying input stream
     * @throws IOException for the usual reasons
@@ -61,16 +67,47 @@ public class NbObjectInputStream extends ObjectInputStream {
      * @param v description of the class to load
      */
     @Override
-    protected Class resolveClass(ObjectStreamClass v) throws IOException, ClassNotFoundException {
-        ClassLoader cl = getNBClassLoader();
+    protected Class<?> resolveClass(ObjectStreamClass v) throws IOException, ClassNotFoundException {
+        Check current = check;
+        Class<?> waitingForInstanceOf = current == null ? null : current.waitingForInstanceOf();
+        ClassLoader cl = waitingForInstanceOf == null ? getNBClassLoader() : waitingForInstanceOf.getClassLoader();
 
+        Class<?> clazz;
         try {
-            return Class.forName(v.getName(), false, cl);
+            clazz = Class.forName(v.getName(), false, cl);
         } catch (ClassNotFoundException cnfe) {
             String msg = "Offending classloader: " + cl; // NOI18N
-            Exceptions.attachMessage(cnfe, msg);
-            throw cnfe;
+            throw Exceptions.attachMessage(cnfe, msg);
         }
+
+        if (waitingForInstanceOf == null && current != null) {
+            if (current.isExpectedType(clazz)) {
+                // first class is expected, no further checks
+                check = null;
+            } else {
+                if (current.canBeReplacer(clazz)) {
+                    // support replacer-like pattern
+                    check = current.withAwaitInstanceOf(clazz.getDeclaringClass());
+                } else {
+                    throw new IOException("Expecting " + current.onlyAllow().getName() + " but got " + clazz.getName());
+                }
+            }
+        }
+        return clazz;
+
+    }
+
+    @Override
+    protected Object resolveObject(Object obj) throws IOException {
+        Check current = check;
+        if (current != null) {
+            Class<?> waitingForInstanceOf = current.waitingForInstanceOf();
+            if (waitingForInstanceOf != null && waitingForInstanceOf.isInstance(obj)) {
+                // enable checks again
+                check = current.withoutAwaiting();
+            }
+        }
+        return obj;
     }
 
     /** Lazy create default NB classloader for use during deserialization. */
@@ -177,5 +214,88 @@ public class NbObjectInputStream extends ObjectInputStream {
     public static void skipSafely(ObjectInput oi) throws IOException {
         int size = oi.readInt();
         oi.skip(size);
+    }
+
+    /** Loads next object. Sets an <em>expected next class</em> that is supposed
+     * to be loaded. If the class being loaded isn't assignable to the <em>expected type</em>
+     * then an exception is thrown. Preferrably unassignable objects aren't
+     * even attempted to be deserialized at all.
+     *
+     * @param <T> expected type
+     * @param ois stream to read from - gets a special treatment if {@link NbObjectInputStream}
+     * @param type the expected type to be loaded
+     * @return instance of the expected type
+     * @throws IOException
+     * @throws ClassNotFoundException
+     * @throws ClassCastException
+     */
+    static <T> T readObject(ObjectInputStream ois, Class<T> type) throws IOException, ClassNotFoundException {
+        Objects.requireNonNull(ois);
+        Object raw;
+        if (ois instanceof NbObjectInputStream nois) {
+            Check prev = nois.check;
+            try {
+                nois.check = new Check(type, null);
+                raw = nois.readObject();
+                Check after = nois.check;
+                if (after != null && after.waitingForInstanceOf() instanceof Class<?> pending) {
+                    throw new InvalidObjectException(
+                        "Waiting for "
+                        + pending.getName()
+                        + " instance, but none found when returning "
+                        + raw.getClass().getName()
+                    );
+                }
+            } finally {
+                nois.check = prev;
+            }
+        } else {
+            raw = ois.readObject();
+        }
+        return type.cast(raw);
+    }
+
+    /** Additional check on subsequent class load. Used in cooperation with
+     * {@link #readObject(java.io.ObjectInputStream, java.lang.Class)} method
+     * that sets an <em>expected class</em> to be loaded. A special care is
+     * taken to support a <em>replacer pattern</em> often used in the NetBeans
+     * code. Classloading is limitted when loading resolvers.
+     */
+    private record Check(Class<?> onlyAllow, Class<?> waitingForInstanceOf) {
+        Check withAwaitInstanceOf(Class<?> declaringClass) {
+            assert waitingForInstanceOf() == null;
+            return new Check(onlyAllow(), declaringClass);
+        }
+
+        private Check withoutAwaiting() {
+            assert waitingForInstanceOf() != null;
+            return new Check(onlyAllow(), null);
+        }
+
+        private boolean isExpectedType(Class<?> clazz) {
+            return onlyAllow().isAssignableFrom(clazz);
+        }
+
+        /**
+         * Detects "replacer pattern" used in NetBeans code base. A replacer is
+         * an inner class which will then return its declaring class. This
+         * method deals also with subclasses and their replacers.
+         */
+        private boolean canBeReplacer(Class<?> possibleReplacer) throws SecurityException {
+            Class<?> ownerOfReplacer = possibleReplacer.getDeclaringClass();
+            if (ownerOfReplacer == null) {
+                return false;
+            } else {
+                for (Class<?> toCheck = onlyAllow();
+                        Serializable.class.isAssignableFrom(toCheck);
+                        toCheck = toCheck.getSuperclass()) {
+                    if (toCheck.isAssignableFrom(ownerOfReplacer)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
     }
 }

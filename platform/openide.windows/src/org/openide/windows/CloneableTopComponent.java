@@ -30,7 +30,6 @@ import java.io.Serializable;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Set;
 import org.openide.util.NbBundle;
 import org.openide.util.io.NbMarshalledObject;
@@ -120,7 +119,7 @@ public abstract class CloneableTopComponent extends TopComponent implements Exte
         try {
             // clones the component using serialization
             NbMarshalledObject o = new NbMarshalledObject(this);
-            return (CloneableTopComponent) o.get();
+            return o.get(CloneableTopComponent.class);
         } catch (IOException ex) {
             throw new AssertionError(ex);
         } catch (ClassNotFoundException ex) {

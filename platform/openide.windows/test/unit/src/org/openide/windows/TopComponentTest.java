@@ -149,7 +149,7 @@ public class TopComponentTest extends NbTestCase {
         NbMarshalledObject obj = new NbMarshalledObject(tc);
         tc.close();
         
-        tc = (TopComponent)obj.get();
+        tc = obj.get(TopComponent.class);
         assertNotNull("One again", tc);
         assertEquals("testName", tc.getName());
         assertEquals("testTooltip", tc.getToolTipText());
@@ -162,7 +162,7 @@ public class TopComponentTest extends NbTestCase {
         obj = new NbMarshalledObject(tc);
         tc.close();
         
-        tc = (TopComponent)obj.get();
+        tc = obj.get(TopComponent.class);
         assertNotNull("One again", tc);
         assertEquals("testName", tc.getName());
         assertEquals("testTooltip", tc.getToolTipText());

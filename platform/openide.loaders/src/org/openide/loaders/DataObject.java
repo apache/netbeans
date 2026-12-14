@@ -38,7 +38,6 @@ import javax.swing.Icon;
 import javax.swing.event.*;
 import org.netbeans.api.actions.Savable;
 import org.netbeans.api.progress.ProgressHandle;
-import org.netbeans.api.progress.ProgressHandleFactory;
 import org.netbeans.modules.openide.loaders.DataObjectAccessor;
 import org.netbeans.modules.openide.loaders.DataObjectEncodingQueryImplementation;
 import org.netbeans.modules.openide.loaders.Unmodify;

@@ -26,6 +26,7 @@ import org.netbeans.modules.docker.api.DockerAction;
 import org.netbeans.modules.docker.api.DockerException;
 import org.netbeans.modules.docker.api.DockerInstanceEntity;
 import org.netbeans.modules.docker.ui.JsonFormattingWriter;
+import org.netbeans.modules.docker.ui.UiUtils;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.nodes.Node;
@@ -112,7 +113,7 @@ public class InspectContainerAction extends NodeAction {
                 io.select();
             } catch (IOException | DockerException ex) {
                 LOGGER.log(Level.INFO, null, ex);
-                String msg = ex.getLocalizedMessage();
+                String msg = UiUtils.getErrorMessage(ex);
                 NotifyDescriptor desc = new NotifyDescriptor.Message(msg, NotifyDescriptor.ERROR_MESSAGE);
                 DialogDisplayer.getDefault().notify(desc);
             }

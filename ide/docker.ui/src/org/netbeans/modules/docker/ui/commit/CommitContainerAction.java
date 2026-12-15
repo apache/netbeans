@@ -26,6 +26,7 @@ import org.netbeans.api.progress.ProgressHandle;
 import org.netbeans.modules.docker.api.DockerContainer;
 import org.netbeans.modules.docker.api.DockerException;
 import org.netbeans.modules.docker.api.DockerAction;
+import org.netbeans.modules.docker.ui.UiUtils;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -97,7 +98,7 @@ public class CommitContainerAction extends NodeAction {
                     facade.commit(container, repository, tag, author, message, pause);
                 } catch (DockerException ex) {
                     LOGGER.log(Level.INFO, null, ex);
-                    String msg = ex.getLocalizedMessage();
+                    String msg = UiUtils.getErrorMessage(ex);
                     NotifyDescriptor desc = new NotifyDescriptor.Message(msg, NotifyDescriptor.ERROR_MESSAGE);
                     DialogDisplayer.getDefault().notify(desc);
                 } finally {

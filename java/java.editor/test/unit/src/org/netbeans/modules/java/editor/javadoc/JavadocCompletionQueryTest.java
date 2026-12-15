@@ -966,6 +966,23 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
         performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
     }
 
+    public void testReturnInlineTag8() throws Exception {
+        //XXX: the trailing '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
     public void testFullReturnInlineTag() throws Exception {
         String code =
                 """

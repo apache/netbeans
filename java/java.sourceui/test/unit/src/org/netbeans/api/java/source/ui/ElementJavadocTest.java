@@ -329,4 +329,34 @@ public class ElementJavadocTest extends NbTestCase {
         String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>Returns some value. Returns other value.<p><b>Returns:</b><blockquote>some value</blockquote>";
         assertEquals(expectedJavadoc, actualJavadoc);
     }
+
+    public void testInlineReturnPromotionToBlockTopLevel1() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                        /**
+                         * {@link Test {@return some value} }
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p><code><a href='*1'>Returns some value. </a></code><p>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
+
+    public void testInlineReturnPromotionToBlockTopLevel2() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                        /**
+                         * First sentence. {@return other value}
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>First sentence. Returns other value.<p>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
 }

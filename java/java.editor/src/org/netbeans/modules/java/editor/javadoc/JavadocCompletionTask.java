@@ -1262,7 +1262,7 @@ public class JavadocCompletionTask<T> extends UserTask {
                 int nodeStart = (int) jdctx.positions.getStartPosition(jdctx.comment, firstNode);
                 if (firstNode.getKind() == DocTree.Kind.MARKDOWN) {
                     int nodeEnd = (int) jdctx.positions.getEndPosition(jdctx.comment, firstNode);
-                    firstTag = jdts.offset() < nodeStart &&
+                    firstTag = jdts.offset() <= nodeStart &&
                                nodeStart <= caretOffset &&
                                caretOffset < nodeEnd &&
                                text.subSequence(0, pos - 1).toString().replaceAll("(?m)^\\s*///", "").isBlank();

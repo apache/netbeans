@@ -975,17 +975,13 @@ public class ElementJavadoc {
             if (doc.getBlockTags().stream().noneMatch(dt -> dt.getKind() == DocTree.Kind.RETURN)) {
                 //if there's no block @return,
                 //search for inline {@returns tag, and add it also as a block tag if present:
-                new DocTreeScanner<>() {
-                    private boolean returnSeen;
-                    @Override
-                    public Object visitReturn(ReturnTree node, Object p) {
-                        if (!returnSeen) {
-                            tags.add(node);
-                            returnSeen = true;
-                        }
-                        return super.visitReturn(node, p);
+                boolean returnSeen = false;
+                for (DocTree firstSentenceNode : doc.getFirstSentence()) {
+                    if (firstSentenceNode.getKind() == DocTree.Kind.RETURN && !returnSeen) {
+                        tags.add(firstSentenceNode);
+                        returnSeen = true;
                     }
-                }.scan(body, null);
+                }
             }
             AtomicBoolean inheritedDocNeeded = new AtomicBoolean(false);
             Map<Object, StringBuilder> inheritedDoc = null;

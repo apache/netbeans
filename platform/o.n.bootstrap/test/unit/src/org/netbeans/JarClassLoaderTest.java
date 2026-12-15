@@ -43,7 +43,9 @@ import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
+import java.util.logging.Handler;
 import java.util.logging.Level;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.security.Permission;
 import java.util.Arrays;
@@ -519,6 +521,71 @@ public class JarClassLoaderTest extends NbTestCase {
         JarClassLoader jcl = new JarClassLoader(Arrays.asList(mrJar, other), new ProxyClassLoader[0]);
         Class<?> demo = jcl.loadClass("internal.Demo");
         assertEquals("9", demo.getMethod("get").invoke(null));
+    }
+
+    /**
+     * A module with many jars on its Class-Path used to open every jar in
+     * front of the one that has a class, and every jar for a missing
+     * resource such as a localized bundle. Once there are more jars than
+     * org.netbeans.JarClassLoader.limit_fd allows open, each of these opens
+     * is repeated over and over.
+     */
+    public void testLookupInManyJarsOpensOnlyJarsWithThePackage() throws Exception {
+        final int count = 50;
+        List<File> jars = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            File jar = new File(getWorkDir(), "lib" + i + ".jar");
+            TestFileUtils.writeZipFile(jar, "pkg" + i + "/Bundle.properties:" + i);
+            jars.add(jar);
+        }
+        JarClassLoader jcl = new JarClassLoader(jars, new ProxyClassLoader[0]);
+        // build the resource index, then start again with every jar closed
+        assertNotNull(jcl.findResource("pkg0/Bundle.properties"));
+        jcl.releaseJars();
+
+        String last = "pkg" + (count - 1) + "/";
+        assertEquals("only the jar with the package is opened", 1,
+                countJarOpens(() -> assertNotNull(jcl.findResource(last + "Bundle.properties"))));
+        jcl.releaseJars();
+        assertEquals("a missing bundle opens only the jar with the package", 1,
+                countJarOpens(() -> assertNull(jcl.findResource(last + "Bundle_xx.properties"))));
+        jcl.releaseJars();
+    }
+
+    private interface Lookup {
+        void run() throws Exception;
+    }
+
+    /** @return how many jars {@code lookup} opens */
+    private static int countJarOpens(Lookup lookup) throws Exception {
+        Logger log = Logger.getLogger(JarClassLoader.class.getName());
+        int[] opens = {0};
+        Handler h = new Handler() {
+            @Override
+            public void publish(LogRecord r) {
+                if (r.getMessage() != null && r.getMessage().startsWith("Opening module JAR")) {
+                    opens[0]++;
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Level old = log.getLevel();
+        log.setLevel(Level.FINE);
+        log.addHandler(h);
+        try {
+            lookup.run();
+        } finally {
+            log.removeHandler(h);
+            log.setLevel(old);
+        }
+        return opens[0];
     }
 
     private static String readResource(URL url) throws IOException {

@@ -983,6 +983,23 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
         performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
     }
 
+    public void testReturnInlineTag9() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{|
+                    ///
+                    ///test
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
     public void testFullReturnInlineTag() throws Exception {
         String code =
                 """

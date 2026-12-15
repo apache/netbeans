@@ -1264,7 +1264,7 @@ public class JavadocCompletionTask<T> extends UserTask {
                     int nodeEnd = (int) jdctx.positions.getEndPosition(jdctx.comment, firstNode);
                     firstTag = jdts.offset() <= nodeStart &&
                                nodeStart <= caretOffset &&
-                               caretOffset < nodeEnd &&
+                               caretOffset <= nodeEnd &&
                                text.subSequence(0, pos - 1).toString().replaceAll("(?m)^\\s*///", "").isBlank();
                 } else {
                     firstTag = nodeStart == caretOffset - 1;

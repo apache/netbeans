@@ -359,4 +359,25 @@ public class ElementJavadocTest extends NbTestCase {
         String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p>First sentence. Returns other value.<p>";
         assertEquals(expectedJavadoc, actualJavadoc);
     }
+
+    public void testInheritDocInAttribute() throws Exception {
+        prepareTest("test/Test.java",
+                    """
+                    public class Test extends Base {
+                        /**
+                         * <a href="{@inheritDoc}">test2</a>
+                         */
+                        public int ge<caret>t() { return 0; }
+                    }
+                    class Base {
+                        /**
+                         * "test1
+                         */
+                        public int get() { return 0; }
+                    }
+                    """);
+        String actualJavadoc = ElementJavadoc.create(info, selectedElement).getText();
+        String expectedJavadoc = "<font size='+0'><b><a href='*0'>Test</a></b></font><pre>public int <b>get</b>()</pre><p><a href=\"\">test2</a><p>";
+        assertEquals(expectedJavadoc, actualJavadoc);
+    }
 }

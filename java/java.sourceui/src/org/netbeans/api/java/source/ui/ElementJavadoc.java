@@ -1344,7 +1344,7 @@ public class ElementJavadoc {
                 case START_ELEMENT:
                     StartElementTree startTag = (StartElementTree)tag;
                     List<? extends DocTree> attrs = startTag.getAttributes();
-                    sb.append('<').append(startTag.getName()).append(attrs.isEmpty() ? "" : " ").append(inlineTags(attrs, docPath, doc, trees, inheritDocTag, inheritedDoc)).append(startTag.isSelfClosing() ? "/>" : ">"); //NOI18N
+                    sb.append('<').append(startTag.getName()).append(attrs.isEmpty() ? "" : " ").append(inlineTags(attrs, docPath, doc, trees, null, null)).append(startTag.isSelfClosing() ? "/>" : ">"); //NOI18N
                     break;
                 case END_ELEMENT:
                     EndElementTree endTag = (EndElementTree)tag;

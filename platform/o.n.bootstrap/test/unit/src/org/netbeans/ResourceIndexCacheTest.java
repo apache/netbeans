@@ -39,6 +39,7 @@ public class ResourceIndexCacheTest extends NbTestCase {
 
     private File a;
     private File b;
+    private String originalUser;
 
     public ResourceIndexCacheTest(String name) {
         super(name);
@@ -47,15 +48,24 @@ public class ResourceIndexCacheTest extends NbTestCase {
     @Override
     protected void setUp() throws Exception {
         clearWorkDir();
-        a = new File(getWorkDir(), "a.jar");
+        File user = new File(getWorkDir(), "user");
+        originalUser = System.setProperty("netbeans.user", user.getPath());
+        File modules = new File(user, "modules");
+        modules.mkdirs();
+        a = new File(modules, "a.jar");
         TestFileUtils.writeZipFile(a, "pkgA/r.txt:A", "pkgA/sub/s.txt:A", "top.txt:A");
-        b = new File(getWorkDir(), "b.jar");
+        b = new File(modules, "b.jar");
         TestFileUtils.writeZipFile(b, "pkgB/r.txt:B");
     }
 
     @Override
     protected void tearDown() throws Exception {
         ResourceIndexCache.setInstance(null);
+        if (originalUser == null) {
+            System.clearProperty("netbeans.user");
+        } else {
+            System.setProperty("netbeans.user", originalUser);
+        }
     }
 
     public void testStoresDirectoriesOfIndexedJars() throws Exception {
@@ -75,20 +85,38 @@ public class ResourceIndexCacheTest extends NbTestCase {
         assertEquals("directory entry pkgB/ is keyed under its parent", set("pkgB", ""), set(reloaded.findImpl(b)));
     }
 
-    public void testIgnoresChangedJar() throws Exception {
-        ResourceIndexCache reloaded = reload(prepare());
-        long stamp = a.lastModified();
-        TestFileUtils.writeZipFile(a, "other/r.txt:A2");
-        a.setLastModified(stamp + 10_000);
-
-        assertNull(reloaded.findImpl(a));
-        assertNotNull(reloaded.findImpl(b));
-    }
-
     public void testIgnoresCorruptCache() throws Exception {
         ResourceIndexCache broken = new ResourceIndexCache(null, null,
                 new ByteArrayInputStream(new byte[] {0, 3, 'a', 'b'}));
         assertNull(broken.findImpl(a));
+    }
+
+    /**
+     * Stamps does not notice a change of a jar outside the clusters, such as
+     * one from the netbeans.patches.* properties.
+     */
+    public void testChangedJarOutsideClustersIsListedAgain() throws Exception {
+        // a sibling whose name starts like the user directory is outside, too
+        File outside = new File(getWorkDir(), "user-patches");
+        outside.mkdirs();
+        File patch = new File(outside, "patch.jar");
+        TestFileUtils.writeZipFile(patch, "other/r.txt:P1");
+
+        ResourceIndexCache cache = new ResourceIndexCache(null, null, null);
+        ResourceIndexCache.setInstance(cache);
+        JarClassLoader before = new JarClassLoader(Arrays.asList(patch, b), new ProxyClassLoader[0]);
+        assertNotNull(before.findResource("pkgB/r.txt"));
+        before.releaseJars();
+        ResourceIndexCache reloaded = reload(flush(cache));
+
+        TestFileUtils.writeZipFile(patch, "pkgB/r.txt:P2");
+        ResourceIndexCache.setInstance(reloaded);
+        JarClassLoader after = new JarClassLoader(Arrays.asList(patch, b), new ProxyClassLoader[0]);
+        String found = after.findResource("pkgB/r.txt").toString();
+        after.releaseJars();
+        assertTrue("the changed patch wins: " + found, found.contains("patch.jar"));
+        assertNull("not cached", reloaded.findImpl(patch));
+        assertNotNull("a jar in a cluster is cached", reloaded.findImpl(b));
     }
 
     public void testCachedIndexOpensOnlyTheNeededJar() throws Exception {
@@ -108,6 +136,10 @@ public class ResourceIndexCacheTest extends NbTestCase {
         assertNotNull(jcl.findResource("pkgA/r.txt"));
         jcl.releaseJars();
         ResourceIndexCache.setInstance(null);
+        return flush(cache);
+    }
+
+    private static byte[] flush(ResourceIndexCache cache) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (DataOutputStream os = new DataOutputStream(out)) {
             cache.flushCaches(os);

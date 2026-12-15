@@ -36,8 +36,12 @@ import java.util.logging.Logger;
 /**
  * Startup cache of the package directories of each jar, so that
  * {@link JarClassLoader} can build its resource index without opening jars.
- * An entry is used only while the jar keeps the length and modification
- * time it had when it was listed.
+ * Like the other caches of {@link Stamps#getModulesJARs()}, it is dropped as
+ * a whole when a cluster's {@code .lastModified} changes, which anything that
+ * changes a module jar (build, autoupdate) must touch.
+ * Nothing watches a jar outside the clusters, such as a patch from a
+ * {@code netbeans.patches.*} property or the temporary copy of a reloadable
+ * module, so such a jar is not cached and gets listed in every session.
  */
 final class ResourceIndexCache implements Stamps.Updater {
     private static final Logger LOG = Logger.getLogger(ResourceIndexCache.class.getName());
@@ -54,13 +58,16 @@ final class ResourceIndexCache implements Stamps.Updater {
         instance = cache;
     }
 
-    /** @return the cached directories of {@code jar}, or {@code null} if not cached or out of date */
+    /** @return the cached directories of {@code jar}, or {@code null} if not cached */
     static String[] find(File jar) {
         ResourceIndexCache c = instance;
         return c == null ? null : c.findImpl(jar);
     }
 
-    /** Records the directories of {@code jar}, to be saved with the next cache flush. */
+    /**
+     * Records the directories of {@code jar}, to be saved with the next cache
+     * flush. Ignores a jar outside the clusters.
+     */
     static void store(File jar, Collection<String> keys) {
         ResourceIndexCache c = instance;
         if (c != null) {
@@ -68,28 +75,12 @@ final class ResourceIndexCache implements Stamps.Updater {
         }
     }
 
-    private static final class Entry {
-        final long length;
-        final long lastModified;
-        final String[] keys;
-
-        Entry(long length, long lastModified, String[] keys) {
-            this.length = length;
-            this.lastModified = lastModified;
-            this.keys = keys;
-        }
-
-        boolean matches(File jar) {
-            return length == jar.length() && lastModified == jar.lastModified();
-        }
-    }
-
     private final Stamps stamps;
     private final String cacheName;
     /** Read from disk; never modified. */
-    private final Map<String, Entry> loaded;
+    private final Map<String, String[]> loaded;
     /** Listed in this session; overrides {@link #loaded}. */
-    private final Map<String, Entry> listed = new ConcurrentHashMap<>();
+    private final Map<String, String[]> listed = new ConcurrentHashMap<>();
     private final AtomicBoolean saveScheduled = new AtomicBoolean();
 
     /**
@@ -102,11 +93,11 @@ final class ResourceIndexCache implements Stamps.Updater {
         this.loaded = read(is);
     }
 
-    private static Map<String, Entry> read(InputStream is) {
+    private static Map<String, String[]> read(InputStream is) {
         if (is == null) {
             return Collections.emptyMap();
         }
-        Map<String, Entry> map = new HashMap<>();
+        Map<String, String[]> map = new HashMap<>();
         try {
             DataInputStream dis = new DataInputStream(is);
             for (;;) {
@@ -114,13 +105,11 @@ final class ResourceIndexCache implements Stamps.Updater {
                 if (path.isEmpty()) {
                     return map;
                 }
-                long length = dis.readLong();
-                long lastModified = dis.readLong();
                 String[] keys = new String[dis.readInt()];
                 for (int i = 0; i < keys.length; i++) {
                     keys[i] = dis.readUTF();
                 }
-                map.put(path, new Entry(length, lastModified, keys));
+                map.put(path, keys);
             }
         } catch (IOException ex) {
             LOG.log(Level.INFO, "Cannot read resource index cache", ex);
@@ -130,15 +119,15 @@ final class ResourceIndexCache implements Stamps.Updater {
 
     String[] findImpl(File jar) {
         String path = jar.getPath();
-        Entry e = listed.get(path);
-        if (e == null) {
-            e = loaded.get(path);
-        }
-        return e != null && e.matches(jar) ? e.keys : null;
+        String[] keys = listed.get(path);
+        return keys != null ? keys : loaded.get(path);
     }
 
     void storeImpl(File jar, Collection<String> keys) {
-        listed.put(jar.getPath(), new Entry(jar.length(), jar.lastModified(), keys.toArray(new String[0])));
+        if (!Clusters.contains(jar.getPath())) {
+            return;
+        }
+        listed.put(jar.getPath(), keys.toArray(new String[0]));
         if (stamps != null && saveScheduled.compareAndSet(false, true)) {
             stamps.scheduleSave(this, cacheName, false);
         }
@@ -146,18 +135,12 @@ final class ResourceIndexCache implements Stamps.Updater {
 
     @Override
     public void flushCaches(DataOutputStream os) throws IOException {
-        Map<String, Entry> all = new LinkedHashMap<>(loaded);
+        Map<String, String[]> all = new LinkedHashMap<>(loaded);
         all.putAll(listed);
-        for (Map.Entry<String, Entry> en : all.entrySet()) {
-            Entry e = en.getValue();
-            if (!e.matches(new File(en.getKey()))) {
-                continue;
-            }
+        for (Map.Entry<String, String[]> en : all.entrySet()) {
             Stamps.writeRelativePath(en.getKey(), os);
-            os.writeLong(e.length);
-            os.writeLong(e.lastModified);
-            os.writeInt(e.keys.length);
-            for (String key : e.keys) {
+            os.writeInt(en.getValue().length);
+            for (String key : en.getValue()) {
                 os.writeUTF(key);
             }
         }

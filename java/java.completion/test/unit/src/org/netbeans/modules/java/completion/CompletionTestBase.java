@@ -115,7 +115,7 @@ public class CompletionTestBase extends CompletionTestBaseBase {
 
     protected void afterTestSetup() throws Exception {}
 
-    private static class CIFactory implements JavaCompletionTask.ModuleItemFactory<CI>, JavaCompletionTask.RecordPatternItemFactory<CI> {
+    private static class CIFactory implements JavaCompletionTask.ModuleItemFactory<CI>, JavaCompletionTask.RecordPatternItemFactory<CI>, JavaCompletionTask.RecordConstructorItemFactory<CI> {
 
         private static final int SMART_TYPE = 1000;
         @Override
@@ -696,7 +696,43 @@ public class CompletionTestBase extends CompletionTestBaseBase {
             }
             sb.append(") - generate"); //NOI18N
             return new CI(sb.toString(), 400, simpleName + "#" + ((cnt < 10 ? "0" : "") + cnt) + "#" + sortParams.toString());
-        }        
+        }
+
+        @Override
+        public CI createRecordConstructorItem(CompilationInfo info, TypeElement record, int substitutionOffset, boolean compact) {
+            String simpleName = record.getSimpleName().toString();
+            StringBuilder sb = new StringBuilder();
+            StringBuilder sortParams = new StringBuilder();
+            int cnt = 0;
+            sb.append(simpleName);
+            if (compact) {
+                sb.append(" { }"); //NOI18N
+            } else {
+                sb.append('(');
+                sortParams.append('(');
+                boolean hasParams = false;
+                for (RecordComponentElement rce : record.getRecordComponents()) {
+                    if (hasParams) {
+                        sb.append(", "); //NOI18N
+                        sortParams.append(',');
+                    }
+                    String typeName = info.getTypeUtilities().getTypeName(rce.asType()).toString();
+                    sb.append(typeName);
+                    sb.append(' ');
+                    sb.append(rce.getSimpleName());
+                    sortParams.append(typeName);
+                    cnt++;
+                    hasParams = true;
+                }
+                sb.append(')');
+                sortParams.append(')');
+            }
+            sb.append(" - generate"); //NOI18N
+            if (sortParams.length() == 0) {
+                sortParams.append("()"); //NOI18N
+            }
+            return new CI(sb.toString(), 400, simpleName + "#" + (cnt < 10 ? "0" : "") + cnt + "#" + sortParams.toString());
+        }
     }
     
     private static class CI implements Comparable<CI> {

@@ -29,7 +29,9 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.AbstractAction;
@@ -230,24 +232,25 @@ public class RecentProjects extends AbstractAction implements Presenter.Menu, Pr
                 if ( project != null ) {
                     var req = OpenProjectList.OpenRequest.create(project)
                         .withAsync(true);
-                    OpenProjectList.getDefault().open(req);
                     final String name = ProjectUtils.getInformation(project).getName();
+
                     EventQueue.invokeLater(new Runnable() {
-                        @Override public void run() {
-                    ProjectTab ptLogical = ProjectTab.findDefault(ProjectTab.ID_LOGICAL);
-                    Node root = ptLogical.getExplorerManager ().getRootContext ();
-                    Node projNode = root.getChildren().findChild(name);
-                    if (projNode != null) {
-                        try {
-                            ptLogical.getExplorerManager().setSelectedNodes(new Node[] {projNode});
-                        } catch (PropertyVetoException ignore) {
-                            // may ignore it
-                        }
-                    } else {
-                        Logger.getLogger(RecentProjects.class.getName()).log(Level.WARNING, "Could not find {0} among {1}",
-                                new Object[] {name, Arrays.asList(root.getChildren().getNodes())});
-                    }
-                    ProjectUtilities.makeProjectTabVisible();
+                        @Override
+                        public void run() {
+                            ProjectTab ptLogical = ProjectTab.findDefault(ProjectTab.ID_LOGICAL);
+                            Node root = ptLogical.getExplorerManager().getRootContext();
+                            Node projNode = root.getChildren().findChild(name);
+                            if (projNode != null) {
+                                try {
+                                    ptLogical.getExplorerManager().setSelectedNodes(new Node[]{projNode});
+                                } catch (PropertyVetoException ignore) {
+                                    // may ignore it
+                                }
+                            } else {
+                                Logger.getLogger(RecentProjects.class.getName()).log(Level.WARNING, "Could not find {0} among {1}",
+                                        new Object[]{name, Arrays.asList(root.getChildren().getNodes())});
+                            }
+                            ProjectUtilities.makeProjectTabVisible();
                         }
                     });
                 } else {

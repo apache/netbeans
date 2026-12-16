@@ -57,7 +57,7 @@ public class ProjectSupport {
                 @Override
                 public void run() {
                     OpenProjectList.getDefault().addPropertyChangeListener(listener);
-                    OpenProjectList.getDefault().open(project);
+                    OpenProjectList.getDefault().open(OpenProjectList.OpenRequest.create(project));
                 }
             });
             // WAIT PROJECT OPEN - start

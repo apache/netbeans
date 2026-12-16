@@ -53,7 +53,10 @@ public final class OpenProjectsTrampolineImpl implements OpenProjectsTrampoline,
 
     @Override
     public void openAPI (Project[] projects, boolean openRequiredProjects, boolean showProgress) {
-        OpenProjectList.getDefault().open (projects, openRequiredProjects, showProgress);
+        var req = OpenProjectList.OpenRequest.create(projects)
+            .withSubprojects(openRequiredProjects)
+            .withAsync(showProgress);
+        OpenProjectList.getDefault().open(req);
     }
 
     @Override

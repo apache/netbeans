@@ -240,7 +240,7 @@ public class ProjectUtilitiesTest extends NbTestCase {
         closeProjectWithOpenedFiles ();
         assertFalse("The project1 is not opened", OpenProjectList.getDefault ().isOpen(project1));
 
-        OpenProjectList.getDefault ().open (project1, false);
+        OpenProjectList.getDefault ().open(OpenProjectList.OpenRequest.create(project1));
         assertTrue("The project1 is opened", OpenProjectList.getDefault ().isOpen(project1));
 
         for (TopComponent tc : WindowManager.getDefault().getRegistry().getOpened()) {

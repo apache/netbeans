@@ -110,7 +110,9 @@ public final class OpenProjectFolderAction extends AbstractAction implements Con
                             Logger.getLogger(OpenProjectFolderAction.class.getName()).log(Level.INFO, null, x);
                         }
                     }
-                    OpenProjectList.getDefault().open(projects.toArray(new Project[0]), false, true);
+                    var req = OpenProjectList.OpenRequest.create(projects)
+                        .withAsync(true);
+                    OpenProjectList.getDefault().open(req);
                 }
             });
         }

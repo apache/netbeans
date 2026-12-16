@@ -106,7 +106,9 @@ public class OpenProjectListNPUTest extends NbTestCase {
         
         assertTrue ("No project is open.", OpenProjectList.getDefault ().getOpenProjects ().length == 0);
         CharSequence log = Log.enable("org.netbeans.ui", Level.FINE);
-        OpenProjectList.getDefault ().open (project1, true);        
+        var req = OpenProjectList.OpenRequest.create(project1)
+            .withSubprojects(true);
+        OpenProjectList.getDefault ().open (req);
         assertTrue ("Project1 is opened.", OpenProjectList.getDefault ().isOpen (project1));
         Pattern p = Pattern.compile("Opening.*1.*TestProject", Pattern.MULTILINE | Pattern.DOTALL);
         Matcher m = p.matcher(log);

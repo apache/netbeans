@@ -163,12 +163,11 @@ public class OpenProject extends BasicAction {
                                     }
                                 }
                             });
-                            OpenProjectList.getDefault().open( 
-                                projectsArray,                    // Put the project into OpenProjectList
-                                opls.isTrustAndPrime(),
-                                opls.isOpenSubprojects(),         // And optionaly open subprojects
-                                true,                             // open asynchronously
-                                null);
+                            var req = OpenProjectList.OpenRequest.create(projectsArray)
+                                .withPrime(opls.isTrustAndPrime())
+                                .withSubprojects(opls.isOpenSubprojects())
+                                .withAsync(true);
+                            OpenProjectList.getDefault().open(req);
                             opls.setLastOpenProjectDir( chooser.getCurrentDirectory().getPath() );
 
                             EventQueue.invokeLater(new Runnable() {

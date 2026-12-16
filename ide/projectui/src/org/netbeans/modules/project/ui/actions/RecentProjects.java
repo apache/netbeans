@@ -228,7 +228,9 @@ public class RecentProjects extends AbstractAction implements Presenter.Menu, Pr
                 }
                 
                 if ( project != null ) {
-                    OpenProjectList.getDefault().open( new Project[] {project}, false, true );
+                    var req = OpenProjectList.OpenRequest.create(project)
+                        .withAsync(true);
+                    OpenProjectList.getDefault().open(req);
                     final String name = ProjectUtils.getInformation(project).getName();
                     EventQueue.invokeLater(new Runnable() {
                         @Override public void run() {

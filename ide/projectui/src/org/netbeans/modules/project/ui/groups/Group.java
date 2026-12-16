@@ -596,7 +596,9 @@ public abstract class Group {
                 h.switchToIndeterminate();
                 h.progress(Group_progress_opening(toOpen.size()));
                 //open the projects with current group
-                opl.open(toOpen.toArray(new Project[0]), false, false, h, null);
+                var req = OpenProjectList.OpenRequest.create(toOpen)
+                    .withHandle(h);
+                opl.open(req);
                 
                 if(!isNewGroup) {
                     //for old and new group project intersection, save the old files list,

@@ -195,15 +195,19 @@ public class NewProject extends AbstractAction {
                         if (Templates.getDefinesMainProject(wizard) && lastProject != null) {
                             mainProject = lastProject;
                         }
-                        
-                        OpenProjectList.getDefault().open(projectsToOpen.toArray(new Project[0]), false, false, true, mainProject);
-                        
-        EventQueue.invokeLater( new Runnable() {
-            @Override public void run() {
-                        // Show the project tab to show the user we did something
-                        ProjectUtilities.makeProjectTabVisible();
-            }
-        });
+
+                        var req = OpenProjectList.OpenRequest.create(projectsToOpen)
+                                .withAsync(true)
+                                .withMainProject(mainProject);
+                        OpenProjectList.getDefault().open(req);
+
+                        EventQueue.invokeLater(new Runnable() {
+                            @Override
+                            public void run() {
+                                // Show the project tab to show the user we did something
+                                ProjectUtilities.makeProjectTabVisible();
+                            }
+                        });
 
                         ProjectTab.RP.post(new Runnable() {
                             public @Override void run() {

@@ -74,7 +74,7 @@ public class NbModuleProjectGenerator {
 
     // http://wiki.netbeans.org/UsageLoggingSpecification
     private static void logUsage(String type) {
-        LogRecord logRecord = new LogRecord(Level.INFO, loggerKey);
+        LogRecord logRecord = new LogRecord(Level.FINE, loggerKey);
         logRecord.setLoggerName(loggerName);
         logRecord.setParameters(new Object[] {type});
         Logger.getLogger(loggerName).log(logRecord);

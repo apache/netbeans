@@ -140,7 +140,7 @@ public class LoggingUtils {
     private static LogRecord createLogRecord(Logger logger, String message, Object[] params) {
         Parameters.notNull("message", message); // NOI18N
         
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setLoggerName(logger.getName());
         if (params != null) {
             logRecord.setParameters(params);

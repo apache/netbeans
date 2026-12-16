@@ -49,7 +49,7 @@ class GestureSubmitter {
             if (reportedDebuggers.contains(debugger)) return;
             reportedDebuggers.add(debugger);
         }
-        LogRecord record = new LogRecord(Level.INFO, "USG_DEBUG_VISUAL"); // NOI18N
+        LogRecord record = new LogRecord(Level.FINE, "USG_DEBUG_VISUAL"); // NOI18N
         record.setResourceBundle(NbBundle.getBundle(GestureSubmitter.class));
         record.setResourceBundleName(GestureSubmitter.class.getPackage().getName() + ".Bundle"); // NOI18N
         record.setLoggerName(USG_LOGGER.getName());

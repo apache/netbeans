@@ -56,6 +56,16 @@ public class ExternalChangesTest extends AbstractGitTestCase {
     }
 
     @Override
+    protected Level logLevel() {
+        return Level.FINE;
+    }
+
+    @Override
+    protected String logRoot() {
+        return "org.netbeans.ui.vcs";
+    }
+
+    @Override
     protected void setUp() throws Exception {
         super.setUp();
         MockServices.setServices(new Class[] {

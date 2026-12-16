@@ -159,14 +159,14 @@ public class ProjectOpenedHookImpl extends ProjectOpenedHook {
         BatchProblemNotifier.opened(project);
         
         //UI logging.. log what was the packaging type for the opened project..
-        LogRecord record = new LogRecord(Level.INFO, "UI_MAVEN_PROJECT_OPENED"); //NOI18N
+        LogRecord record = new LogRecord(Level.FINE, "UI_MAVEN_PROJECT_OPENED"); //NOI18N
         record.setLoggerName(UI_LOGGER_NAME); //NOI18N
         record.setParameters(new Object[] {watcher.getPackagingType()});
         record.setResourceBundle(NbBundle.getBundle(ProjectOpenedHookImpl.class));
         UI_LOGGER.log(record);
 
         //USG logging.. log what was the packaging type for the opened project..
-        record = new LogRecord(Level.INFO, "USG_PROJECT_OPEN_MAVEN"); //NOI18N
+        record = new LogRecord(Level.FINE, "USG_PROJECT_OPEN_MAVEN"); //NOI18N
         record.setLoggerName(USG_LOGGER_NAME); //NOI18N
         record.setParameters(new Object[] {watcher.getPackagingType()});
         USG_LOGGER.log(record);

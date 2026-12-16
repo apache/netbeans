@@ -632,7 +632,7 @@ public class J2SEProjectBuilder {
 
     // http://wiki.netbeans.org/UsageLoggingSpecification
     private static void logUsage() {
-        LogRecord logRecord = new LogRecord(Level.INFO, loggerKey);
+        LogRecord logRecord = new LogRecord(Level.FINE, loggerKey);
         logRecord.setLoggerName(loggerName);
         //logRecord.setParameters(new Object[] {""}); // NOI18N
         Logger.getLogger(loggerName).log(logRecord);

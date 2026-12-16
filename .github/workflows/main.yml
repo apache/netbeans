@@ -142,9 +142,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       matrix:
-        java: [ '21', '25', '28-ea' ]
-        exclude:
-          - java: ${{ github.event_name == 'pull_request' && 'nothing' || '25' }}
+        java: [ '21' ]
       fail-fast: false
     steps:
 
@@ -199,6 +197,44 @@ jobs:
           archive: false
           retention-days: 7
           if-no-files-found: error
+
+  base-build-extra:
+    name: Build Clusters on JDK ${{ matrix.java }}
+    needs: base-build
+    if: ${{ needs.base-build.result == 'success' && (github.event_name == 'pull_request' || matrix.java != '25') }}
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      actions: write
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        java: [ '25', '28-ea' ]
+      fail-fast: false
+    steps:
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: ${{ env.DEFAULT_JAVA_DISTRIBUTION }}
+          problem-matcher: false
+
+      - name: Checkout ${{ github.ref }} ( ${{ github.sha }} )
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: false
+          show-progress: false
+
+      - name: Caching dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.hgexternalcache
+          key: ${{ runner.os }}-${{ hashFiles('*/external/binaries-list', '*/*/external/binaries-list') }}
+          restore-keys: ${{ runner.os }}-
+
+      - name: Build NetBeans
+        run: ant $OPTS -quiet -Dcluster.config=$CLUSTER_CONFIG build-nozip
 
   nb-javac-smokecheck:
     name: "NetBeans on nb-javac"

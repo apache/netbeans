@@ -122,6 +122,45 @@ public class GeneratorUtilitiesTest extends NbTestCase {
                 new InsertMembersTask(34, EnumSet.of(Modifier.PUBLIC), ElementKind.CONSTRUCTOR), new InsertMemberValidator(3));
     }
 
+    public void testCreateCompactRecordConstructor() throws Exception {
+        performTest("package test;\npublic record Test(int a, String b) {\n}\n", "16",
+                new CreateRecordConstructorTask(52, true), new Validator() {
+                    @Override
+                    public void validate(CompilationInfo info) {
+                        assertNormalizedDocument(info, "package test; public record Test(int a, String b) { public Test { } }");
+                    }
+                });
+    }
+
+    public void testCreateCompactRecordConstructorPackagePrivate() throws Exception {
+        performTest("package test;\nrecord Test(int a) {\n}\n", "16",
+                new CreateRecordConstructorTask(35, true), new Validator() {
+                    @Override
+                    public void validate(CompilationInfo info) {
+                        assertNormalizedDocument(info, "package test; record Test(int a) { Test { } }");
+                    }
+                });
+    }
+
+    public void testCreateCanonicalRecordConstructor() throws Exception {
+        performTest("package test;\npublic record Test(int a, String b) {\n}\n", "16",
+                new CreateRecordConstructorTask(52, false), new Validator() {
+                    @Override
+                    public void validate(CompilationInfo info) {
+                        assertNormalizedDocument(info, "package test; public record Test(int a, String b) { public Test(int a, String b) { this.a = a; this.b = b; } }");
+                    }
+                });
+    }
+
+    private static void assertNormalizedDocument(CompilationInfo info, String expectedNormalized) {
+        try {
+            String text = info.getDocument().getText(0, info.getDocument().getLength());
+            assertEquals("Normalized document: " + text, expectedNormalized, text.replaceAll("\\s+", " ").trim());
+        } catch (IOException | javax.swing.text.BadLocationException ex) {
+            throw new AssertionError(ex);
+        }
+    }
+
     public void testInsertMethods() throws Exception {
         performTest("package test;\npublic class Test {\npublic static int i;\nprivate String s;\npublic Test(){\n}\npublic void op(){\n}\nprivate class Nested{\n}\n}\n",
                 new InsertMembersTask(34, EnumSet.of(Modifier.PUBLIC), ElementKind.METHOD), new InsertMemberValidator(4));
@@ -817,6 +856,34 @@ public class GeneratorUtilitiesTest extends NbTestCase {
 
         public void validate(CompilationInfo info);
 
+    }
+
+    private static class CreateRecordConstructorTask implements CancellableTask<WorkingCopy> {
+
+        private int offset;
+        private boolean compact;
+
+        public CreateRecordConstructorTask(int offset, boolean compact) {
+            this.offset = offset;
+            this.compact = compact;
+        }
+
+        public void cancel() {
+        }
+
+        public void run(WorkingCopy copy) throws Exception {
+            copy.toPhase(JavaSource.Phase.RESOLVED);
+            TreePath tp = copy.getTreeUtilities().pathFor(offset);
+            assertTrue(TreeUtilities.CLASS_TREE_KINDS.contains(tp.getLeaf().getKind()));
+            ClassTree ct = (ClassTree) tp.getLeaf();
+            TypeElement record = (TypeElement) copy.getTrees().getElement(tp);
+            assertNotNull(record);
+            assertEquals(ElementKind.RECORD, record.getKind());
+            GeneratorUtilities utilities = GeneratorUtilities.get(copy);
+            MethodTree ctor = compact ? utilities.createCompactRecordConstructor(record) : utilities.createCanonicalRecordConstructor(record);
+            ClassTree newCt = utilities.insertClassMembers(ct, Collections.singletonList(ctor));
+            copy.rewrite(ct, newCt);
+        }
     }
 
     private static class InsertMembersTask implements CancellableTask<WorkingCopy> {

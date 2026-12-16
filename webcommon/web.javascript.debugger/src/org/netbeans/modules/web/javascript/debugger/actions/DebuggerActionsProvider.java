@@ -225,7 +225,7 @@ public class DebuggerActionsProvider extends ActionsProviderSupport
     }
     
     private void logJSDebugAction() {
-        LogRecord record = new LogRecord(Level.INFO, USG_LOG_MSG);
+        LogRecord record = new LogRecord(Level.FINE, USG_LOG_MSG);
         record.setResourceBundle(NbBundle.getBundle(DebuggerActionsProvider.class));
         record.setResourceBundleName(DebuggerActionsProvider.class.getPackage().getName() + ".Bundle"); // NOI18N
         record.setLoggerName(USG_LOGGER.getName());

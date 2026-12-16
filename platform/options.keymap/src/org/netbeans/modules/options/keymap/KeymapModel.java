@@ -397,7 +397,7 @@ public class KeymapModel {
     public void setCurrentProfile (String profileName) {
         String prev = getCurrentProfile();
         if (!prev.equals(profileName)) {
-            LogRecord rec = new LogRecord(Level.CONFIG, "KEYMAP_SET_PROFILE"); // NOI18N
+            LogRecord rec = new LogRecord(Level.FINE, "KEYMAP_SET_PROFILE"); // NOI18N
             rec.setParameters(new Object[]{ profileName, prev });
             rec.setResourceBundle(NbBundle.getBundle(KeymapModel.class));
             rec.setResourceBundleName(KeymapModel.class.getPackage().getName() + ".Bundle");

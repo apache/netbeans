@@ -485,7 +485,7 @@ public class JFXProjectGenerator {
     static void logUsage(@NonNull Action action) {
         assert action != null;
         Logger logger = Logger.getLogger(JFXProjectGenerator.METRICS_LOGGER);
-        LogRecord logRecord = new LogRecord(Level.INFO, action.getGenericLogMessage());
+        LogRecord logRecord = new LogRecord(Level.FINE, action.getGenericLogMessage());
         logRecord.setLoggerName(logger.getName());
         logRecord.setParameters(new Object[]{
             PROJECT_TYPE
@@ -493,7 +493,7 @@ public class JFXProjectGenerator {
         logger.log(logRecord);
         
         logger = Logger.getLogger(JFXProjectGenerator.JFX_METRICS_LOGGER);
-        logRecord = new LogRecord(Level.INFO, action.getSpecificLogMessage());
+        logRecord = new LogRecord(Level.FINE, action.getSpecificLogMessage());
         logRecord.setLoggerName(logger.getName());
         logger.log(logRecord);
     }

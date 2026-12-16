@@ -149,7 +149,7 @@ public class ArchetypeWizardUtils {
 
     // http://wiki.netbeans.org/UsageLoggingSpecification
     public static void logUsage(String groupId, String artifactId, String version) {
-        LogRecord logRecord = new LogRecord(Level.INFO, loggerKey);
+        LogRecord logRecord = new LogRecord(Level.FINE, loggerKey);
         logRecord.setLoggerName(loggerName);
         logRecord.setParameters(new Object[] {groupId + ":" + artifactId + ":" + version}); // NOI18N
         Logger.getLogger(loggerName).log(logRecord);

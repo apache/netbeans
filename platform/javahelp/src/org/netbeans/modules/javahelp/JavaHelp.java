@@ -462,7 +462,7 @@ public final class JavaHelp extends AbstractHelp implements HelpCtx.Displayer, A
         Installer.log.log(r);
         Installer.UI.log(r);
         
-        LogRecord rUsg = new LogRecord(Level.INFO, "USG_HELP_SHOW"); // NOI18N
+        LogRecord rUsg = new LogRecord(Level.FINE, "USG_HELP_SHOW"); // NOI18N
         rUsg.setParameters(new Object[] { ctx2.getHelpID() } );
         rUsg.setResourceBundleName("org.netbeans.modules.javahelp.Bundle"); // NOI18N
         rUsg.setResourceBundle(NbBundle.getBundle(JavaHelp.class));

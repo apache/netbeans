@@ -2071,7 +2071,7 @@ public final class OpenProjectList {
         LogRecord[] arr = new LogRecord[counts.size()];
         int i = 0;
         for (Map.Entry<String,int[]> entry : counts.entrySet()) {
-            LogRecord rec = new LogRecord(Level.CONFIG, msg);
+            LogRecord rec = new LogRecord(Level.FINE, msg);
             rec.setParameters(new Object[] { entry.getKey(), afterLastDot(entry.getKey()), entry.getValue()[0] });
             rec.setLoggerName(logger.getName());
             rec.setResourceBundle(NbBundle.getBundle(OpenProjectList.class));
@@ -2093,7 +2093,7 @@ public final class OpenProjectList {
         LogRecord[] arr = new LogRecord[projects.length];
         int i = 0;
         for (Project p : projects) {
-            LogRecord rec = new LogRecord(Level.INFO, msg);
+            LogRecord rec = new LogRecord(Level.FINE, msg);
             rec.setParameters(new Object[] { p.getClass().getName() });
             rec.setLoggerName(logger.getName());
 

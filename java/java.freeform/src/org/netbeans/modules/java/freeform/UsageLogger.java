@@ -54,7 +54,7 @@ class UsageLogger {
     private UsageLogger() {}
 
     public static void log(final Project p) {
-        if (LOG.isLoggable(Level.INFO)) {
+        if (LOG.isLoggable(Level.FINE)) {
             RP.post(new Runnable() {
                 public void run() {
                     Object[] data;
@@ -64,7 +64,7 @@ class UsageLogger {
                         Exceptions.printStackTrace(x);
                         return;
                     }
-                    LogRecord rec = new LogRecord(Level.INFO, "USG_FREEFORM_PROJECT"); // NOI18N
+                    LogRecord rec = new LogRecord(Level.FINE, "USG_FREEFORM_PROJECT"); // NOI18N
                     rec.setParameters(data);
                     rec.setLoggerName(LOG.getName());
                     rec.setResourceBundle(NbBundle.getBundle(UsageLogger.class));

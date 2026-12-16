@@ -119,7 +119,7 @@ public final class UsageLogger {
                 && !firstMessageOnly.compareAndSet(false, true)) {
             return;
         }
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setLoggerName(logger.getName());
         logRecord.setResourceBundle(NbBundle.getBundle(srcClass));
         logRecord.setResourceBundleName(srcClass.getPackage().getName() + ".Bundle"); // NOI18N

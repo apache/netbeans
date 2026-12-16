@@ -40,13 +40,13 @@ public class DatabaseUILogger {
     }
 
     private static void log(String message, Object parameter) {
-        LogRecord record = new LogRecord(Level.INFO, message);
+        LogRecord record = new LogRecord(Level.FINE, message);
         record.setParameters(new Object[] { parameter });
         LOGGER.log(record);
     }
 
     private static void logUsage(String message, Object parameter) {
-        LogRecord record = new LogRecord(Level.INFO, message);
+        LogRecord record = new LogRecord(Level.FINE, message);
         record.setParameters(new Object[] { parameter });
         LOGGER_USG.log(record);
     }

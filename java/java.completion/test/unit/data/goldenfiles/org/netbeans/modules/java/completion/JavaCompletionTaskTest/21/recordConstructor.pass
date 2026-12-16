@@ -1,0 +1,3 @@
+Example { } - generate
+Example(int a, String b) - generate
+Example

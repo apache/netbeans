@@ -101,6 +101,37 @@ public class JavaCompletionTask116FeaturesTest extends CompletionTestBase {
         performTest("Records", 1036, "Exception a, Exception b, @Deprecated Str", "typesStartingStr.pass", SOURCE_LEVEL);
     }
 
+    /**
+     * Record with no user written constructor: both the compact and the
+     * canonical constructor generation items are offered.
+     */
+    public void testRecordConstructorGeneration() throws Exception {
+        performTest("RecordConstructor", 81, "Example", "recordConstructor.pass", SOURCE_LEVEL);
+    }
+
+    /**
+     * Empty prefix inside a record body: the constructor generation items are offered
+     * (empty prefix matches the record name), but no getter/setter items are generated
+     * for the record's (implicit, final) component fields.
+     */
+    public void testRecordConstructorGenerationEmptyPrefix() throws Exception {
+        performTest("RecordConstructor", 81, null, "recordConstructorEmptyPrefix.pass", SOURCE_LEVEL);
+    }
+
+    /**
+     * Record with an existing compact constructor: no constructor generation items.
+     */
+    public void testRecordCompactConstructorAlreadyExists() throws Exception {
+        performTest("RecordConstructorCompactExisting", 116, "Example", "recordConstructorExisting.pass", SOURCE_LEVEL);
+    }
+
+    /**
+     * Record with an existing canonical constructor: no constructor generation items.
+     */
+    public void testRecordCanonicalConstructorAlreadyExists() throws Exception {
+        performTest("RecordConstructorCanonicalExisting", 181, "Example", "recordConstructorExisting.pass", SOURCE_LEVEL);
+    }
+
     static {
         JavacParser.DISABLE_SOURCE_LEVEL_DOWNGRADE = true;
     }

@@ -993,18 +993,20 @@ public final class VeryPretty extends JCTree.Visitor implements DocTreeVisitor<V
                 needSpace();
                 print(tree.name);
             }
-            print(cs.spaceBeforeMethodDeclParen() ? " (" : "(");
-            if (cs.spaceWithinMethodDeclParens() && tree.params.nonEmpty())
-                print(' ');
-            boolean oldPrintingMethodParams = printingMethodParams;
-            printingMethodParams = true;
-            wrapTrees(tree.params, cs.wrapMethodParams(), cs.alignMultilineMethodParams()
-                    ? out.col : out.leftMargin + cs.getContinuationIndentSize(),
-                      true);
-            printingMethodParams = oldPrintingMethodParams;
-            if (cs.spaceWithinMethodDeclParens() && tree.params.nonEmpty())
-                needSpace();
-            print(')');
+            if ((tree.mods.flags & Flags.COMPACT_RECORD_CONSTRUCTOR) == 0) {
+                print(cs.spaceBeforeMethodDeclParen() ? " (" : "(");
+                if (cs.spaceWithinMethodDeclParens() && tree.params.nonEmpty())
+                    print(' ');
+                boolean oldPrintingMethodParams = printingMethodParams;
+                printingMethodParams = true;
+                wrapTrees(tree.params, cs.wrapMethodParams(), cs.alignMultilineMethodParams()
+                        ? out.col : out.leftMargin + cs.getContinuationIndentSize(),
+                          true);
+                printingMethodParams = oldPrintingMethodParams;
+                if (cs.spaceWithinMethodDeclParens() && tree.params.nonEmpty())
+                    needSpace();
+                print(')');
+            }
             if (tree.thrown.nonEmpty()) {
                 wrap("throws ", cs.wrapThrowsKeyword());
                 wrapTrees(tree.thrown, cs.wrapThrowsList(), cs.alignMultilineThrows()

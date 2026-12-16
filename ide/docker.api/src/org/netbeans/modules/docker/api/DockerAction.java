@@ -935,8 +935,42 @@ public class DockerAction {
         }
     }
 
-    // this call is BLOCKING
+    /**
+     * Creates a new container, attaches to it and starts it.
+     * This call is BLOCKING.
+     *
+     * @param name the container name, may be {@code null}
+     * @param configuration the container configuration
+     * @return the started container and the attached stream
+     * @throws DockerException if the container cannot be created, attached or started
+     */
     public Pair<DockerContainer, ActionStreamResult> run(String name, JSONObject configuration) throws DockerException {
+        DockerContainer container = create(name, configuration);
+        ActionStreamResult r = attach(container, true, true);
+        try {
+            start(container);
+        } catch (DockerException e) {
+            try {
+                r.close();
+            } catch (IOException ex) {
+                LOGGER.log(Level.FINE, null, ex);
+            }
+            throw e;
+        }
+        return Pair.of(container, r);
+    }
+
+    /**
+     * Creates a new container without starting it.
+     * This call is BLOCKING.
+     *
+     * @param name the container name, may be {@code null}
+     * @param configuration the container configuration
+     * @return the created container
+     * @throws DockerException if the container cannot be created
+     * @since 1.56
+     */
+    public DockerContainer create(String name, JSONObject configuration) throws DockerException {
         Endpoint s = null;
         try {
             s = createEndpoint();
@@ -962,7 +996,6 @@ public class DockerAction {
                         error != null ? error : response.getMessage());
             }
 
-            // we send a second request to the stream later
             InputStream nis = HttpUtils.getResponseStream(is, response, false);
 
             JSONObject value;
@@ -980,30 +1013,19 @@ public class DockerAction {
                     (String) configuration.get("Image"),
                     "/" + name,
                     DockerContainer.Status.STOPPED);
-            ActionStreamResult r = attach(container, true, true);
 
-            os.write(("POST /containers/" + id + "/start HTTP/1.1\r\n").getBytes(ISO_8859_1));
-            HttpUtils.configureHeaders(os, defaultHeaders, getHostHeader());
-            os.write("\r\n".getBytes(ISO_8859_1));
-            os.flush();
-
-            response = HttpUtils.readResponse(is);
-            if (response.getCode() != HttpURLConnection.HTTP_NO_CONTENT) {
-                String error = HttpUtils.readContent(is, response);
-                throw codeToException(response.getCode(),
-                        error != null ? error : response.getMessage());
+            if (emitEvents) {
+                instance.getEventBus().sendEvent(
+                        new DockerEvent(instance, DockerEvent.Status.CREATE,
+                                container.getId(), container.getImage(), System.currentTimeMillis() / 1000));
             }
-
-            return Pair.of(container, r);
+            return container;
         } catch (MalformedURLException e) {
-            closeEndpoint(s);
             throw new DockerException(e);
         } catch (IOException e) {
-            closeEndpoint(s);
             throw new DockerException(e);
-        } catch (DockerException e) {
+        } finally {
             closeEndpoint(s);
-            throw e;
         }
     }
 

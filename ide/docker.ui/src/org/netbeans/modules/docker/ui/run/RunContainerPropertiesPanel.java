@@ -113,6 +113,8 @@ public class RunContainerPropertiesPanel implements WizardDescriptor.Panel<Wizar
         component.setTty(tty != null ? tty : false);
         Boolean privileged = (Boolean) wiz.getProperty(RunTagWizard.PRIVILEGED_PROPERTY);
         component.setPrivileged(privileged != null ? privileged : false);
+        Boolean start = (Boolean) wiz.getProperty(RunTagWizard.START_PROPERTY);
+        component.setStartSelected(start != null ? start : RunTagWizard.START_DEFAULT);
         Boolean mountVolumes = (Boolean) wiz.getProperty(RunTagWizard.VOLUMES_PROPERTY);
         component.setMountVolumesSelected(mountVolumes != null ? mountVolumes : false);
         // XXX revalidate; is this bug?
@@ -127,6 +129,7 @@ public class RunContainerPropertiesPanel implements WizardDescriptor.Panel<Wizar
         wiz.putProperty(RunTagWizard.INTERACTIVE_PROPERTY, component.isInteractive());
         wiz.putProperty(RunTagWizard.TTY_PROPERTY, component.hasTty());
         wiz.putProperty(RunTagWizard.PRIVILEGED_PROPERTY, component.isPrivileged());
+        wiz.putProperty(RunTagWizard.START_PROPERTY, component.isStartSelected());
         wiz.putProperty(RunTagWizard.VOLUMES_PROPERTY, component.areMountVolumesSelected());
         wiz.putProperty(RunTagWizard.VOLUMES_TABLE_PROPERTY, component.getVolumesTable());
     }

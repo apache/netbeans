@@ -43,9 +43,6 @@ public final class GithubActionsJUnitTask extends JUnitTask {
             GithubActionsGroup.print("::group::" + currentSuite);
         }
         super.log(message, msgLevel);
-        if (GITHUB_ACTIONS && currentSuite != null && message.startsWith("Tests run: ")) {
-            closeSuite();
-        }
     }
 
     @Override

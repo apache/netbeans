@@ -18,8 +18,14 @@
  */
 package org.netbeans.lib.nbjavac.services;
 
+import com.sun.tools.javac.code.Flags;
+import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Symbol.ClassSymbol;
+import com.sun.tools.javac.code.Symbol.MethodSymbol;
+import com.sun.tools.javac.code.Symtab;
 import com.sun.tools.javac.code.Type;
+import com.sun.tools.javac.code.Type.MethodType;
+import com.sun.tools.javac.comp.Annotate;
 import com.sun.tools.javac.comp.Attr;
 import com.sun.tools.javac.comp.AttrContext;
 import com.sun.tools.javac.comp.Env;
@@ -38,6 +44,7 @@ import com.sun.tools.javac.tree.TreeScanner;
 import com.sun.tools.javac.util.Context;
 import com.sun.tools.javac.util.JCDiagnostic.DiagnosticPosition;
 import com.sun.tools.javac.util.List;
+import com.sun.tools.javac.util.Names;
 
 /**
  *
@@ -58,12 +65,18 @@ public class NBAttr extends Attr {
     private final CancelService cancelService;
     private final NBResolve rs;
     private final TreeMaker tm;
+    private final Annotate annotate;
+    private final Symtab syms;
+    private final Names names;
 
     public NBAttr(Context context) {
         super(context);
         cancelService = CancelService.instance(context);
         rs = NBResolve.instance(context);
         tm = TreeMaker.instance(context);
+        annotate = Annotate.instance(context);
+        syms = Symtab.instance(context);
+        names = Names.instance(context);
     }
 
     @Override
@@ -102,12 +115,6 @@ public class NBAttr extends Attr {
     }
 
     @Override
-    public Type attribType(JCTree tree, Env<AttrContext> env) {
-        cancelService.abortIfCanceled();
-        return super.attribType(tree, env);
-    }
-
-    @Override
     public void visitCatch(JCCatch that) {
         super.visitBlock(tm.Block(0, List.of(that.param, that.body)));
     }
@@ -140,12 +147,61 @@ public class NBAttr extends Attr {
 
     @Override
     public Env<AttrContext> attribExprToTree(JCTree expr, Env<AttrContext> env, JCTree tree) {
+        prescanTypeAnnotations(expr, env);
         return super.attribExprToTree(expr, env, workaroundTreeTarget(expr, tree));
     }
 
     @Override
     public Env<AttrContext> attribStatToTree(JCTree stmt, Env<AttrContext> env, JCTree tree) {
+        prescanTypeAnnotations(stmt, env);
         return super.attribStatToTree(stmt, env, workaroundTreeTarget(stmt, tree));
+    }
+
+    @Override
+    public Type attribType(JCTree tree, Env<AttrContext> env) {
+        cancelService.abortIfCanceled();
+        return super.attribType(tree, env);
+    }
+
+    /**
+     * Run the first round of type-annotation processing (the scan javac's
+     * {@code TypeAnnotate} pass normally does during enter) for the given
+     * (re)parsed tree, attributing the type annotations and populating
+     * their {@code JCAnnotation#attribute}.
+     *
+     * <p>The plain {@code Attr} entry points ({@code attribStat},
+     * {@code attribExpr}, {@code attribType}) expect that round to have
+     * already run for the tree being attributed; the
+     * {@code attrib...ToTree} entry points call this automatically; call
+     * it before using the plain entry points on (re)parsed trees.</p>
+     */
+    //workaround for JDK-8400437: without this, the plain entry points queue
+    //second-stage annotation callbacks that fail their non-null check on a
+    //later flush; once javac runs the first round itself, this method and
+    //its callers can be removed
+    public void prescanTypeAnnotations(JCTree tree, Env<AttrContext> env) {
+        cancelService.abortIfCanceled();
+        if (tree == null || env == null) {
+            return;
+        }
+        // the throwaway owner, mirroring the fake owner of Attr's init blocks;
+        // only its non-null-ness and kind matter for the scan
+        Symbol owner = env.enclMethod != null
+                ? env.enclMethod.sym
+                : env.enclClass != null
+                    ? env.enclClass.sym
+                    : syms.objectType.tsym;
+        if (owner == null) {
+            owner = syms.objectType.tsym;
+        }
+        MethodSymbol throwawayOwner = new MethodSymbol(
+                Flags.BLOCK,
+                names.empty,
+                new MethodType(List.nil(), syms.voidType, List.nil(), syms.methodClass),
+                owner
+        );
+        annotate.queueScanTreeAndTypeAnnotate(tree, env, throwawayOwner);
+        annotate.flush();
     }
 
     private JCTree workaroundTreeTarget(JCTree root, JCTree toTree) {

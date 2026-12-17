@@ -1006,6 +1006,9 @@ public final class TreeUtilities {
         try {
             Attr attr = Attr.instance(jti.getContext());
             Env<AttrContext> env = getEnv(scope);
+            if (attr instanceof NBAttr nbAttr) {
+                nbAttr.prescanTypeAnnotations((JCTree) tree, env);
+            }
             if (attributeAsType) {
                 return attr.attribType((JCTree) tree, env);
             }

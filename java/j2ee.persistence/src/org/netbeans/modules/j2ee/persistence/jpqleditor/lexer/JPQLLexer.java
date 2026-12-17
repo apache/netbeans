@@ -26,698 +26,327 @@ import org.netbeans.spi.lexer.LexerRestartInfo;
 import org.netbeans.spi.lexer.TokenFactory;
 
 /**
+ * Lexer for JPQL, following the lexical rules of chapter 4 of the Jakarta
+ * Persistence 3.2 specification:
+ * <ul>
+ * <li>identifiers use the Java identifier rules, keywords are case-insensitive;</li>
+ * <li>string literals are enclosed in single quotes, a quote is escaped by
+ *     doubling it ({@code 'literal''s'}), Java escapes are not supported;</li>
+ * <li>numeric literals use Java or SQL syntax with optional suffixes
+ *     {@code L}, {@code F}, {@code D}, {@code BI} and {@code BD} (case-insensitive);</li>
+ * <li>input parameters are positional ({@code ?1}) or named ({@code :name});</li>
+ * <li>operators are {@code = <> > >= < <= + - * / ||};</li>
+ * <li>there are no comments.</li>
+ * </ul>
+ * Tokens never span lexer states, so {@link #state()} is always {@code null}.
  *
  * @author sp153251
  */
-public class JPQLLexer implements Lexer<JPQLTokenId>{
-    private LexerRestartInfo<JPQLTokenId> info;
-    
+public class JPQLLexer implements Lexer<JPQLTokenId> {
+
     private static final int EOF = LexerInput.EOF;
 
     private final LexerInput input;
-    
-    private final TokenFactory<JPQLTokenId> tokenFactory;
-    
+    private final TokenFactory<JPQLTokenId> factory;
+    private State state = State.INIT;
 
     JPQLLexer(LexerRestartInfo<JPQLTokenId> info) {
-        this.info = info;
         this.input = info.input();
-        this.tokenFactory = info.tokenFactory();
-        //JavaCharStream stream = new JavaCharStream(info.input());
-        //javaParserTokenManager = new JavaParserTokenManager(stream);
+        this.factory = info.tokenFactory();
     }
 
     @Override
-    public org.netbeans.api.lexer.Token<JPQLTokenId> nextToken() {
-        while(true) {
-            int c = input.read();
-            JPQLTokenId lookupId = null;
-            switch (c) {
-                case '"': // string literal
-                    if (lookupId == null) {
-                        lookupId = JPQLTokenId.STRING_LITERAL;
-                    }
-                    while (true) {
-                        switch (input.read()) {
-                            case '"': // NOI18N
-                                return token(lookupId);
-                            case '\\':
-                                input.read();
-                                break;
-                            case '\r': input.consumeNewline();
-                            case '\n':
-                            case EOF:
-                                return tokenFactory.createToken(lookupId, //XXX: \n handling for exotic identifiers?
-                                        input.readLength(), PartType.START);
-                        }
-                    }
-                case '\'': // char literal
-                    if (lookupId == null) {
-                        lookupId = JPQLTokenId.STRING_LITERAL;
-                    }
-                    while (true)
-                        switch (input.read()) {
-                            case '\'': // NOI18N
-                                return token(lookupId);
-                            case '\\':
-                                input.read(); // read escaped char
-                                break;
-                            case '\r': input.consumeNewline();
-                            case '\n':
-                            case EOF:
-                                return tokenFactory.createToken(lookupId, //XXX: \n handling for exotic identifiers?
-                                        input.readLength(), PartType.START);
-                        }
-//                case '=':
-//                    input.backup(1);
-//                    return token(JPQLTokenId.EQ);
-
-                case '>':
-                    switch (input.read()) {
-                        case '=': // >=
-                            return token(JPQLTokenId.GTEQ);
-                    }
-                    input.backup(1);
-                    return token(JPQLTokenId.GT);
-
-                case '<':
-                    switch (input.read()) {
-                        case '=': // <=
-                            return token(JPQLTokenId.LTEQ);
-                    }
-                    input.backup(1);
-                    return token(JPQLTokenId.LT);
-
-                case '+':
-                    switch (input.read()) {
+    public Token<JPQLTokenId> nextToken() {
+        state = State.INIT;
+        for (;;) {
+            int actChar = input.read();
+            switch (state) {
+                // The initial state (start of a new token).
+                case INIT:
+                    switch (actChar) {
+                        case EOF:
+                            return null;
+                        case '\'':
+                            state = State.ISI_STRING;
+                            break;
+                        case '?':
+                            state = State.ISA_QUESTION;
+                            break;
+                        case ':':
+                            state = State.ISA_COLON;
+                            break;
+                        case '<':
+                            state = State.ISA_LT;
+                            break;
+                        case '>':
+                            state = State.ISA_GT;
+                            break;
+                        case '|':
+                            state = State.ISA_BAR;
+                            break;
+                        case '.':
+                            state = State.ISA_DOT;
+                            break;
                         case '=':
-                            return token(JPQLTokenId.PLUSEQ);
+                            return token(JPQLTokenId.EQ);
+                        case '+':
+                            return token(JPQLTokenId.PLUS);
+                        case '-':
+                            return token(JPQLTokenId.MINUS);
+                        case '*':
+                            return token(JPQLTokenId.STAR);
+                        case '/':
+                            return token(JPQLTokenId.SLASH);
+                        case '(':
+                            return token(JPQLTokenId.LPAREN);
+                        case ')':
+                            return token(JPQLTokenId.RPAREN);
+                        case '{':
+                            return token(JPQLTokenId.LBRACE);
+                        case '}':
+                            return token(JPQLTokenId.RBRACE);
+                        case ',':
+                            return token(JPQLTokenId.COMMA);
+                        default:
+                            if (Character.isWhitespace(actChar)) {
+                                state = State.ISI_WHITESPACE;
+                            } else if (isDigit(actChar)) {
+                                state = State.ISI_INT;
+                            } else if (isIdentifierStart(actChar)) {
+                                state = State.ISI_IDENTIFIER;
+                            } else {
+                                // Not a JPQL character, e.g. '!', ';', '"', '%'.
+                                return token(JPQLTokenId.ERROR);
+                            }
+                            break;
                     }
-                    input.backup(1);
-                    return token(JPQLTokenId.PLUS);
+                    break;
 
-                case '-':
-                    switch (input.read()) {
-                        case '=':
-                            return token(JPQLTokenId.MINUSEQ);
+                // Inside a whitespace token.
+                case ISI_WHITESPACE:
+                    if (!Character.isWhitespace(actChar)) {
+                        return backupAndToken(1, JPQLTokenId.WHITESPACE);
                     }
-                    input.backup(1);
-                    return token(JPQLTokenId.MINUS);
+                    break;
 
-//                case '*':
-//                    input.backup(1);
-//                    return token(JPQLTokenId.STAR);
-//
-//                case '|':
-//                    input.backup(1);
-//                    return token(JPQLTokenId.BAR);
-
-                case '&':
-                    switch (input.read()) {
-                        case '&':
-                            return token(JPQLTokenId.AMPAMP);
+                // Inside an identifier or a keyword.
+                case ISI_IDENTIFIER:
+                    if (!isIdentifierPart(actChar)) {
+                        input.backup(1);
+                        return keywordOrIdentifier();
                     }
-                    input.backup(1);
-                    return token(JPQLTokenId.AMP);
+                    break;
 
-//                case '%':
-//                    input.backup(1);
-//                    return token(JPQLTokenId.PERCENT);
-//
-//                case '^':
-//                    input.backup(1);
-//                    return token(JPQLTokenId.CARET);
-//
-//                case '!':
-//                    input.backup(1);
-//                    return token(JPQLTokenId.BANG);
-
-                case '.':
-                    if ((c = input.read()) == '.') {
-                        if (input.read() == '.') { // ellipsis ...
-                            return token(JPQLTokenId.ELLIPSIS);
-                        } else {
-                            input.backup(2);
-                        }
+                // Inside a string literal.
+                case ISI_STRING:
+                    switch (actChar) {
+                        case '\'':
+                            state = State.ISA_QUOTE_IN_STRING;
+                            break;
+                        case EOF:
+                            // Unterminated string.
+                            return factory.createToken(JPQLTokenId.STRING_LITERAL,
+                                    input.readLength(), PartType.START);
                     }
-                    else if ('0' <= c && c <= '9') { // float literal
-                        return finishNumberLiteral(input.read(), true);
+                    break;
+
+                // After a quote inside a string literal: either the end of
+                // the string or an escaped quote ('').
+                case ISA_QUOTE_IN_STRING:
+                    if (actChar == '\'') {
+                        state = State.ISI_STRING;
                     } else {
+                        return backupAndToken(1, JPQLTokenId.STRING_LITERAL);
+                    }
+                    break;
+
+                // After '?': a positional parameter needs a number.
+                case ISA_QUESTION:
+                    if (isDigit(actChar)) {
+                        state = State.ISI_POSITIONAL_PARAMETER;
+                    } else {
+                        return backupAndToken(1, JPQLTokenId.ERROR);
+                    }
+                    break;
+
+                case ISI_POSITIONAL_PARAMETER:
+                    if (isIdentifierPart(actChar) && !isDigit(actChar)) {
+                        // ?12abc: a positional parameter is digits only
+                        state = State.ISI_INVALID_PARAMETER;
+                    } else if (!isDigit(actChar)) {
                         input.backup(1);
+                        return positionalParameter();
                     }
-                    return token(JPQLTokenId.DOT);
+                    break;
 
-                case '~':
-                    return token(JPQLTokenId.TILDE);
-                case ',':
-                    return token(JPQLTokenId.COMMA);
-                case ';':
-                    return token(JPQLTokenId.SEMICOLON);
-                case ':':
-                    return token(JPQLTokenId.COLON);
-                case '?':
-                    return token(JPQLTokenId.QUESTION);
-                case '(':
-                    return token(JPQLTokenId.LPAREN);
-                case ')':
-                    return token(JPQLTokenId.RPAREN);
-                case '[':
-                    return token(JPQLTokenId.LBRACKET);
-                case ']':
-                    return token(JPQLTokenId.RBRACKET);
-                case '{':
-                    return token(JPQLTokenId.LBRACE);
-                case '}':
-                    return token(JPQLTokenId.RBRACE);
-                case '@':
-                    return token(JPQLTokenId.AT);
-
-                case '0': // in a number literal
-		    c = input.read();
-                    if (c == 'x' || c == 'X') { // in hexadecimal (possibly floating-point) literal
-                        boolean inFraction = false;
-                        while (true) {
-                            switch (input.read()) {
-                                case '0': case '1': case '2': case '3': case '4':
-                                case '5': case '6': case '7': case '8': case '9':
-                                case 'a': case 'b': case 'c': case 'd': case 'e': case 'f':
-                                case 'A': case 'B': case 'C': case 'D': case 'E': case 'F':
-                                    break;
-                                case '.': // hex float literal
-                                    if (!inFraction) {
-                                        inFraction = true;
-                                    } else { // two dots in the float literal
-                                        return token(JPQLTokenId.ERROR);
-                                    }
-                                    break;
-                                case 'p': case 'P': // binary exponent
-                                    return finishFloatExponent();
-                                default:
-                                    input.backup(1);
-                                    // if float then before mandatory binary exponent => invalid
-                                    return token(inFraction ? JPQLTokenId.ERROR
-                                            : JPQLTokenId.INT_LITERAL);
-                            }
-                        } // end of while(true)
+                // Rest of a malformed positional parameter, marked as one error.
+                case ISI_INVALID_PARAMETER:
+                    if (!isIdentifierPart(actChar)) {
+                        return backupAndToken(1, JPQLTokenId.ERROR);
                     }
-                    return finishNumberLiteral(c, false);
-                    
-                case '1': case '2': case '3': case '4':
-                case '5': case '6': case '7': case '8': case '9':
-                    return finishNumberLiteral(input.read(), false);
+                    break;
 
-                    
-                // Keywords lexing    
-                case 'a':
-                case 'A':
-                    switch (c = input.read()) {
-                        case 'b':
-                        case 'B':
-                            if ((c = input.read()) == 's' || c=='S') {
-                                return keywordOrIdentifier(JPQLTokenId.ABS);
-                            }
+                // After ':': a named parameter needs an identifier.
+                case ISA_COLON:
+                    if (isIdentifierStart(actChar)) {
+                        state = State.ISI_NAMED_PARAMETER;
+                    } else {
+                        return backupAndToken(1, JPQLTokenId.ERROR);
+                    }
+                    break;
+
+                case ISI_NAMED_PARAMETER:
+                    if (!isIdentifierPart(actChar)) {
+                        return backupAndToken(1, JPQLTokenId.INPUT_PARAMETER);
+                    }
+                    break;
+
+                case ISA_LT:
+                    switch (actChar) {
+                        case '=':
+                            return token(JPQLTokenId.LE);
+                        case '>':
+                            return token(JPQLTokenId.NE);
+                        default:
+                            return backupAndToken(1, JPQLTokenId.LT);
+                    }
+
+                case ISA_GT:
+                    if (actChar == '=') {
+                        return token(JPQLTokenId.GE);
+                    }
+                    return backupAndToken(1, JPQLTokenId.GT);
+
+                // A single '|' is not a JPQL operator, only '||'.
+                case ISA_BAR:
+                    if (actChar == '|') {
+                        return token(JPQLTokenId.BARBAR);
+                    }
+                    return backupAndToken(1, JPQLTokenId.ERROR);
+
+                // After '.': a path separator or the start of a number (.5).
+                case ISA_DOT:
+                    if (isDigit(actChar)) {
+                        state = State.ISI_DOUBLE;
+                    } else {
+                        return backupAndToken(1, JPQLTokenId.DOT);
+                    }
+                    break;
+
+                // Inside the integer part of a number.
+                case ISI_INT:
+                    switch (actChar) {
+                        case '.':
+                            state = State.ISI_DOUBLE;
                             break;
-                        case 's':
-                        case 'S':
-                            if ((c = input.read()) == 'c' || c=='C') {
-                                return keywordOrIdentifier(JPQLTokenId.ASC);
-                            }
+                        case 'e': case 'E':
+                            state = State.ISA_EXP;
                             break;
+                        case 'l': case 'L':
+                            return token(JPQLTokenId.LONG_LITERAL);
+                        case 'f': case 'F':
+                            return token(JPQLTokenId.FLOAT_LITERAL);
+                        case 'd': case 'D':
+                            return token(JPQLTokenId.DOUBLE_LITERAL);
+                        case 'b': case 'B':
+                            state = State.ISA_B_AFTER_INT;
+                            break;
+                        default:
+                            if (!isDigit(actChar)) {
+                                return backupAndToken(1, JPQLTokenId.INT_LITERAL);
+                            }
                     }
-                    return finishIdentifier(c);
+                    break;
 
-//                case 'b':
-//                case 'B':
-//                    switch (c = input.read()) {
-//                        case 'e':
-//                        case 'E':
-//                            if ((c = input.read()) == 'o'
-//                             && (c = input.read()) == 'l'
-//                             && (c = input.read()) == 'e'
-//                             && (c = input.read()) == 'a'
-//                             && (c = input.read()) == 'n')
-//                                return keywordOrIdentifier(JPQLTokenId.BOOLEAN);
-//                            break;
-//                        case 'r':
-//                            if ((c = input.read()) == 'e'
-//                             && (c = input.read()) == 'a'
-//                             && (c = input.read()) == 'k')
-//                                return keywordOrIdentifier(JPQLTokenId.BREAK);
-//                            break;
-//                        case 'y':
-//                            if ((c = input.read()) == 't'
-//                             && (c = input.read()) == 'e')
-//                                return keywordOrIdentifier(JPQLTokenId.BYTE);
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'c':
-//                    switch (c = input.read()) {
-//                        case 'a':
-//                            switch (c = input.read()) {
-//                                case 's':
-//                                    if ((c = input.read()) == 'e')
-//                                        return keywordOrIdentifier(JPQLTokenId.CASE);
-//                                    break;
-//                                case 't':
-//                                    if ((c = input.read()) == 'c'
-//                                     && (c = input.read()) == 'h')
-//                                        return keywordOrIdentifier(JPQLTokenId.CATCH);
-//                                    break;
-//                            }
-//                            break;
-//                        case 'h':
-//                            if ((c = input.read()) == 'a'
-//                             && (c = input.read()) == 'r')
-//                                return keywordOrIdentifier(JPQLTokenId.CHAR);
-//                            break;
-//                        case 'l':
-//                            if ((c = input.read()) == 'a'
-//                             && (c = input.read()) == 's'
-//                             && (c = input.read()) == 's')
-//                                return keywordOrIdentifier(JPQLTokenId.CLASS);
-//                            break;
-//                        case 'o':
-//                            if ((c = input.read()) == 'n') {
-//                                switch (c = input.read()) {
-//                                    case 's':
-//                                        if ((c = input.read()) == 't')
-//                                            return keywordOrIdentifier(JPQLTokenId.CONST);
-//                                        break;
-//                                    case 't':
-//                                        if ((c = input.read()) == 'i'
-//                                         && (c = input.read()) == 'n'
-//                                         && (c = input.read()) == 'u'
-//                                         && (c = input.read()) == 'e')
-//                                            return keywordOrIdentifier(JPQLTokenId.CONTINUE);
-//                                        break;
-//                                }
-//                            }
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'd':
-//                    switch (c = input.read()) {
-//                        case 'e':
-//                            if ((c = input.read()) == 'f'
-//                             && (c = input.read()) == 'a'
-//                             && (c = input.read()) == 'u'
-//                             && (c = input.read()) == 'l'
-//                             && (c = input.read()) == 't')
-//                                return keywordOrIdentifier(JPQLTokenId.DEFAULT);
-//                            break;
-//                        case 'o':
-//                            switch (c = input.read()) {
-//                                case 'u':
-//                                    if ((c = input.read()) == 'b'
-//                                     && (c = input.read()) == 'l'
-//                                     && (c = input.read()) == 'e')
-//                                        return keywordOrIdentifier(JPQLTokenId.DOUBLE);
-//                                    break;
-//                                default:
-//                                    return keywordOrIdentifier(JPQLTokenId.DO, c);
-//                            }
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'e':
-//                    switch (c = input.read()) {
-//                        case 'l':
-//                            if ((c = input.read()) == 's'
-//                             && (c = input.read()) == 'e')
-//                                return keywordOrIdentifier(JPQLTokenId.ELSE);
-//                            break;
-//                        case 'n':
-//                            if ((c = input.read()) == 'u'
-//                             && (c = input.read()) == 'm')
-//                                return (version >= 5)
-//                                        ? keywordOrIdentifier(JPQLTokenId.ENUM)
-//                                        : finishIdentifier();
-//                            break;
-//                        case 'x':
-//                            if ((c = input.read()) == 't'
-//                             && (c = input.read()) == 'e'
-//                             && (c = input.read()) == 'n'
-//                             && (c = input.read()) == 'd'
-//                             && (c = input.read()) == 's')
-//                                return keywordOrIdentifier(JPQLTokenId.EXTENDS);
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'f':
-//                    switch (c = input.read()) {
-//                        case 'a':
-//                            if ((c = input.read()) == 'l'
-//                             && (c = input.read()) == 's'
-//                             && (c = input.read()) == 'e')
-//                                return keywordOrIdentifier(JPQLTokenId.FALSE);
-//                            break;
-//                        case 'i':
-//                            if ((c = input.read()) == 'n'
-//                             && (c = input.read()) == 'a'
-//                             && (c = input.read()) == 'l')
-//                                switch (c = input.read()) {
-//                                    case 'l':
-//                                        if ((c = input.read()) == 'y')
-//                                            return keywordOrIdentifier(JPQLTokenId.FINALLY);
-//                                        break;
-//                                    default:
-//                                        return keywordOrIdentifier(JPQLTokenId.FINAL, c);
-//                                }
-//                            break;
-//                        case 'l':
-//                            if ((c = input.read()) == 'o'
-//                             && (c = input.read()) == 'a'
-//                             && (c = input.read()) == 't')
-//                                return keywordOrIdentifier(JPQLTokenId.FLOAT);
-//                            break;
-//                        case 'o':
-//                            if ((c = input.read()) == 'r')
-//                                return keywordOrIdentifier(JPQLTokenId.FOR);
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'g':
-//                    if ((c = input.read()) == 'o'
-//                     && (c = input.read()) == 't'
-//                     && (c = input.read()) == 'o')
-//                        return keywordOrIdentifier(JPQLTokenId.GOTO);
-//                    return finishIdentifier(c);
-//                    
-//                case 'i':
-//                    switch (c = input.read()) {
-//                        case 'f':
-//                            return keywordOrIdentifier(JPQLTokenId.IF);
-//                        case 'm':
-//                            if ((c = input.read()) == 'p') {
-//                                switch (c = input.read()) {
-//                                    case 'l':
-//                                        if ((c = input.read()) == 'e'
-//                                         && (c = input.read()) == 'm'
-//                                         && (c = input.read()) == 'e'
-//                                         && (c = input.read()) == 'n'
-//                                         && (c = input.read()) == 't'
-//                                         && (c = input.read()) == 's')
-//                                            return keywordOrIdentifier(JPQLTokenId.IMPLEMENTS);
-//                                        break;
-//                                    case 'o':
-//                                        if ((c = input.read()) == 'r'
-//                                         && (c = input.read()) == 't')
-//                                            return keywordOrIdentifier(JPQLTokenId.IMPORT);
-//                                        break;
-//                                }
-//                            }
-//                            break;
-//                        case 'n':
-//                            switch (c = input.read()) {
-//                                case 's':
-//                                    if ((c = input.read()) == 't'
-//                                     && (c = input.read()) == 'a'
-//                                     && (c = input.read()) == 'n'
-//                                     && (c = input.read()) == 'c'
-//                                     && (c = input.read()) == 'e'
-//                                     && (c = input.read()) == 'o'
-//                                     && (c = input.read()) == 'f')
-//                                        return keywordOrIdentifier(JPQLTokenId.INSTANCEOF);
-//                                    break;
-//                                case 't':
-//                                    switch (c = input.read()) {
-//                                        case 'e':
-//                                            if ((c = input.read()) == 'r'
-//                                             && (c = input.read()) == 'f'
-//                                             && (c = input.read()) == 'a'
-//                                             && (c = input.read()) == 'c'
-//                                             && (c = input.read()) == 'e')
-//                                                return keywordOrIdentifier(JPQLTokenId.INTERFACE);
-//                                            break;
-//                                        default:
-//                                            return keywordOrIdentifier(JPQLTokenId.INT, c);
-//                                    }
-//                                    break;
-//                            }
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'l':
-//                    if ((c = input.read()) == 'o'
-//                     && (c = input.read()) == 'n'
-//                     && (c = input.read()) == 'g')
-//                        return keywordOrIdentifier(JPQLTokenId.LONG);
-//                    return finishIdentifier(c);
-//
-//                case 'n':
-//                    switch (c = input.read()) {
-//                        case 'a':
-//                            if ((c = input.read()) == 't'
-//                             && (c = input.read()) == 'i'
-//                             && (c = input.read()) == 'v'
-//                             && (c = input.read()) == 'e')
-//                                return keywordOrIdentifier(JPQLTokenId.NATIVE);
-//                            break;
-//                        case 'e':
-//                            if ((c = input.read()) == 'w')
-//                                return keywordOrIdentifier(JPQLTokenId.NEW);
-//                            break;
-//                        case 'u':
-//                            if ((c = input.read()) == 'l'
-//                             && (c = input.read()) == 'l')
-//                                return keywordOrIdentifier(JPQLTokenId.NULL);
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'p':
-//                    switch (c = input.read()) {
-//                        case 'a':
-//                            if ((c = input.read()) == 'c'
-//                             && (c = input.read()) == 'k'
-//                             && (c = input.read()) == 'a'
-//                             && (c = input.read()) == 'g'
-//                             && (c = input.read()) == 'e')
-//                                return keywordOrIdentifier(JPQLTokenId.PACKAGE);
-//                            break;
-//                        case 'r':
-//                            switch (c = input.read()) {
-//                                case 'i':
-//                                    if ((c = input.read()) == 'v'
-//                                     && (c = input.read()) == 'a'
-//                                     && (c = input.read()) == 't'
-//                                     && (c = input.read()) == 'e')
-//                                        return keywordOrIdentifier(JPQLTokenId.PRIVATE);
-//                                    break;
-//                                case 'o':
-//                                    if ((c = input.read()) == 't'
-//                                     && (c = input.read()) == 'e'
-//                                     && (c = input.read()) == 'c'
-//                                     && (c = input.read()) == 't'
-//                                     && (c = input.read()) == 'e'
-//                                     && (c = input.read()) == 'd')
-//                                        return keywordOrIdentifier(JPQLTokenId.PROTECTED);
-//                                    break;
-//                            }
-//                            break;
-//                        case 'u':
-//                            if ((c = input.read()) == 'b'
-//                             && (c = input.read()) == 'l'
-//                             && (c = input.read()) == 'i'
-//                             && (c = input.read()) == 'c')
-//                                return keywordOrIdentifier(JPQLTokenId.PUBLIC);
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'r':
-//                    if ((c = input.read()) == 'e'
-//                     && (c = input.read()) == 't'
-//                     && (c = input.read()) == 'u'
-//                     && (c = input.read()) == 'r'
-//                     && (c = input.read()) == 'n')
-//                        return keywordOrIdentifier(JPQLTokenId.RETURN);
-//                    return finishIdentifier(c);
-//
-//                case 's':
-//                    switch (c = input.read()) {
-//                        case 'h':
-//                            if ((c = input.read()) == 'o'
-//                             && (c = input.read()) == 'r'
-//                             && (c = input.read()) == 't')
-//                                return keywordOrIdentifier(JPQLTokenId.SHORT);
-//                            break;
-//                        case 't':
-//                            switch (c = input.read()) {
-//                                case 'a':
-//                                    if ((c = input.read()) == 't'
-//                                     && (c = input.read()) == 'i'
-//                                     && (c = input.read()) == 'c')
-//                                        return keywordOrIdentifier(JPQLTokenId.STATIC);
-//                                    break;
-//                                case 'r':
-//                                    if ((c = input.read()) == 'i'
-//                                     && (c = input.read()) == 'c'
-//                                     && (c = input.read()) == 't'
-//                                     && (c = input.read()) == 'f'
-//                                     && (c = input.read()) == 'p')
-//                                        return keywordOrIdentifier(JPQLTokenId.STRICTFP);
-//                                    break;
-//                            }
-//                            break;
-//                        case 'u':
-//                            if ((c = input.read()) == 'p'
-//                             && (c = input.read()) == 'e'
-//                             && (c = input.read()) == 'r')
-//                                return keywordOrIdentifier(JPQLTokenId.SUPER);
-//                            break;
-//                        case 'w':
-//                            if ((c = input.read()) == 'i'
-//                             && (c = input.read()) == 't'
-//                             && (c = input.read()) == 'c'
-//                             && (c = input.read()) == 'h')
-//                                return keywordOrIdentifier(JPQLTokenId.SWITCH);
-//                            break;
-//                        case 'y':
-//                            if ((c = input.read()) == 'n'
-//                             && (c = input.read()) == 'c'
-//                             && (c = input.read()) == 'h'
-//                             && (c = input.read()) == 'r'
-//                             && (c = input.read()) == 'o'
-//                             && (c = input.read()) == 'n'
-//                             && (c = input.read()) == 'i'
-//                             && (c = input.read()) == 'z'
-//                             && (c = input.read()) == 'e'
-//                             && (c = input.read()) == 'd')
-//                                return keywordOrIdentifier(JPQLTokenId.SYNCHRONIZED);
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 't':
-//                    switch (c = input.read()) {
-//                        case 'h':
-//                            switch (c = input.read()) {
-//                                case 'i':
-//                                    if ((c = input.read()) == 's')
-//                                        return keywordOrIdentifier(JPQLTokenId.THIS);
-//                                    break;
-//                                case 'r':
-//                                    if ((c = input.read()) == 'o'
-//                                     && (c = input.read()) == 'w')
-//                                        switch (c = input.read()) {
-//                                            case 's':
-//                                                return keywordOrIdentifier(JPQLTokenId.THROWS);
-//                                            default:
-//                                                return keywordOrIdentifier(JPQLTokenId.THROW, c);
-//                                        }
-//                                    break;
-//                            }
-//                            break;
-//                        case 'r':
-//                            switch (c = input.read()) {
-//                                case 'a':
-//                                    if ((c = input.read()) == 'n'
-//                                     && (c = input.read()) == 's'
-//                                     && (c = input.read()) == 'i'
-//                                     && (c = input.read()) == 'e'
-//                                     && (c = input.read()) == 'n'
-//                                     && (c = input.read()) == 't')
-//                                        return keywordOrIdentifier(JPQLTokenId.TRANSIENT);
-//                                    break;
-//                                case 'u':
-//                                    if ((c = input.read()) == 'e')
-//                                        return keywordOrIdentifier(JPQLTokenId.TRUE);
-//                                    break;
-//                                case 'y':
-//                                    return keywordOrIdentifier(JPQLTokenId.TRY);
-//                            }
-//                            break;
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'v':
-//                    if ((c = input.read()) == 'o') {
-//                        switch (c = input.read()) {
-//                            case 'i':
-//                                if ((c = input.read()) == 'd')
-//                                    return keywordOrIdentifier(JPQLTokenId.VOID);
-//                                break;
-//                            case 'l':
-//                                if ((c = input.read()) == 'a'
-//                                 && (c = input.read()) == 't'
-//                                 && (c = input.read()) == 'i'
-//                                 && (c = input.read()) == 'l'
-//                                 && (c = input.read()) == 'e')
-//                                    return keywordOrIdentifier(JPQLTokenId.VOLATILE);
-//                                break;
-//                        }
-//                    }
-//                    return finishIdentifier(c);
-//
-//                case 'w':
-//                    if ((c = input.read()) == 'h'
-//                     && (c = input.read()) == 'i'
-//                     && (c = input.read()) == 'l'
-//                     && (c = input.read()) == 'e')
-//                        return keywordOrIdentifier(JPQLTokenId.WHILE);
-//                    return finishIdentifier(c);
-//
-                // Rest of lowercase letters starting identifiers
-                case 'h': case 'j': case 'k': case 'm': case 'o':
-                case 'q': case 'u': case 'x': case 'y': case 'z':
-                // Uppercase letters starting identifiers
-                case 'B': case 'C': case 'D': case 'E':
-                case 'F': case 'G': case 'H': case 'I': case 'J':
-                case 'K': case 'L': case 'M': case 'N': case 'O':
-                case 'P': case 'Q': case 'R': case 'S': case 'T':
-                case 'U': case 'V': case 'W': case 'X': case 'Y':
-                case 'Z':
-                case '$': case '_':
-                    return finishIdentifier();
-                    
-                // All Character.isWhitespace(c) below 0x80 follow
-                // ['\t' - '\r'] and [0x1c - ' ']
-                case '\t':
-                case '\n':
-                case 0x0b:
-                case '\f':
-                case '\r':
-                case 0x1c:
-                case 0x1d:
-                case 0x1e:
-                case 0x1f:
-                    return finishWhitespace();
-                case ' ':
-                    c = input.read();
-                    if (c == EOF || !Character.isWhitespace(c)) { // Return single space as flyweight token
-                        input.backup(1);
-                        return tokenFactory.getFlyweightToken(JPQLTokenId.WHITESPACE, " ");
+                // Inside the fraction part of a number.
+                case ISI_DOUBLE:
+                    switch (actChar) {
+                        case 'e': case 'E':
+                            state = State.ISA_EXP;
+                            break;
+                        case 'f': case 'F':
+                            return token(JPQLTokenId.FLOAT_LITERAL);
+                        case 'd': case 'D':
+                            return token(JPQLTokenId.DOUBLE_LITERAL);
+                        case 'b': case 'B':
+                            state = State.ISA_B_AFTER_DOUBLE;
+                            break;
+                        case 'l': case 'L':
+                        case '.':
+                            // 1.5L or 1.2.3
+                            return token(JPQLTokenId.ERROR);
+                        default:
+                            if (!isDigit(actChar)) {
+                                return backupAndToken(1, JPQLTokenId.DOUBLE_LITERAL);
+                            }
                     }
-                    return finishWhitespace();
+                    break;
 
-                case EOF:
-                    return null;
+                // After the 'e' of an exponent.
+                case ISA_EXP:
+                    if (actChar == '+' || actChar == '-') {
+                        state = State.ISA_EXP_SIGN;
+                    } else if (isDigit(actChar)) {
+                        state = State.ISI_EXP;
+                    } else {
+                        return backupAndToken(1, JPQLTokenId.ERROR);
+                    }
+                    break;
+
+                // After the sign of an exponent.
+                case ISA_EXP_SIGN:
+                    if (isDigit(actChar)) {
+                        state = State.ISI_EXP;
+                    } else {
+                        return backupAndToken(1, JPQLTokenId.ERROR);
+                    }
+                    break;
+
+                // Inside the digits of an exponent.
+                case ISI_EXP:
+                    switch (actChar) {
+                        case 'f': case 'F':
+                            return token(JPQLTokenId.FLOAT_LITERAL);
+                        case 'd': case 'D':
+                            return token(JPQLTokenId.DOUBLE_LITERAL);
+                        case 'b': case 'B':
+                            state = State.ISA_B_AFTER_DOUBLE;
+                            break;
+                        default:
+                            if (!isDigit(actChar)) {
+                                return backupAndToken(1, JPQLTokenId.DOUBLE_LITERAL);
+                            }
+                    }
+                    break;
+
+                // After 'b' following an integer: BI or BD suffix.
+                case ISA_B_AFTER_INT:
+                    switch (actChar) {
+                        case 'i': case 'I':
+                            return token(JPQLTokenId.BIG_INTEGER_LITERAL);
+                        case 'd': case 'D':
+                            return token(JPQLTokenId.BIG_DECIMAL_LITERAL);
+                        default:
+                            // Not a suffix, the 'b' starts the next token.
+                            return backupAndToken(2, JPQLTokenId.INT_LITERAL);
+                    }
+
+                // After 'b' following a decimal number: only BD is allowed.
+                case ISA_B_AFTER_DOUBLE:
+                    switch (actChar) {
+                        case 'd': case 'D':
+                            return token(JPQLTokenId.BIG_DECIMAL_LITERAL);
+                        case 'i': case 'I':
+                            // BigInteger needs an exact integer literal.
+                            return token(JPQLTokenId.ERROR);
+                        default:
+                            return backupAndToken(2, JPQLTokenId.DOUBLE_LITERAL);
+                    }
 
                 default:
-                    if (c >= 0x80) { // lowSurr ones already handled above
-                        c = translateSurrogates(c);
-                        if (Character.isJavaIdentifierStart(c)) {
-                            return finishIdentifier();
-                        }
-                        if (Character.isWhitespace(c)) {
-                            return finishWhitespace();
-                        }
-                    }
-
-                    // Invalid char
-                    return token(JPQLTokenId.WHITESPACE);
-                    //return token(JPQLTokenId.ERROR); //disabled until complete implementation for the parser
-            } // end of switch (c)
-        } // end of while(true)
-
+                    throw new IllegalStateException("Unhandled state " + state); // NOI18N
+            }
+        }
     }
 
     @Override
@@ -728,121 +357,80 @@ public class JPQLLexer implements Lexer<JPQLTokenId>{
     @Override
     public void release() {
     }
+
     private Token<JPQLTokenId> token(JPQLTokenId id) {
-        String fixedText = id.getText();
-        return (fixedText != null)
-                ? tokenFactory.getFlyweightToken(id, fixedText)
-                : tokenFactory.createToken(id);
-    }
-    private Token<JPQLTokenId> finishWhitespace() {
-        while (true) {
-            int c = input.read();
-            // There should be no surrogates possible for whitespace
-            // so do not call translateSurrogates()
-            if (c == EOF || !Character.isWhitespace(c)) {
-                input.backup(1);
-                return tokenFactory.createToken(JPQLTokenId.WHITESPACE);
-            }
-        }
-    }
-    
-    private Token<JPQLTokenId> finishIdentifier() {
-        return finishIdentifier(input.read());
-    }
-    private Token<JPQLTokenId> finishIdentifier(int c) {
-        while (true) {
-            if (c == EOF || !Character.isJavaIdentifierPart(c = translateSurrogates(c))) {
-                // For surrogate 2 chars must be backed up
-                input.backup((c >= Character.MIN_SUPPLEMENTARY_CODE_POINT) ? 2 : 1);
-                return tokenFactory.createToken(JPQLTokenId.IDENTIFIER);
-            }
-            c = input.read();
-        }
+        state = State.INIT;
+        return factory.createToken(id);
     }
 
-    private Token<JPQLTokenId> keywordOrIdentifier(JPQLTokenId keywordId) {
-        return keywordOrIdentifier(keywordId, input.read());
+    /**
+     * Returns the characters read so far, minus the last {@code count} ones
+     * (a possibly read EOF counts as one), as a token of the given id.
+     */
+    private Token<JPQLTokenId> backupAndToken(int count, JPQLTokenId id) {
+        input.backup(count);
+        return token(id);
     }
 
-    private Token<JPQLTokenId> keywordOrIdentifier(JPQLTokenId keywordId, int c) {
-        // Check whether the given char is non-ident and if so then return keyword
-        if (c == EOF || !Character.isJavaIdentifierPart(c = translateSurrogates(c))) {
-            // For surrogate 2 chars must be backed up
-            input.backup((c >= Character.MIN_SUPPLEMENTARY_CODE_POINT) ? 2 : 1);
-            return token(keywordId);
-        } else {// c is identifier part
-            return finishIdentifier();
+    /**
+     * Positional parameters are numbered from 1 and the number is a Java
+     * {@code int} (it is passed to {@code Query.setParameter(int, Object)}),
+     * so {@code ?0} and numbers above {@link Integer#MAX_VALUE} are errors.
+     */
+    private Token<JPQLTokenId> positionalParameter() {
+        CharSequence text = input.readText(); // "?" followed by digits
+        int start = 1;
+        while (start < text.length() - 1 && text.charAt(start) == '0') {
+            start++; // skip leading zeros, ?007 is parameter 7
         }
-    }
-    
-    private Token<JPQLTokenId> finishNumberLiteral(int c, boolean inFraction) {
-        while (true) {
-            switch (c) {
-                case '.':
-                    if (!inFraction) {
-                        inFraction = true;
-                    } else { // two dots in the literal
-                        return token(JPQLTokenId.ERROR);
-                    }
-                    break;
-                case 'l': case 'L': // 0l or 0L
-                    return token(JPQLTokenId.LONG_LITERAL);
-                case 'd': case 'D':
-                    return token(JPQLTokenId.DOUBLE_LITERAL);
-                case 'f': case 'F':
-                    return token(JPQLTokenId.FLOAT_LITERAL);
-                case '0': case '1': case '2': case '3': case '4':
-                case '5': case '6': case '7': case '8': case '9':
-                    break;
-                case 'e': case 'E': // exponent part
-                    return finishFloatExponent();
-                default:
-                    input.backup(1);
-                    return token(inFraction ? JPQLTokenId.DOUBLE_LITERAL
-                            : JPQLTokenId.INT_LITERAL);
-            }
-            c = input.read();
-        }
-    }
-    
-    private Token<JPQLTokenId> finishFloatExponent() {
-        int c = input.read();
-        if (c == '+' || c == '-') {
-            c = input.read();
-        }
-        if (c < '0' || '9' < c) {
-            return token(JPQLTokenId.ERROR);
-        }
-        do {
-            c = input.read();
-        } while ('0' <= c && c <= '9'); // reading exponent
-        switch (c) {
-            case 'd': case 'D':
-                return token(JPQLTokenId.DOUBLE_LITERAL);
-            case 'f': case 'F':
-                return token(JPQLTokenId.FLOAT_LITERAL);
-            default:
-                input.backup(1);
-                return token(JPQLTokenId.DOUBLE_LITERAL);
-        }
-    }
-    private int translateSurrogates(int c) {
-        if (Character.isHighSurrogate((char)c)) {
-            int lowSurr = input.read();
-            if (lowSurr != EOF && Character.isLowSurrogate((char)lowSurr)) {
-                // c and lowSurr form the integer unicode char.
-                c = Character.toCodePoint((char)c, (char)lowSurr);
-            } else {
-                // Otherwise it's error: Low surrogate does not follow the high one.
-                // Leave the original character unchanged.
-                // As the surrogates do not belong to any
-                // specific unicode category the lexer should finally
-                // categorize them as a lexical error.
-                input.backup(1);
-            }
-        }
-        return c;
+        CharSequence digits = text.subSequence(start, text.length());
+        String max = String.valueOf(Integer.MAX_VALUE);
+        boolean valid = !"0".contentEquals(digits)
+                && (digits.length() < max.length()
+                    || (digits.length() == max.length() && digits.toString().compareTo(max) <= 0));
+        return token(valid ? JPQLTokenId.INPUT_PARAMETER : JPQLTokenId.ERROR);
     }
 
+    private Token<JPQLTokenId> keywordOrIdentifier() {
+        JPQLTokenId keyword = JPQLTokenId.keyword(input.readText());
+        return token(keyword != null ? keyword : JPQLTokenId.IDENTIFIER);
+    }
 
+    private static boolean isDigit(int c) {
+        return c >= '0' && c <= '9';
+    }
+
+    // Surrogate pairs are read as two chars, accept both halves so that
+    // identifiers with supplementary characters are not split.
+    private static boolean isIdentifierStart(int c) {
+        return c != EOF && (Character.isJavaIdentifierStart(c) || Character.isSurrogate((char) c));
+    }
+
+    private static boolean isIdentifierPart(int c) {
+        return c != EOF && (Character.isJavaIdentifierPart(c) || Character.isSurrogate((char) c));
+    }
+
+    private enum State {
+        INIT,
+        ISI_WHITESPACE,             // inside whitespace
+        ISI_IDENTIFIER,             // inside an identifier or keyword
+        ISI_STRING,                 // inside a string literal
+        ISA_QUOTE_IN_STRING,        // after a quote inside a string literal
+        ISA_QUESTION,               // after '?'
+        ISI_POSITIONAL_PARAMETER,   // inside ?123
+        ISI_INVALID_PARAMETER,      // inside ?123abc
+        ISA_COLON,                  // after ':'
+        ISI_NAMED_PARAMETER,        // inside :name
+        ISA_LT,                     // after '<'
+        ISA_GT,                     // after '>'
+        ISA_BAR,                    // after '|'
+        ISA_DOT,                    // after '.'
+        ISI_INT,                    // inside the integer part of a number
+        ISI_DOUBLE,                 // inside the fraction part of a number
+        ISA_EXP,                    // after 'e' of an exponent
+        ISA_EXP_SIGN,               // after the sign of an exponent
+        ISI_EXP,                    // inside the exponent digits
+        ISA_B_AFTER_INT,            // after 'b' following an integer
+        ISA_B_AFTER_DOUBLE          // after 'b' following a decimal number
+    }
 }

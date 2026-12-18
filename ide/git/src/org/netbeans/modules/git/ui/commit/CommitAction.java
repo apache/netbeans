@@ -148,7 +148,7 @@ public class CommitAction extends SingleRepositoryAction {
         });
     }
 
-    private GitUser identifyUser (File repository) {
+    static GitUser identifyUser(File repository) {
         GitUser user = null;
         GitClient client = null;
         try {
@@ -178,13 +178,13 @@ public class CommitAction extends SingleRepositoryAction {
         return message;
     }
 
-    private static class CommitProgressSupport extends GitProgressSupport {
+    static class CommitProgressSupport extends GitProgressSupport {
         private final GitCommitPanel panel;
         private final List<GitLocalFileNode> commitFiles;
         private final VCSCommitFilter selectedFilter;
         private final GitRepositoryState state;
 
-        private CommitProgressSupport (GitCommitPanel panel, List<GitLocalFileNode> commitFiles, VCSCommitFilter selectedFilter, GitRepositoryState state) {
+        CommitProgressSupport (GitCommitPanel panel, List<GitLocalFileNode> commitFiles, VCSCommitFilter selectedFilter, GitRepositoryState state) {
             this.panel = panel;
             this.commitFiles = commitFiles;
             this.selectedFilter = selectedFilter;

@@ -109,6 +109,15 @@ public class GitCommitPanel extends VCSCommitPanel<GitLocalFileNode> {
     }
 
     public static GitCommitPanel create(final File[] roots, final File repository, GitUser user, boolean fromGitView) {
+        return create(roots, repository, user, fromGitView, null);
+    }
+
+    /**
+     * Creates the commit panel, optionally forcing the commit view mode.
+     *
+     * @param forcedMode the commit view mode to select, or null to use the stored preference
+     */
+    static GitCommitPanel create(File[] roots, File repository, GitUser user, boolean fromGitView, Mode forcedMode) {
         Preferences preferences = GitModuleConfig.getDefault().getPreferences();
         String lastCanceledCommitMessage = GitModuleConfig.getDefault().getLastCanceledCommitMessage();
 
@@ -127,7 +136,7 @@ public class GitCommitPanel extends VCSCommitPanel<GitLocalFileNode> {
                 gitCommitTable.setAmend(panel.amendCheckBox.isSelected());
             }
         });
-        return new GitCommitPanel(gitCommitTable, roots, repository, parameters, preferences, hooks, hooksCtx, diffProvider, fromGitView, createFilters(fromGitView));
+        return new GitCommitPanel(gitCommitTable, roots, repository, parameters, preferences, hooks, hooksCtx, diffProvider, fromGitView, createFilters(fromGitView, forcedMode));
     }
 
     private static void disableFilters () {
@@ -136,11 +145,15 @@ public class GitCommitPanel extends VCSCommitPanel<GitLocalFileNode> {
         }
     }
     
-    private static List<VCSCommitFilter> createFilters (boolean gitViewStoredMode) {
+    private static List<VCSCommitFilter> createFilters (boolean gitViewStoredMode, Mode forcedMode) {
         // synchronize access to this static field
         assert EventQueue.isDispatchThread();
         disableFilters();
-        Mode mode = gitViewStoredMode ? GitModuleConfig.getDefault().getLastUsedModificationContext() : GitModuleConfig.getDefault().getLastUsedCommitViewMode();
+        Mode mode = forcedMode != null
+                ? forcedMode
+                : (gitViewStoredMode
+                    ? GitModuleConfig.getDefault().getLastUsedModificationContext()
+                    : GitModuleConfig.getDefault().getLastUsedCommitViewMode());
         (Mode.HEAD_VS_INDEX.equals(mode) ? GitCommitPanel.FILTER_HEAD_VS_INDEX : GitCommitPanel.FILTER_HEAD_VS_WORKING).setSelected(true);
         return Arrays.<VCSCommitFilter>asList(FILTER_HEAD_VS_INDEX, FILTER_HEAD_VS_WORKING);
     }

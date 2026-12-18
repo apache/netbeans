@@ -34,6 +34,7 @@ import org.netbeans.spi.diff.DiffProvider;
 import org.netbeans.modules.editor.errorstripe.privatespi.MarkProvider;
 import org.netbeans.modules.versioning.core.util.VCSSystemProvider.VersioningSystem;
 import org.netbeans.modules.versioning.core.util.Utils;
+import org.netbeans.modules.versioning.ui.diff.action.DiffSectionContext;
 import org.openide.ErrorManager;
 import org.openide.nodes.CookieSet;
 import org.openide.cookies.EditorCookie;
@@ -134,6 +135,16 @@ class DiffSidebar extends JPanel implements DocumentListener, ComponentListener,
     
     FileObject getFileObject() {
         return fileObject;
+    }
+
+    DiffSectionContext createSectionContext(Difference diff) {
+        return new DiffSectionContextImpl(
+            fileObject,
+            fileObject != null ? FileUtil.toFile(fileObject) : null,
+            diff,
+            originalContentBuffer,
+            document
+        );
     }
 
     private void refreshOriginalContent() {

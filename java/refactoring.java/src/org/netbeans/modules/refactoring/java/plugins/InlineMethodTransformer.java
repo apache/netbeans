@@ -165,12 +165,39 @@ public class InlineMethodTransformer extends RefactoringVisitor {
         return super.visitMethod(node, p);
     }
 
+    /**
+     * A qualifier can be dropped (or kept as-is) safely only if evaluating it
+     * has no side effects, e.g. a variable, {@code this}, or a field access chain.
+     */
+    private static boolean isSideEffectFree(ExpressionTree qualifier) {
+        switch (qualifier.getKind()) {
+            case IDENTIFIER:
+                return true;
+            case MEMBER_SELECT:
+                return isSideEffectFree(((MemberSelectTree) qualifier).getExpression());
+            case PARENTHESIZED:
+                return isSideEffectFree(((ParenthesizedTree) qualifier).getExpression());
+            default:
+                return false;
+        }
+    }
+
     @Override
+    @NbBundle.Messages("ERR_InlineMethodQualifierSideEffect=Cannot inline method reference at {0}: its qualifier expression may have side effects that would be lost.")
     public Tree visitMemberReference(MemberReferenceTree node, Element methodElement) {
         final TreePath methodInvocationPath = getCurrentPath();
         Element el = trees.getElement(methodInvocationPath);
 //        TypeMirror tm = workingCopy.getTrees().getTypeMirror(getCurrentPath());
         if (el != null && el.getKind() == ElementKind.METHOD && methodElement.equals(el)) {
+            if (!isSideEffectFree(node.getQualifierExpression())) {
+                SourcePositions positions = workingCopy.getTrees().getSourcePositions();
+                long startPosition = positions.getStartPosition(node);
+                long lineNumber = workingCopy.getCompilationUnit().getLineMap().getLineNumber(startPosition);
+                String source = FileUtil.getFileDisplayName(workingCopy.getFileObject()) + ':' + lineNumber;
+                problem = JavaPluginUtils.chainProblems(problem,
+                        new Problem(true, ERR_InlineMethodQualifierSideEffect(source)));
+                return node;
+            }
             List<? extends VariableTree> parameters = methodTree.getParameters();
             BlockTree body = methodTree.getBody();
 

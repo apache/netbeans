@@ -82,8 +82,9 @@ public class SetMainProjectTest extends NbTestCase {
         
         assertNotNull(p1);
         assertNotNull(p2);
-        
-        OpenProjectList.getDefault().open(new Project[] {p1, p2}, false);
+
+        var req = OpenProjectList.OpenRequest.create(p1, p2);
+        OpenProjectList.getDefault().open(req);
         
         SetMainProject a = new SetMainProject();
         
@@ -119,7 +120,7 @@ public class SetMainProjectTest extends NbTestCase {
         assertEquals(2, menu.getItemCount());
         assertFalse(menu.isEnabled());
 
-        OpenProjectList.getDefault().open(new Project[] {p1}, false);
+        OpenProjectList.getDefault().open(OpenProjectList.OpenRequest.create(p1));
         waitForAWT();
         assertEquals(3, menu.getItemCount());
         assertTrue(menu.isEnabled());

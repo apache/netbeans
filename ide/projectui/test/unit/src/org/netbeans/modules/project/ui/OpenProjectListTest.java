@@ -121,7 +121,7 @@ public class OpenProjectListTest extends NbTestCase {
     public void testOpen () throws Exception {
         assertTrue ("No project is open.", OpenProjectList.getDefault ().getOpenProjects ().length == 0);
         CharSequence log = Log.enable("org.netbeans.ui", Level.FINE);
-        OpenProjectList.getDefault ().open (project1, true);        
+        openProject(project1, true);
         assertTrue ("Project1 is opened.", OpenProjectList.getDefault ().isOpen (project1));
         Pattern p = Pattern.compile("Opening.*1.*TestProject", Pattern.MULTILINE | Pattern.DOTALL);
         Matcher m = p.matcher(log);
@@ -142,7 +142,7 @@ public class OpenProjectListTest extends NbTestCase {
         ChangeListener list = new ChangeListener();
         OpenProjectList.getDefault().addPropertyChangeListener(list);
         CharSequence log = Log.enable("org.netbeans.ui", Level.FINE);
-        OpenProjectList.getDefault ().open (project1, true);
+        openProject (project1, true);
         Pattern p = Pattern.compile("Opening.*1.*TestProject", Pattern.MULTILINE | Pattern.DOTALL);
         Matcher m = p.matcher(log);
         if (!m.find()) {
@@ -150,7 +150,7 @@ public class OpenProjectListTest extends NbTestCase {
         }
         assertEquals(0, list.oldCount);
         assertEquals(1, list.newCount);
-        OpenProjectList.getDefault ().open (project2, true);
+        openProject (project2, true);
         assertEquals(1, list.oldCount);
         assertEquals(2, list.newCount);
         OpenProjectList.getDefault().close(new Project[] {project1}, false);
@@ -178,8 +178,8 @@ public class OpenProjectListTest extends NbTestCase {
         assertFalse ("Document f2_1_open isn't loaded.", handler.openFiles.contains (f2_1_open.getURL ().toExternalForm ()));
         */
         
-        OpenProjectList.getDefault ().open (project1);
-        OpenProjectList.getDefault ().open (project2);
+        openProject (project1);
+        openProject (project2);
         
         // close all project1's documents
         handler.openFiles.remove (f1_1_open.toURL ().toExternalForm ());
@@ -188,7 +188,7 @@ public class OpenProjectListTest extends NbTestCase {
         ProjectUtilities.closeAllDocuments(new Project[] {project1}, false, null);
         OpenProjectList.getDefault().close(new Project[] {project1}, false, null);
 
-        OpenProjectList.getDefault ().open (project1);
+        openProject (project1);
         assertFalse ("Document f1_1_open isn't loaded.", handler.openFiles.contains (f1_1_open.toURL ().toExternalForm ()));
         assertFalse ("Document f1_2_open isn't loaded.", handler.openFiles.contains (f1_2_open.toURL ().toExternalForm ()));
         assertTrue ("Document f2_1_open is still loaded.", handler.openFiles.contains (f2_1_open.toURL ().toExternalForm ()));
@@ -221,7 +221,7 @@ public class OpenProjectListTest extends NbTestCase {
     public void testOpenDependingProject () throws Exception {
         assertTrue ("No project is open.", OpenProjectList.getDefault ().getOpenProjects ().length == 0);        
         CharSequence log = Log.enable("org.netbeans.ui", Level.FINE);
-        OpenProjectList.getDefault ().open (project2, true);        
+        openProject (project2, true);
         assertTrue ("Project1 is opened.", OpenProjectList.getDefault ().isOpen (project1));
         assertTrue ("Project2 is opened.", OpenProjectList.getDefault ().isOpen (project2));
         Pattern p = Pattern.compile("Opening.*2.*TestProject", Pattern.MULTILINE | Pattern.DOTALL);
@@ -238,7 +238,7 @@ public class OpenProjectListTest extends NbTestCase {
     @RandomlyFails
     public void testCloseProjectWithoutOpenDocuments () throws Exception {
         assertTrue ("No project is open.", OpenProjectList.getDefault ().getOpenProjects ().length == 0);        
-        OpenProjectList.getDefault ().open (project2, false);        
+        openProject (project2, false);
         assertFalse ("Project1 isn't opened.", OpenProjectList.getDefault ().isOpen (project1));
         assertTrue ("Project2 is opened.", OpenProjectList.getDefault ().isOpen (project2));
         
@@ -262,7 +262,7 @@ public class OpenProjectListTest extends NbTestCase {
         TestProjectOpenedHookImpl.opened = 0;
         TestProjectOpenedHookImpl.closed = 0;
         
-        OpenProjectList.getDefault().open(project1);
+        openProject(project1);
         
         assertEquals("both open hooks were called", 2, TestProjectOpenedHookImpl.opened);
         assertEquals("no close hook was called", 0, TestProjectOpenedHookImpl.closed);
@@ -285,7 +285,7 @@ public class OpenProjectListTest extends NbTestCase {
         
         assertNotNull("project1 is recognized", prj1);
         
-        OpenProjectList.getDefault().open(prj1);
+        openProject(prj1);
         
         OpenProjectList.getDefault().close(new Project[] {prj1}, false);
         
@@ -302,7 +302,7 @@ public class OpenProjectListTest extends NbTestCase {
         Project prj2 = ProjectManager.getDefault().findProject(p2);
         
         assertNotNull("project2 is recognized", prj2);
-        OpenProjectList.getDefault().open(prj2);
+        openProject(prj2);
         
         OpenProjectList.getDefault().close(new Project[] {prj2}, false);
         
@@ -338,7 +338,7 @@ public class OpenProjectListTest extends NbTestCase {
         
         assertNull("no main project set when OPL is empty", OpenProjectList.getDefault().getMainProject());
         
-        OpenProjectList.getDefault().open(prj1);
+        openProject(prj1);
         
         assertNull("open project does not change main project", OpenProjectList.getDefault().getMainProject());
         
@@ -346,7 +346,7 @@ public class OpenProjectListTest extends NbTestCase {
         
         assertTrue("main project correctly set", OpenProjectList.getDefault().getMainProject() == prj1);
         
-        OpenProjectList.getDefault().open(prj2);
+        openProject(prj2);
         
         assertTrue("open project does not change main project", OpenProjectList.getDefault().getMainProject() == prj1);
         
@@ -420,7 +420,7 @@ public class OpenProjectListTest extends NbTestCase {
                 }
             });
         ((TestSupport.TestProject) project1).setLookup(Lookups.singleton(poh));
-        OpenProjectList.getDefault().open(project1);
+        openProject(project1);
         Future<Project[]> becomesProjects = OpenProjectList.getDefault().openProjectsAPI();
         Project[] projects = becomesProjects.get();
         assertTrue("Open done", becomesProjects.isDone());          //NOI18N
@@ -457,6 +457,16 @@ public class OpenProjectListTest extends NbTestCase {
                 "[a/maven, a/maven/maven-model, a/maven-indexer, a/maven-indexer/indexer-core]",
                 sorted.toString()
         );
+    }
+
+    private void openProject(Project prj) {
+        openProject(prj, false);
+    }
+
+    private void openProject(Project prj, boolean openSubprojects) {
+        var req = OpenProjectList.OpenRequest.create(prj)
+            .withSubprojects(openSubprojects);
+        OpenProjectList.getDefault().open(req);
     }
 
     private record PathProject(File file) implements Project {

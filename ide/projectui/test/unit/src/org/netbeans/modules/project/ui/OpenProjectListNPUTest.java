@@ -20,6 +20,9 @@
 package org.netbeans.modules.project.ui;
 
 import java.awt.GraphicsEnvironment;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.concurrent.CompletionStage;
 import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -57,7 +60,7 @@ public class OpenProjectListNPUTest extends NbTestCase {
     public OpenProjectListNPUTest (String testName) {
         super (testName);
     }
-    
+
     protected boolean runInEQ() {
         return true;
     }
@@ -66,9 +69,9 @@ public class OpenProjectListNPUTest extends NbTestCase {
         super.setUp ();
         MockServices.setServices(TestSupport.TestProjectFactory.class);
         clearWorkDir ();
-        
+
         FileObject workDir = FileUtil.toFileObject (getWorkDir ());
-    
+
         FileObject p1 = TestSupport.createTestProject (workDir, "project1");
         f1_1_open = p1.createData("f1_1.java");
         f1_2_open = p1.createData("f1_2.java");
@@ -76,25 +79,25 @@ public class OpenProjectListNPUTest extends NbTestCase {
 
         project1 = ProjectManager.getDefault ().findProject (p1);
         OpenProjectList.getDefault().getTemplatesLRU(project1, null);
-        
+
         ((TestSupport.TestProject) project1).setLookup (Lookups.singleton (TestSupport.createAuxiliaryConfiguration ()));
-        
+
         FileObject p2 = TestSupport.createTestProject (workDir, "project2");
         f2_1_open = p2.createData ("f2_1.java");
 
         // project2 depends on projects1
         project2 = ProjectManager.getDefault ().findProject (p2);
         ((TestSupport.TestProject) project2).setLookup(Lookups.fixed(TestSupport.createAuxiliaryConfiguration()));
-        
+
         // prepare set of open documents for both projects
         ProjectUtilities.OPEN_CLOSE_PROJECT_DOCUMENT_IMPL.open (f1_1_open);
         ProjectUtilities.OPEN_CLOSE_PROJECT_DOCUMENT_IMPL.open (f1_2_open);
         ProjectUtilities.OPEN_CLOSE_PROJECT_DOCUMENT_IMPL.open (f2_1_open);
-        
+
         // close both projects with own open files
         OpenProjectList.getDefault().close(new Project[] {project1, project2}, false);
     }
-    
+
     protected void tearDown () {
         OpenProjectList.getDefault().close(new Project[] {project1, project2}, false);
     }
@@ -102,16 +105,24 @@ public class OpenProjectListNPUTest extends NbTestCase {
 
     public void testOpen () throws Exception {
         OpenProjectList.getDefault().getTemplatesLRU(project1, null);
-        
-        
+
+
         assertTrue ("No project is open.", OpenProjectList.getDefault ().getOpenProjects ().length == 0);
         CharSequence log = Log.enable("org.netbeans.ui", Level.FINE);
-        OpenProjectList.getDefault ().open (project1, true);        
+        var req = OpenProjectList.OpenRequest.create(project1)
+            .withSubprojects(true);
+        CompletionStage<OpenProjectList.OpenResult> future = OpenProjectList.getDefault ().open (req);
         assertTrue ("Project1 is opened.", OpenProjectList.getDefault ().isOpen (project1));
         Pattern p = Pattern.compile("Opening.*1.*TestProject", Pattern.MULTILINE | Pattern.DOTALL);
         Matcher m = p.matcher(log);
         if (!m.find()) {
             fail("There should be TestProject\n" + log.toString());
         }
+
+        Set<Project> opened = new LinkedHashSet<>();
+        future.thenAccept((openResult) -> {
+            opened.addAll(openResult.getOpened());
+        });
+        assertEquals("One project was added", Set.of(project1), opened);
     }
 }

@@ -99,8 +99,8 @@ public class OpenProjectsTrampolineImplTest extends NbTestCase {
         }
         
         assertNotNull( "Project should not be null", p1 );
-        
-        OpenProjectList.getDefault().open( p1 );
+
+        OpenProjectList.getDefault().open(OpenProjectList.OpenRequest.create(p1));
         projects = trampoline.getOpenProjectsAPI();
         
         assertEquals( "One project should be open.", 1, projects.length );
@@ -116,7 +116,7 @@ public class OpenProjectsTrampolineImplTest extends NbTestCase {
         
         assertNotNull( "Project should not be null", p2 );
         
-        OpenProjectList.getDefault().open( p2 );
+        OpenProjectList.getDefault().open(OpenProjectList.OpenRequest.create(p2));
         projects = trampoline.getOpenProjectsAPI();
         assertEquals( "Two projects should be open.", 2, projects.length );
         assertEquals( "Two events.", 2, tpchl.getEvents().size() );

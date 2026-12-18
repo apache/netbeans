@@ -830,32 +830,11 @@ public class DefaultAttributes extends Object implements AbstractFileSystem.Attr
                 if (o == null) {
                     return null;
                 }
-
-                if (!(o instanceof NbMarshalledObject)) {
-                    return o;
-                }
-
-                NbMarshalledObject mo = (NbMarshalledObject) o;
-
-                try {
-                    // reading any object from the marshalled stream
-                    return (mo == null) ? null : mo.get(Object.class);
-                } catch (IOException e) {
-                    ExternalUtil.log("Cannot load attribute " + attrName + " from " + fileName); // NOI18N
-                    ExternalUtil.exception(e);
-                } catch (ClassNotFoundException e) {
-                    ExternalUtil.log("Cannot load attribute " + attrName + " from " + fileName); // NOI18N
-                    ExternalUtil.exception(e);
-                }
+                // reading any object from the marshalled stream
+                return XMLMapAttr.Attr.unMarshallObjectRecursively(o);
             }
 
             return null;
-        }
-
-        /** Sets an marshaled attribute to the table.
-        */
-        final void setMarshalledAttr(String fileName, String attrName, NbMarshalledObject obj) {
-            setAttr(fileName, attrName, obj);
         }
 
         /**

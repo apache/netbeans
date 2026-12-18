@@ -490,13 +490,14 @@ final class XMLMapAttr implements Map {
         /**
          *  added for future use - convert NbMarshalledObject to primitive data types and other supported types (if possible)
          */
+        @SuppressWarnings("deprecation")
         static Object unMarshallObjectRecursively(Object mo) {
             Object o = mo;
 
-            while (o instanceof NbMarshalledObject) {
+            while (o instanceof NbMarshalledObject marObj) {
                 try {
                     // reading any object from the marshalled stream
-                    o = ((NbMarshalledObject) o).get(Object.class);
+                    o = marObj.get();
                 } catch (IOException e) {
                     ExternalUtil.exception(e);
 

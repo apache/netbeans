@@ -19,18 +19,20 @@
 package org.netbeans.modules.j2ee.jpa.verification.rules.attribute;
 
 import com.sun.source.tree.Tree;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.TreeSet;
+import java.util.Set;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Types;
 import org.netbeans.api.java.source.TreeUtilities;
 import org.netbeans.modules.j2ee.jpa.model.AttributeWrapper;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.verification.JPAEntityAttributeCheck;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.Version;
+import org.netbeans.modules.j2ee.persistence.dd.common.Persistence;
 import org.netbeans.spi.editor.hints.ErrorDescription;
 import org.netbeans.spi.java.hints.ErrorDescriptionFactory;
 import org.netbeans.spi.java.hints.HintContext;
@@ -41,19 +43,31 @@ import org.openide.util.NbBundle;
  */
 public class ValidVersionType extends JPAEntityAttributeCheck {
 
-    private static Collection<String> validVersionTypes = new TreeSet<String>(Arrays.asList(
+    private static final Collection<String> VALID_VERSION_TYPES = Set.of(
             "java.lang.Short", "java.lang.Integer", // NOI18N
             "java.lang.Long", "short", "int", "long", // NOI18N
             "java.sql.Timestamp" // NOI18N
-            ));
+            );
 
+    // added in Jakarta Persistence 3.2
+    private static final Collection<String> VALID_VERSION_TYPES_3_2 = Set.of(
+            "java.time.Instant", "java.time.LocalDateTime" // NOI18N
+            );
+
+    @Override
     public Collection<ErrorDescription> check(JPAProblemContext ctx, HintContext hc, AttributeWrapper attrib) {
         if (attrib.getModelElement() instanceof Version) {
             TreeUtilities treeUtils = ctx.getCompilationInfo().getTreeUtilities();
             Types types = ctx.getCompilationInfo().getTypes();
             TypeMirror attrType = attrib.getType();
+            boolean is32 = JPAHelper.isAtLeast(ctx.getJpaVersion(), Persistence.VERSION_3_2);
 
-            for (String typeName : validVersionTypes) {
+            Collection<String> validTypes = VALID_VERSION_TYPES;
+            if (is32) {
+                validTypes = new ArrayList<>(VALID_VERSION_TYPES);
+                validTypes.addAll(VALID_VERSION_TYPES_3_2);
+            }
+            for (String typeName : validTypes) {
                 TypeMirror type = treeUtils.parseType(typeName,
                         ctx.getJavaClass());
 
@@ -70,7 +84,8 @@ public class ValidVersionType extends JPAEntityAttributeCheck {
                     hc,
                     underlineSpan.getStartOffset(),
                     underlineSpan.getEndOffset(),
-                    NbBundle.getMessage(ValidVersionType.class, "MSG_InvalidVersionType"));//TODO: may need to have "error" fo some/ warning for another
+                    NbBundle.getMessage(ValidVersionType.class,
+                            is32 ? "MSG_InvalidVersionType_3_2" : "MSG_InvalidVersionType"));//TODO: may need to have "error" fo some/ warning for another
             return Collections.singleton(error);
 
         }

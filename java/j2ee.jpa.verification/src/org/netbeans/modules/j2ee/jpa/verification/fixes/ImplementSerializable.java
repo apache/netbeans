@@ -39,8 +39,8 @@ import org.openide.util.NbBundle;
  * @author Tomasz.Slota@Sun.COM
  */
 public class ImplementSerializable implements Fix {
-    private FileObject fileObject;
-    private ElementHandle<TypeElement> classHandle;
+    private final FileObject fileObject;
+    private final ElementHandle<TypeElement> classHandle;
     
     /** Creates a new instance of ImplementSerializable */
     public ImplementSerializable(FileObject fileObject, ElementHandle<TypeElement> classHandle) {
@@ -48,10 +48,13 @@ public class ImplementSerializable implements Fix {
         this.fileObject = fileObject;
     }
     
+    @Override
     public ChangeInfo implement(){
         CancellableTask<WorkingCopy> task = new CancellableTask<WorkingCopy>(){
+            @Override
             public void cancel() {}
             
+            @Override
             public void run(WorkingCopy workingCopy) throws Exception {
                 workingCopy.toPhase(JavaSource.Phase.RESOLVED);
                 TypeElement clazz = classHandle.resolve(workingCopy);
@@ -75,15 +78,18 @@ public class ImplementSerializable implements Fix {
         return null;
     }
     
+    @Override
     public int hashCode(){
         return 1;
     }
     
+    @Override
     public boolean equals(Object o){
         // TODO: implement equals properly
         return super.equals(o);
     }
     
+    @Override
     public String getText(){
         return NbBundle.getMessage(CreatePersistenceUnit.class, "LBL_ImplementSerializable");
     }

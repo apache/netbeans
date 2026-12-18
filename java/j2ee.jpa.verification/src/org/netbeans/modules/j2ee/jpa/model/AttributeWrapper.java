@@ -32,7 +32,7 @@ import org.netbeans.modules.j2ee.persistence.api.metadata.orm.Version;
  * @author Tomasz.Slota@Sun.COM
  */
 public class AttributeWrapper {
-    private Object modelElement;
+    private final Object modelElement;
     private Element javaElement;
     private ExecutableElement accesor;
     private VariableElement instanceVariable;
@@ -55,48 +55,48 @@ public class AttributeWrapper {
     }
     
     public String getName(){
-        if (modelElement instanceof Basic){
-            return ((Basic)modelElement).getName();
+        if (modelElement instanceof Basic basic){
+            return basic.getName();
         }
         
-        if (modelElement instanceof Id){
-            return ((Id)modelElement).getName();
+        if (modelElement instanceof Id id){
+            return id.getName();
         }
         
-        if (modelElement instanceof Version){
-            return ((Version)modelElement).getName();
+        if (modelElement instanceof Version version){
+            return version.getName();
         }
         
         return null;
     }
     
     public Column getColumn(){
-        if (modelElement instanceof Basic){
-            return ((Basic)modelElement).getColumn();
+        if (modelElement instanceof Basic basic){
+            return basic.getColumn();
         }
         
-        if (modelElement instanceof Id){
-            return ((Id)modelElement).getColumn();
+        if (modelElement instanceof Id id){
+            return id.getColumn();
         }
         
-        if (modelElement instanceof Version){
-            return ((Version)modelElement).getColumn();
+        if (modelElement instanceof Version version){
+            return version.getColumn();
         }
         
         return null;
     }
     
     public String getTemporal(){
-        if (modelElement instanceof Basic){
-            return ((Basic)modelElement).getTemporal();
+        if (modelElement instanceof Basic basic){
+            return basic.getTemporal();
         }
         
-        if (modelElement instanceof Id){
-            return ((Id)modelElement).getTemporal();
+        if (modelElement instanceof Id id){
+            return id.getTemporal();
         }
         
-        if (modelElement instanceof Version){
-            return ((Version)modelElement).getTemporal();
+        if (modelElement instanceof Version version){
+            return version.getTemporal();
         }
         
         return null;

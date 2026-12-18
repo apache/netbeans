@@ -37,6 +37,8 @@ public class JPAProblemContext extends ProblemContext {
     private boolean mappedSuperClass;
     private AccessType accessType;
     private EntityMappingsMetadata metadata;
+    private String jpaVersion;
+    private String persistenceXmlVersion;
     private Set<CancelListener> cListeners;
     private final Object cListenersLock = new Object();
     
@@ -88,6 +90,30 @@ public class JPAProblemContext extends ProblemContext {
         this.metadata = metadata;
     }
     
+    /**
+     * @return effective persistence version (Persistence.VERSION_*): the lower of the version
+     * declared in persistence.xml and the highest version on compile classpath; if only one
+     * is known, that one; null if neither is known
+     */
+    public String getJpaVersion() {
+        return jpaVersion;
+    }
+
+    public void setJpaVersion(String jpaVersion) {
+        this.jpaVersion = jpaVersion;
+    }
+
+    /**
+     * @return version declared in persistence.xml, or null if there is no persistence.xml
+     */
+    public String getPersistenceXmlVersion() {
+        return persistenceXmlVersion;
+    }
+
+    public void setPersistenceXmlVersion(String persistenceXmlVersion) {
+        this.persistenceXmlVersion = persistenceXmlVersion;
+    }
+
     public boolean isJPAClass(){
         return entity || embeddable || idClass || mappedSuperClass;
     }
@@ -97,9 +123,9 @@ public class JPAProblemContext extends ProblemContext {
         super.setCancelled(cancelled);
         if(cancelled && cListeners != null) {
             synchronized(cListenersLock) {
-                for(CancelListener cl:cListeners) {
+                cListeners.forEach(cl -> {
                     cl.cancelled();
-                }
+                });
             }
         }
     }

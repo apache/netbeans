@@ -23,7 +23,6 @@ import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ModifiersTree;
 import java.io.IOException;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.logging.Level;
 import javax.lang.model.element.Modifier;
@@ -44,8 +43,8 @@ import org.openide.util.NbBundle;
  * @author Tomasz.Slota@Sun.COM
  */
 public class RemoveFinalModifier implements Fix {
-        private FileObject fileObject;
-    private ElementHandle<TypeElement> classHandle;
+    private final FileObject fileObject;
+    private final ElementHandle<TypeElement> classHandle;
     
     /** Creates a new instance of ImplementSerializable */
     public RemoveFinalModifier(FileObject fileObject, ElementHandle<TypeElement> classHandle) {
@@ -53,10 +52,13 @@ public class RemoveFinalModifier implements Fix {
         this.fileObject = fileObject;
     }
     
+        @Override
     public ChangeInfo implement(){
         CancellableTask<WorkingCopy> task = new CancellableTask<WorkingCopy>(){
+            @Override
             public void cancel() {}
             
+            @Override
             public void run(WorkingCopy workingCopy) throws Exception {
                 workingCopy.toPhase(JavaSource.Phase.RESOLVED);
                 TypeElement clazz = classHandle.resolve(workingCopy);
@@ -84,15 +86,18 @@ public class RemoveFinalModifier implements Fix {
         return null;
     }
     
+        @Override
     public int hashCode(){
         return 1;
     }
     
+        @Override
     public boolean equals(Object o){
         // TODO: implement equals properly
         return super.equals(o);
     }
     
+        @Override
     public String getText(){
         return NbBundle.getMessage(CreatePersistenceUnit.class, "LBL_RemoveFinalModifier");
     }

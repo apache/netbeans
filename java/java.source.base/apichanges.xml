@@ -25,6 +25,19 @@
     <apidef name="javasource_base">Java Source API</apidef>
 </apidefs>
 <changes>
+    <change id="GeneratorUtilities.RecordConstructors">
+        <api name="javasource_base" />
+        <summary>Added GeneratorUtilities.createCompactRecordConstructor and GeneratorUtilities.createCanonicalRecordConstructor</summary>
+        <version major="1" minor="2.87"/>
+        <date day="16" month="12" year="2026"/>
+        <author login="mbien"/>
+        <compatibility addition="yes" binary="compatible" source="compatible"/>
+        <description>
+                Adds methods to create a compact or an explicit canonical
+                record constructor for a given record type.
+        </description>
+        <class name="GeneratorUtilities" package="org.netbeans.api.java.source"/>
+    </change>
     <change id="TreeMaker.Yield">
         <api name="javasource_base" />
         <summary>Added TreeMaker.Yield</summary>

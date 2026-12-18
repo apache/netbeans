@@ -852,6 +852,74 @@ public final class GeneratorUtilities {
         return createConstructor(clazz, fields, constructor, true);
     }
 
+    /**
+     * Creates a compact record constructor for the given record type.
+     *
+     * <p>The constructor is declared with the same access modifiers as the
+     * record type and has an empty body, e.g. {@code public Example { }}
+     * for the record {@code public record Example(int a, String b) { }}.
+     *
+     * @param record the record type to create the compact constructor for
+     * @return the compact record constructor
+     * @since 2.87
+     */
+    public MethodTree createCompactRecordConstructor(TypeElement record) {
+        assert record != null && record.getKind() == ElementKind.RECORD;
+        TreeMaker make = copy.getTreeMaker();
+        MethodTree ctor = make.Constructor(recordAccessModifiers(make, record),
+                Collections.<TypeParameterTree>emptyList(),
+                Collections.<VariableTree>emptyList(),
+                Collections.<ExpressionTree>emptyList(),
+                make.Block(Collections.<StatementTree>emptyList(), false));
+        ((JCTree.JCMethodDecl) ctor).mods.flags |= Flags.COMPACT_RECORD_CONSTRUCTOR;
+        return ctor;
+    }
+
+    /**
+     * Creates an explicit canonical record constructor for the given record type.
+     *
+     * <p>The constructor has one parameter per record component, with the name
+     * and type taken from the record header, and its body assigns every
+     * parameter to the corresponding record component field, e.g.
+     * {@code public Example(int a, String b) { this.a = a; this.b = b; }}
+     * for the record {@code public record Example(int a, String b) { }}.
+     *
+     * @param record the record type to create the canonical constructor for
+     * @return the canonical record constructor
+     * @since 2.87
+     */
+    public MethodTree createCanonicalRecordConstructor(TypeElement record) {
+        assert record != null && record.getKind() == ElementKind.RECORD;
+        TreeMaker make = copy.getTreeMaker();
+        ModifiersTree parameterModifiers = make.Modifiers(EnumSet.noneOf(Modifier.class));
+        List<VariableTree> parameters = new ArrayList<>();
+        List<StatementTree> statements = new ArrayList<>();
+        for (javax.lang.model.element.RecordComponentElement rce : record.getRecordComponents()) {
+            String name = rce.getSimpleName().toString();
+            TypeMirror type = copy.getTypes().asMemberOf((DeclaredType) record.asType(), rce);
+            parameters.add(make.Variable(parameterModifiers, name, make.Type(type), null));
+            statements.add(make.ExpressionStatement(make.Assignment(make.MemberSelect(make.Identifier("this"), name), make.Identifier(name)))); //NOI18N
+        }
+        return make.Constructor(recordAccessModifiers(make, record),
+                Collections.<TypeParameterTree>emptyList(),
+                parameters,
+                Collections.<ExpressionTree>emptyList(),
+                make.Block(statements, false));
+    }
+
+    /**
+     * Computes the modifiers of a record constructor from the access of the record type.
+     */
+    private ModifiersTree recordAccessModifiers(TreeMaker make, TypeElement record) {
+        Set<Modifier> access = EnumSet.noneOf(Modifier.class);
+        for (Modifier mod : record.getModifiers()) {
+            if (mod == Modifier.PUBLIC || mod == Modifier.PROTECTED || mod == Modifier.PRIVATE) {
+                access.add(mod);
+            }
+        }
+        return make.Modifiers(access);
+    }
+
     private MethodTree createConstructor(TypeElement clazz, Iterable<? extends VariableElement> fields, ExecutableElement constructor, boolean isDefault) {
         assert clazz != null && fields != null;
         TreeMaker make = copy.getTreeMaker();

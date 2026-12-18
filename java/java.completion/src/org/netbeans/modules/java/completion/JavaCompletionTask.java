@@ -138,6 +138,16 @@ public final class JavaCompletionTask<T> extends BaseTask {
         T createRecordPatternItem(CompilationInfo info, TypeElement elem, DeclaredType type, int substitutionOffset, ReferencesCount referencesCount, boolean isDeprecated, boolean insideNew, boolean addTypeVars);
     }
 
+    /**
+     * Provides the item which generates a record constructor (compact or canonical).
+     *
+     * @param <T> type of completion item.
+     */
+    public static interface RecordConstructorItemFactory<T> extends ItemFactory<T> {
+
+        T createRecordConstructorItem(CompilationInfo info, TypeElement record, int substitutionOffset, boolean compact);
+    }
+
     public static enum Options {
 
         ALL_COMPLETION,
@@ -5435,7 +5445,7 @@ public final class JavaCompletionTask<T> extends BaseTask {
                 }
             }
         }
-        if (!te.getKind().isClass()) {
+        if (!te.getKind().isClass() && te.getKind() != ElementKind.RECORD) {
             return;
         }
         if (prefix == null || startsWith(env, "get") || startsWith(env, "set") || startsWith(env, "is")
@@ -5457,6 +5467,14 @@ public final class JavaCompletionTask<T> extends BaseTask {
             }
         }
         if (startsWith(env, te.getSimpleName().toString())) {
+            if (te.getKind() == ElementKind.RECORD) {
+                if (!hasUserWrittenConstructor(controller, te) && itemFactory instanceof RecordConstructorItemFactory) {
+                    RecordConstructorItemFactory<T> recordConstructorFactory = (RecordConstructorItemFactory<T>) itemFactory;
+                    results.add(recordConstructorFactory.createRecordConstructorItem(env.getController(), te, anchorOffset, true));
+                    results.add(recordConstructorFactory.createRecordConstructorItem(env.getController(), te, anchorOffset, false));
+                }
+                return;
+            }
             final Set<? extends VariableElement> uninitializedFields = tu.getUninitializedFields(clsPath);
             final List<ExecutableElement> constructors = ElementFilter.constructorsIn(te.getEnclosedElements());
             if (currentMember != null && currentMember.getKind() == Tree.Kind.VARIABLE) {
@@ -5548,6 +5566,35 @@ public final class JavaCompletionTask<T> extends BaseTask {
                 }
             }
         }
+    }
+
+    /**
+     * Checks whether the record already contains a user written (non-synthetic)
+     * compact or canonical constructor.
+     */
+    private boolean hasUserWrittenConstructor(CompilationController controller, TypeElement record) {
+        Types types = controller.getTypes();
+        List<? extends RecordComponentElement> components = record.getRecordComponents();
+        for (ExecutableElement ctor : ElementFilter.constructorsIn(record.getEnclosedElements())) {
+            if (controller.getElementUtilities().isSynthetic(ctor)) {
+                continue;
+            }
+            if (controller.getElements().isCompactConstructor(ctor)) {
+                return true;
+            }
+            List<? extends VariableElement> params = ctor.getParameters();
+            if (params.size() == components.size()) {
+                boolean same = true;
+                Iterator<? extends VariableElement> it = params.iterator();
+                for (RecordComponentElement rc : components) {
+                    same &= types.isSameType(it.next().asType(), rc.asType());
+                }
+                if (same) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private TypeElement getTypeElement(Env env, final String simpleName) throws IOException {

@@ -30,7 +30,6 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +43,7 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
@@ -549,6 +549,29 @@ public class NPECheck {
         
         if (mirrors == null) mirrors = e.getAnnotationMirrors();
         
+        State s = stateFromNullnessAnnotations(mirrors);
+
+        if (s != null) {
+            return s;
+        }
+
+        // also respect @Target(TYPE_USE) nullness annotations, which are
+        // attached to the element's type (or, in case of methods and constructors,
+        // to the return type) rather than to the element itself:
+        TypeMirror t = e.asType();
+
+        if (t != null) {
+            TypeMirror nt = t.getKind() == TypeKind.EXECUTABLE ? ((ExecutableType) t).getReturnType() : t;
+            s = stateFromNullnessAnnotations(nt.getAnnotationMirrors());
+            if (s != null) {
+                return s;
+            }
+        }
+
+        return def;
+    }
+    
+    private static State stateFromNullnessAnnotations(Iterable<? extends AnnotationMirror> mirrors) {
         for (AnnotationMirror am : mirrors) {
             String simpleName = ((TypeElement) am.getAnnotationType().asElement()).getSimpleName().toString();
 
@@ -564,8 +587,7 @@ public class NPECheck {
                 return State.NOT_NULL;
             }
         }
-
-        return def;
+        return null;
     }
     
     public interface AnnotationMirrorGetter {

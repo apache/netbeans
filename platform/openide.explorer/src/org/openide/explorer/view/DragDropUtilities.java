@@ -409,6 +409,65 @@ final class DragDropUtilities extends Object {
         return menu;
     }
 
+    /**
+     * Computes the permutation that moves dragged nodes as one block into the
+     * gap between two neighbouring nodes. The dragged nodes keep their relative
+     * order, and so do the other nodes.
+     *
+     * @param nextNode index of the node just after the gap, or
+     *        {@code nodesCount} when dropping after the last node
+     * @param prevNode index of the node just before the gap, or {@code -1}
+     *        when dropping before the first node; must be {@code nextNode - 1}
+     * @param dragNodes indexes of the dragged nodes, in any order; indexes out
+     *        of range and duplicates are ignored
+     * @param nodesCount number of nodes in the folder
+     * @return the permutation in the form {@link org.openide.nodes.Index#reorder(int[])}
+     *         takes: {@code perm[i]} is the new position of the node at index
+     *         {@code i}; or {@code null} if the gap is not valid or no dragged
+     *         index is in range
+     */
+    static int[] calculateReorder(int nextNode, int prevNode, int[] dragNodes, int nodesCount) {
+        if (prevNode < -1 || nextNode > nodesCount || nextNode != prevNode + 1) {
+            return null;
+        }
+
+        boolean[] dragged = new boolean[nodesCount];
+        int draggedCount = 0;
+        for (int idx : dragNodes) {
+            if (idx >= 0 && idx < nodesCount && !dragged[idx]) {
+                dragged[idx] = true;
+                draggedCount++;
+            }
+        }
+        if (draggedCount == 0) {
+            return null;
+        }
+
+        // New order: nodes before the gap, then the dragged block,
+        // then the nodes after the gap.
+        int notDraggedBefore = 0;
+        for (int i = 0; i < nextNode; i++) {
+            if (!dragged[i]) {
+                notDraggedBefore++;
+            }
+        }
+
+        int[] perm = new int[nodesCount];
+        int beforePos = 0;
+        int blockPos = notDraggedBefore;
+        int afterPos = notDraggedBefore + draggedCount;
+        for (int i = 0; i < nodesCount; i++) {
+            if (dragged[i]) {
+                perm[i] = blockPos++;
+            } else if (i < nextNode) {
+                perm[i] = beforePos++;
+            } else {
+                perm[i] = afterPos++;
+            }
+        }
+        return perm;
+    }
+
     /** Paste type used when in clipbopard is MultiTransferable */
     static final class MultiPasteType extends PasteType {
         // Attributes

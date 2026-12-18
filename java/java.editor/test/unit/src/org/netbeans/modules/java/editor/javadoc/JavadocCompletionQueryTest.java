@@ -30,7 +30,6 @@ import org.netbeans.spi.editor.completion.CompletionProvider;
 import org.netbeans.modules.java.editor.base.javadoc.JavadocTestSupport;
 import org.netbeans.spi.java.queries.SourceLevelQueryImplementation2;
 import org.openide.filesystems.FileObject;
-import org.openide.util.lookup.ServiceProvider;
 
 /**
  *
@@ -176,7 +175,7 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
                 "    }\n" +
                 "}\n";
         
-        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
     }
     
     public void testInlineTagsCompletion1() throws Exception {
@@ -205,7 +204,7 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
                 "    }\n" +
                 "}\n";
         
-        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
     }
     
     public void testInlineTagsCompletion3() throws Exception {
@@ -842,6 +841,193 @@ public class JavadocCompletionQueryTest extends JavadocTestSupport {
                 """;
 
         performCompletionTest(code, null, "String", "Clazz");
+    }
+
+    public void testReturnInlineTag1() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{@re|
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@return:");
+    }
+
+    public void testReturnInlineTag2() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///
+                    ///{@re|
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@return:");
+    }
+
+    public void testReturnInlineTag3() throws Exception {
+        //XXX: the trailing '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///
+                    ///{|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
+    public void testReturnInlineTag4() throws Exception {
+        //XXX: the trailing '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///
+                    ///text {|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
+    public void testReturnInlineTag5() throws Exception {
+        //XXX: the trailing '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    /// Text. {|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
+    public void testReturnInlineTag6() throws Exception {
+        //XXX: the trailing '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///
+                    ///
+                    ///
+                    ///{|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
+    public void testReturnInlineTag7() throws Exception {
+        //XXX: the trailing '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///
+                    ///
+                    ///{|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
+    public void testReturnInlineTag8() throws Exception {
+        //XXX: the trailing '///' is there to workaround a JDK/javac bug
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{|
+                    ///
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
+    public void testReturnInlineTag9() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{|
+                    ///
+                    ///test
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@return:", "@snippet:", "@summary:", "@systemProperty:");
+    }
+
+    public void testFullReturnInlineTag() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{@return|
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@return:");
+    }
+
+    public void testTagsInsideInlineReturn() throws Exception {
+        String code =
+                """
+                package p;
+                class Clazz {
+                    ///{@return {|
+                    String method() {
+                        return null;
+                    }
+                }
+                """;
+
+        performCompletionTest(code, "@code:", "@docRoot:", "@index:", "@inheritDoc:", "@link:", "@linkplain:", "@literal:", "@snippet:", "@summary:", "@systemProperty:");
     }
 
     private static String stripHTML(String from) {

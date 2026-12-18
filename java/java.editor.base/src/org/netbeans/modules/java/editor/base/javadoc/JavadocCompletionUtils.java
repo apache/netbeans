@@ -22,6 +22,7 @@ package org.netbeans.modules.java.editor.base.javadoc;
 import com.sun.source.doctree.DocCommentTree;
 import com.sun.source.doctree.DocTree;
 import com.sun.source.doctree.ErroneousTree;
+import com.sun.source.doctree.ReturnTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.Tree.Kind;
 import com.sun.source.util.DocTreePath;
@@ -348,7 +349,11 @@ public final class JavadocCompletionUtils {
                        DocTree.Kind.SINCE, DocTree.Kind.THROWS, DocTree.Kind.USES, DocTree.Kind.VERSION,
                        DocTree.Kind.UNKNOWN_BLOCK_TAG);
     public static boolean isBlockTag(DocTreePath tag) {
-        return BLOCK_TAGS.contains(normalizedKind(tag.getLeaf()));
+        DocTree leaf = tag.getLeaf();
+        if (leaf.getKind() == DocTree.Kind.RETURN) {
+            return !((ReturnTree) leaf).isInline();
+        }
+        return BLOCK_TAGS.contains(normalizedKind(leaf));
     }
 
     private static final Set<DocTree.Kind> INLINE_TAGS =
@@ -357,7 +362,11 @@ public final class JavadocCompletionUtils {
                        DocTree.Kind.LITERAL, DocTree.Kind.SNIPPET, DocTree.Kind.SUMMARY,
                        DocTree.Kind.SYSTEM_PROPERTY, DocTree.Kind.VALUE, DocTree.Kind.UNKNOWN_INLINE_TAG);
     public static boolean isInlineTag(DocTreePath tag) {
-        return INLINE_TAGS.contains(normalizedKind(tag.getLeaf()));
+        DocTree leaf = tag.getLeaf();
+        if (leaf.getKind() == DocTree.Kind.RETURN) {
+            return ((ReturnTree) leaf).isInline();
+        }
+        return INLINE_TAGS.contains(normalizedKind(leaf));
     }
 
     public static DocTree.Kind normalizedKind(DocTree tag) {

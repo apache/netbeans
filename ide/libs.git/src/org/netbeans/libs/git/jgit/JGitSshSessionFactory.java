@@ -80,6 +80,15 @@ public class JGitSshSessionFactory extends SshdSessionFactory {
     private JGitSshSessionFactory() {
         super(new JGitKeyCache(), (InetSocketAddress isa) -> {
             try {
+                // JGit can use both Socks5 and HTTP proxies. Socks5 supports
+                // socket connections by definition, for HTTP a connection is
+                // established using the CONNECT method
+                //
+                // The sytem property "git.lib.proxyHttpTunneling" can be used
+                // to override the protocol to be used
+                //
+                // @todo: it might make sense to also query proxies for protocol
+                //        "http" if that property is set
                 List<Proxy> proxies = ProxySelector.getDefault().select(
                         new URI("socket",
                                 null,
@@ -93,7 +102,7 @@ public class JGitSshSessionFactory extends SshdSessionFactory {
                     } else if (USE_PROXY_TUNNELING) {
                         return new ProxyData(new Proxy(Proxy.Type.HTTP, p.address()));
                     } else {
-                        return new ProxyData(new Proxy(Proxy.Type.SOCKS, p.address()));
+                        return new ProxyData(new Proxy(p.type(), p.address()));
                     }
                 }
                 return null;

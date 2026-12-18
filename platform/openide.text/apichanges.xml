@@ -19,12 +19,32 @@
     under the License.
 
 -->
-<!DOCTYPE apichanges PUBLIC "-//NetBeans//DTD API changes list 1.0//EN" "../../nbbuild/javadoctools/apichanges.dtd">
+<!DOCTYPE apichanges PUBLIC "-//NetBeans//DTD API changes list 1.1//EN" "../../nbbuild/javadoctools/apichanges-1.1.dtd">
 <apichanges>
 <apidefs>
 <apidef name="text">Text API</apidef>
 </apidefs>
 <changes>
+    <change id="ExternalChangeResolver">
+        <api name="text"/>
+        <summary>New SPI to merge externally changed files into open documents</summary>
+        <version major="6" minor="105"/>
+        <date day="13" month="12" year="2026"/>
+        <author login="mbien"/>
+        <compatibility addition="yes" binary="compatible" source="compatible"
+                       semantic="compatible" deletion="no"
+                       modification="no"/>
+        <description>
+            Added the <code>ExternalChangeResolver</code> SPI with its
+            <code>MergeResult</code> and <code>Edit</code> records. When the file
+            backing an open, modified document is changed externally, an
+            implementation registered in the default lookup may merge the
+            external change with the unsaved document content instead of the
+            default reload prompt. When no implementation is registered or it
+            reports a conflict, the original "reload it?" behavior is kept.
+        </description>
+        <class package="org.openide.text" name="ExternalChangeResolver"/>
+    </change>
     <change id="DocumentOpenClose.ReloadAutomaticUserAnswers">
         <api name="text"/>
         <summary>DocumentFilter can block a reload, UserQuestionExceptions can be branded to true or false.</summary>

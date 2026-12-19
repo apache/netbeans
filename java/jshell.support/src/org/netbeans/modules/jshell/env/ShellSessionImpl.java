@@ -37,8 +37,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.Writer;
-import java.lang.ref.Reference;
-import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -50,7 +48,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -319,10 +316,12 @@ final class ShellSessionImpl extends ShellSession {
         return shell;
     }
 
+    @Override
     public FileObject getConsoleFile() {
         return consoleFile;
     }
 
+    @Override
     public boolean isValid() {
         Launcher l = this.launcher;
         return l != null && l.isLive() && !detached;
@@ -391,7 +390,8 @@ final class ShellSessionImpl extends ShellSession {
         return snippetRegistry.snippetFile(snippet, editedSnippetIndex);
     }
 
-    public synchronized JShellTool   getJShellTool() {
+    @Override
+    public synchronized JShellTool getJShellTool() {
         return launcher;
     }
 
@@ -922,7 +922,7 @@ final class ShellSessionImpl extends ShellSession {
         "MSG_JShellCannotStart=The Java Shell VM is not reachable. You may only use shell commands, or re-run the target process.",
         "MSG_JShellDisconnected=The remote Java Shell has terminated. Restart the Java Shell to continue"
     })
-    public void notifyClosed(JShellEnvironment env, boolean remote) {
+    final void notifyClosed(JShellEnvironment env, boolean remote) {
         synchronized (this) {
             if (ignoreClose) {
                 return;
@@ -1617,6 +1617,7 @@ final class ShellSessionImpl extends ShellSession {
         return historyLines;
     }
 
+    @Override
     public Path resolvePath(String s) {
         return launcher == null ? Paths.get(s) : launcher.toPathResolvingUserHome(s);
     }

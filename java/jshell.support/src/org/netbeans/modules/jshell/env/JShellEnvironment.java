@@ -629,7 +629,9 @@ public class JShellEnvironment {
             }
             ll = new ArrayList<>(shellListeners);
         }
-        old.notifyClosed(this, remoteClose);
+        if (old instanceof ShellSessionImpl impl) {
+            impl.notifyClosed(this, remoteClose);
+        }
         ShellEvent e = new ShellEvent(this, s, ShellStatus.DISCONNECTED, remoteClose);
         ll.stream().forEach(l -> l.shellStatusChanged(e));
     }
@@ -646,8 +648,8 @@ public class JShellEnvironment {
             ll = new ArrayList<>(shellListeners);
             s = this.shellSession;
         }
-        if (s != null) {
-            s.notifyClosed(this, remote);
+        if (s instanceof ShellSessionImpl impl) {
+            impl.notifyClosed(this, remote);
         }
         ShellEvent e = new ShellEvent(this);
         ll.stream().forEach(l -> l.shellShutdown(e));

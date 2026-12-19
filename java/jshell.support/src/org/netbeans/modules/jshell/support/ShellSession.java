@@ -33,7 +33,6 @@ import jdk.jshell.JShell;
 import jdk.jshell.Snippet;
 import org.netbeans.api.java.source.ClasspathInfo;
 import org.netbeans.api.project.Project;
-import org.netbeans.modules.jshell.env.JShellEnvironment;
 import org.netbeans.modules.jshell.model.ConsoleModel;
 import org.netbeans.modules.jshell.parsing.SnippetRegistry;
 import org.netbeans.modules.jshell.tool.JShellTool;
@@ -89,8 +88,6 @@ public abstract class ShellSession {
     public abstract boolean isValid();
 
     public abstract void evaluate(String command) throws IOException;
-
-    public abstract void notifyClosed(JShellEnvironment env, boolean remote);
 
     public abstract ClasspathInfo getClasspathInfo();
 

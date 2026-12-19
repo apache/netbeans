@@ -19,6 +19,8 @@
 package org.netbeans.modules.refactoring.spi.impl;
 
 import java.awt.Component;
+import java.awt.FontMetrics;
+import java.awt.Rectangle;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.Reader;
@@ -30,6 +32,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JEditorPane;
 import javax.swing.JScrollPane;
+import javax.swing.SwingConstants;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
 import javax.swing.text.EditorKit;
@@ -60,19 +63,14 @@ import org.openide.util.lookup.Lookups;
  *
  * @author Jan Becicka
  */
+@SuppressWarnings("AccessingNonPublicFieldOfAnotherObject")
 public class PreviewManager {
     
-    private class Pair {
-        DiffController dc;
-        NewDiffSource source;
-        Pair(DiffController dc, NewDiffSource source) {
-            this.dc = dc;
-            this.source = source;
-        }
-    }
+    private record Pair(DiffController dc, NewDiffSource source) {}
 
     private static PreviewManager manager;
-    private WeakHashMap<RefactoringPanel, HashMap<FileObject, Pair>> map = new WeakHashMap<>();
+    private final WeakHashMap<RefactoringPanel, HashMap<FileObject, Pair>> map = new WeakHashMap<>();
+
     private PreviewManager() {
     }
     
@@ -101,7 +99,7 @@ public class PreviewManager {
                     new OldDiffSource(element),
                     nds);
             if (m==null) {
-                m = new HashMap<FileObject, Pair>();
+                m = new HashMap<>();
                 map.put(current, m);
             }
             Pair p = new Pair(diffView, nds);
@@ -131,7 +129,7 @@ public class PreviewManager {
                 if (document != null) {
                     String mimeType = (String) document.getProperty("mimeType"); //NOI18N
                     if (mimeType != null) {
-                        JEditorPane pane = new JEditorPane();
+                        JEditorPane pane = new PreviewEditorPane();
                         EditorKit editorKit = MimeLookup.getLookup(mimeType).lookup(EditorKit.class);
                         pane.setEditorKit(editorKit);
                         pane.setDocument(document);
@@ -171,7 +169,7 @@ public class PreviewManager {
     }
     
     private class OldDiffSource extends StreamSource {
-        private FileObject file;
+        private final FileObject file;
         
         OldDiffSource(SimpleRefactoringElementImplementation r) {
             this.file = r.getParentFile();
@@ -215,7 +213,7 @@ public class PreviewManager {
     }
     
     private class NewDiffSource extends StreamSource {
-        private SimpleRefactoringElementImplementation element;
+        private final SimpleRefactoringElementImplementation element;
         
         NewDiffSource(SimpleRefactoringElementImplementation refactElemImpl) {
             this.element = refactElemImpl;
@@ -316,5 +314,41 @@ public class PreviewManager {
                 Logger.getLogger(getClass().getName()).log(Level.SEVERE, ex.getMessage(), ex);
             }
         }
-    }        
+    }
+
+    /**
+     * Read-only editor pane used in the (query) preview of Search / Find Usages /
+     * bookmarks.
+     *
+     * <p>Like the main editor, the distance per wheel tick is a fixed number of
+     * lines (window-size independent). We scroll a couple of lines rather than
+     * the editor's larger step, since previews are usually kept smaller and
+     * benefit from more precise navigation.
+     */
+    private static final class PreviewEditorPane extends JEditorPane {
+
+        /** Number of lines scrolled per mouse wheel tick. */
+        private static final int LINES_PER_WHEEL_TICK = 2;
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return scrollIncrement(visibleRect, orientation);
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return scrollIncrement(visibleRect, orientation);
+        }
+
+        private int scrollIncrement(Rectangle visibleRect, int orientation) {
+            FontMetrics fm = getFontMetrics(getFont());
+            if (orientation == SwingConstants.VERTICAL) {
+                int h = fm == null ? 0 : fm.getHeight();
+                return h > 0 ? h * LINES_PER_WHEEL_TICK : visibleRect.height / 10;
+            } else {
+                int w = fm == null ? 0 : fm.charWidth('m');
+                return w > 0 ? w * LINES_PER_WHEEL_TICK : visibleRect.width / 10;
+            }
+        }
+    }
 }

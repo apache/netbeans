@@ -707,7 +707,7 @@ public class JShellEnvironment {
     
     public JShell getShell() {
         ShellSession s = shellSession;
-        return s == null ? null : s.getShell();
+        return s == null ? null : s.getShell(false);
     }
     
     private class ShellL implements PropertyChangeListener {

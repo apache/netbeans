@@ -862,7 +862,7 @@ final class ShellSessionImpl extends ShellSession {
         @Override
         public SourceCodeAnalysis.CompletionInfo analyzeInput(String input) {
             try {
-                return execute(() -> ensureShell().sourceCodeAnalysis().analyzeCompletion(input));
+                return execute(() -> getShell(true).sourceCodeAnalysis().analyzeCompletion(input));
             } catch (Exception ex) {
                 throw new RuntimeException(ex);
             }
@@ -1158,12 +1158,11 @@ final class ShellSessionImpl extends ShellSession {
         return cpInfo;
     }
 
-    public JShell ensureShell() {
-        initJShell();
-        return shell;
-    }
-
-    public JShell getShell() {
+    @Override
+    public JShell getShell(boolean forceInit) {
+        if (forceInit) {
+            initJShell();
+        }
         return shell;
     }
 

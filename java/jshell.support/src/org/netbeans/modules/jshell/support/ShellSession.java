@@ -84,8 +84,7 @@ public abstract class ShellSession {
     public abstract JShellTool getJShellTool();
     public abstract String getExecutionLabel();
 
-    public abstract JShell getShell();
-    public abstract JShell ensureShell();
+    public abstract JShell getShell(boolean forceInit);
     public abstract boolean isActive();
     public abstract boolean isValid();
 

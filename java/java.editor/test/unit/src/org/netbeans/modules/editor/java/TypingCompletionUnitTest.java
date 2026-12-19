@@ -60,6 +60,7 @@ public class TypingCompletionUnitTest extends NbTestCase {
         super.setUp();
         Preferences prefs = MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE).lookup(Preferences.class);
         prefs.putBoolean(SimpleValueNames.COMPLETION_PAIR_CHARACTERS, true);
+        prefs.flush();
         Class.forName(AcceleratorBinding.class.getName(), true, AcceleratorBinding.class.getClassLoader());
     }
 
@@ -799,6 +800,7 @@ public class TypingCompletionUnitTest extends NbTestCase {
 
         try {
             prefs.putBoolean(SimpleValueNames.COMPLETION_PAIR_CHARACTERS, false);
+            prefs.flush();
 
             Context ctx = new Context(new JavaKit(),
                     "while |"
@@ -809,6 +811,7 @@ public class TypingCompletionUnitTest extends NbTestCase {
             );
         } finally {
             prefs.putBoolean(SimpleValueNames.COMPLETION_PAIR_CHARACTERS, orig);
+            prefs.flush();
         }
     }
 
@@ -1016,6 +1019,7 @@ public void testPositionInTextBlock() throws Exception {
         Preferences prefs = MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE).lookup(Preferences.class);
         try {
             prefs.putBoolean("enableBlockCommentFormatting", true);
+            prefs.flush();
             Context ctx = new Context(new JavaKit(),
                     "class Test {\n"
                     + "    {\n"
@@ -1033,6 +1037,7 @@ public void testPositionInTextBlock() throws Exception {
                     + "}\n");
         } finally {
             prefs.remove("enableBlockCommentFormatting");
+            prefs.flush();
         }
     }
 
@@ -1040,6 +1045,7 @@ public void testPositionInTextBlock() throws Exception {
         Preferences prefs = MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE).lookup(Preferences.class);
         try {
             prefs.putBoolean("enableBlockCommentFormatting", true);
+            prefs.flush();
             Context ctx = new Context(new JavaKit(),
                     "class Test {\n"
                     + "    {\n"
@@ -1058,14 +1064,16 @@ public void testPositionInTextBlock() throws Exception {
                     + "}\n");
         } finally {
             prefs.remove("enableBlockCommentFormatting");
+            prefs.flush();
         }
     }
 
 
-    public void testCommentBlockCompletionTwoComments () {
+    public void testCommentBlockCompletionTwoComments () throws Exception {
         Preferences prefs = MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE).lookup(Preferences.class);
         try {
             prefs.putBoolean("enableBlockCommentFormatting", true);
+            prefs.flush();
             Context ctx = new Context(new JavaKit(),
                     "/*|\n" +
                     "/*\n" +
@@ -1081,13 +1089,15 @@ public void testPositionInTextBlock() throws Exception {
             );
         } finally {
             prefs.remove("enableBlockCommentFormatting");
+            prefs.flush(); // persist the restore as well
         }
     }
 
-    public void testCommentBlockCompletionTwoComments2 () {
+    public void testCommentBlockCompletionTwoComments2 () throws Exception {
         Preferences prefs = MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE).lookup(Preferences.class);
         try {
             prefs.putBoolean("enableBlockCommentFormatting", true);
+            prefs.flush();
             Context ctx = new Context(new JavaKit(),
                     "/*|\n" +
                     "\n" +
@@ -1105,13 +1115,15 @@ public void testPositionInTextBlock() throws Exception {
             );
         } finally {
             prefs.remove("enableBlockCommentFormatting");
+            prefs.flush();
         }
     }
 
-    public void testCommentBlockCompletionNoClose () {
+    public void testCommentBlockCompletionNoClose () throws Exception {
         Preferences prefs = MimeLookup.getLookup(JavaKit.JAVA_MIME_TYPE).lookup(Preferences.class);
         try {
             prefs.putBoolean("enableBlockCommentFormatting", true);
+            prefs.flush();
             Context ctx = new Context(new JavaKit(),
                     "/*| a"
             );
@@ -1122,6 +1134,7 @@ public void testPositionInTextBlock() throws Exception {
             );
         } finally {
             prefs.remove("enableBlockCommentFormatting");
+            prefs.flush();
         }
     }
 

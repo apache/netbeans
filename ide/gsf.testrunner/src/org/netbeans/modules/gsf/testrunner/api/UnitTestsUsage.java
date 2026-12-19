@@ -55,7 +55,7 @@ public final class UnitTestsUsage {
         assert projectURI != null : "Project's URI cannot be null";
         assert unitTestLibrary != null : "Unit test's library cannot be null";
         Logger logger = Logger.getLogger("org.netbeans.ui.metrics.unittestslibrary");   // NOI18N
-        LogRecord rec = new LogRecord(Level.INFO, "USG_UNIT_TESTS_LIBRARY"); //NOI18N
+        LogRecord rec = new LogRecord(Level.FINE, "USG_UNIT_TESTS_LIBRARY"); //NOI18N
         if (unitTestLibrary.isEmpty()) {
             return;
         }

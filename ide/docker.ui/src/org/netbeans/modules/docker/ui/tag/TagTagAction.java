@@ -26,6 +26,7 @@ import org.netbeans.api.progress.ProgressHandle;
 import org.netbeans.modules.docker.api.DockerTag;
 import org.netbeans.modules.docker.api.DockerException;
 import org.netbeans.modules.docker.api.DockerAction;
+import org.netbeans.modules.docker.ui.UiUtils;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -96,7 +97,7 @@ public class TagTagAction extends NodeAction {
                     facade.tag(source, repository, tag, force);
                 } catch (DockerException ex) {
                     LOGGER.log(Level.INFO, null, ex);
-                    String msg = ex.getLocalizedMessage();
+                    String msg = UiUtils.getErrorMessage(ex);
                     NotifyDescriptor desc = new NotifyDescriptor.Message(msg, NotifyDescriptor.ERROR_MESSAGE);
                     DialogDisplayer.getDefault().notify(desc);
                 } finally {

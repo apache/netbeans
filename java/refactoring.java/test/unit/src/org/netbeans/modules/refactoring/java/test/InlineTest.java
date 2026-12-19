@@ -2271,6 +2271,27 @@ public class InlineTest extends RefactoringTestBase {
         );
     }
 
+    public void testInlineMethodRecursiveViaMethodRef1() throws Exception {
+        writeFilesAndWaitForScan(src,
+                new File("t/TestInline4.java",
+                         """
+                         package t;
+                         public class TestInline4 {
+                             public void test() {
+                                 Runnable r = this::test();
+                             }
+
+                             public void copy() {
+                                 test;
+                             }
+                         }
+                         """)
+        );
+        final InlineRefactoring[] r = new InlineRefactoring[1];
+        createInlineMethodRefactoring(src.getFileObject("t/TestInline4.java"), 1, r);
+        performRefactoring(r, new Problem(true, "ERR_InlineMethodRecursion"));
+    }
+
     private void createInlineConstantRefactoring(FileObject source, final int position, final InlineRefactoring[] r) throws IOException, IllegalArgumentException {
         JavaSource.forFileObject(source).runUserActionTask(new Task<CompilationController>() {
 

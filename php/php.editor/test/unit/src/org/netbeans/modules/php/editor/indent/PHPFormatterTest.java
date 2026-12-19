@@ -895,6 +895,18 @@ public class PHPFormatterTest extends PHPFormatterTestBase {
         reformatFileContents("testfiles/formatting/throwExpression01.php", options);
     }
 
+    public void testThrowExpressionMethodChain_01() throws Exception {
+        HashMap<String, Object> options = new HashMap<>(FmtOptions.getDefaults());
+        options.put(FmtOptions.CONTINUATION_INDENT_SIZE, 4);
+        reformatFileContents("testfiles/formatting/issueThrowMethodChain.php", options, false, true);
+    }
+
+    public void testThrowExpressionMethodChain_02() throws Exception {
+        HashMap<String, Object> options = new HashMap<>(FmtOptions.getDefaults());
+        options.put(FmtOptions.CONTINUATION_INDENT_SIZE, 8);
+        reformatFileContents("testfiles/formatting/issueThrowMethodChain.php", options, false, true);
+    }
+
     public void testMatchExpressionNewLineBracePlacement_01() throws Exception {
         HashMap<String, Object> options = new HashMap<>(FmtOptions.getDefaults());
         options.put(FmtOptions.MATCH_BRACE_PLACEMENT, CodeStyle.BracePlacement.NEW_LINE);
@@ -1391,5 +1403,17 @@ public class PHPFormatterTest extends PHPFormatterTestBase {
     public void testPipeOperatorMultilineExpression_01() throws Exception {
         HashMap<String, Object> options = new HashMap<>(FmtOptions.getDefaults());
         reformatFileContents("testfiles/formatting/php85/pipeOperatorMultilineExpression_01.php", options);
+    }
+
+    public void testReturnStatementMethodChain_01() throws Exception {
+        HashMap<String, Object> options = new HashMap<>(FmtOptions.getDefaults());
+        options.put(FmtOptions.CONTINUATION_INDENT_SIZE, 4);
+        reformatFileContents("testfiles/formatting/issueReturnMethodChain.php", options, false, true);
+    }
+
+    public void testReturnStatementMethodChain_02() throws Exception {
+        HashMap<String, Object> options = new HashMap<>(FmtOptions.getDefaults());
+        options.put(FmtOptions.CONTINUATION_INDENT_SIZE, 8);
+        reformatFileContents("testfiles/formatting/issueReturnMethodChain.php", options, false, true);
     }
 }

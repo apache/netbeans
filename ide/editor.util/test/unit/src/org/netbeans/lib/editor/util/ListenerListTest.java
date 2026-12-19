@@ -75,7 +75,7 @@ public class ListenerListTest extends NbTestCase {
         
         NbMarshalledObject mo = new NbMarshalledObject(ll);
         @SuppressWarnings("unchecked")
-        ListenerList<MyL> sll = (ListenerList<MyL>)mo.get();
+        ListenerList<MyL> sll = mo.get(ListenerList.class);
         List<MyL> lla = ll.getListeners();
         List<MyL> slla = sll.getListeners();
         assertEquals(lla.size(), slla.size());

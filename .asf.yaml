@@ -55,3 +55,37 @@ notifications:
     pullrequests: notifications@netbeans.apache.org
     discussions:  notifications@netbeans.apache.org
     jira_options: link label worklog
+#replace doap
+project:
+  metadata:
+    key: netbeans
+    committee: netbeans
+    name: Apache NetBeans
+    description: Apache NetBeans is a Development Environment, Tooling Platform and Application Framework.
+    short_description: Apache NetBeans is a Development Environment, Tooling Platform and Application Framework.
+    homepage: https://netbeans.apache.org
+    download_page: https://netbeans.apache.org/download/index.html
+    bug_database: https://github.com/apache/netbeans/issues
+    mailing_lists: https://netbeans.apache.org/front/main/community/mailing-lists
+    repositories:
+      - https://github.com/apache/netbeans
+    categories:
+      - ide
+      - php
+      - groovy
+      - java
+    programming_languages:
+      - Java
+    version_method: simple
+  policy:
+    announce_release_template_url: https://netbeans.apache.org/front/main/_attachments/atr/announce_release.txt
+    start_vote_template_url: https://netbeans.apache.org/front/main/_attachments/atr/start_vote.txt
+    github_repository_name: netbeans
+    download_path_suffix: 'netbeans/{{VERSION}}/'
+    auto_archive_prior_release: false
+    vote_recipients:
+      to: dev@netbeans.apache.org
+    announce_recipients:
+      to: announce@netbeans.apache.org
+  features:
+    atr_sync: true

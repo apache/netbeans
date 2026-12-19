@@ -336,7 +336,7 @@ public final class Services extends ServiceType.Registry implements LookupListen
                 break;
             }
             try {
-                ServiceType s = (ServiceType) obj.get();
+                ServiceType s = obj.get(ServiceType.class);
 
                 ll.add(s);
             }

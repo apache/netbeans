@@ -993,4 +993,12 @@ public class JavaCompletionTaskAdvancedTest extends CompletionTestBase {
     public void testIntersectionTypes() throws Exception {
         performTest("GenericMethodInvocation", 1232, "run2(null, null, 0).", "intersectionTypes.pass", "1.8");
     }
+
+    public void testFieldArrayInit1() throws Exception {
+        performTest("Simple", 890, "String[] field = { \"\".", "stringContentWithStringTarget.pass", "1.8");
+    }
+
+    public void testFieldArrayInit2() throws Exception {
+        performTest("FieldComplexInit", 882, " ", "empty.pass");
+    }
 }

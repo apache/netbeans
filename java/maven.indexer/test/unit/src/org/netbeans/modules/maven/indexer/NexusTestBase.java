@@ -20,10 +20,14 @@
 package org.netbeans.modules.maven.indexer;
 
 import java.io.File;
+import java.util.Map;
 import java.util.logging.Level;
-import org.apache.maven.artifact.installer.ArtifactInstaller;
-import org.apache.maven.artifact.repository.ArtifactRepository;
-import org.apache.maven.artifact.repository.ArtifactRepositoryFactory;
+import org.apache.maven.artifact.handler.manager.ArtifactHandlerManager;
+import org.eclipse.aether.RepositorySystem;
+import org.eclipse.aether.RepositorySystemSession;
+import org.eclipse.aether.artifact.ArtifactProperties;
+import org.eclipse.aether.artifact.DefaultArtifact;
+import org.eclipse.aether.installation.InstallRequest;
 import org.netbeans.junit.NbTestCase;
 import org.netbeans.modules.maven.embedder.EmbedderFactory;
 import org.netbeans.modules.maven.embedder.MavenEmbedder;
@@ -31,7 +35,6 @@ import org.netbeans.modules.maven.indexer.api.RepositoryInfo;
 import org.netbeans.modules.maven.indexer.api.RepositoryPreferences;
 import org.openide.modules.api.PlacesTestUtils;
 import org.openide.util.Lookup;
-import org.openide.util.Utilities;
 import org.openide.util.test.TestFileUtils;
 
 abstract class NexusTestBase extends NbTestCase {
@@ -40,9 +43,9 @@ abstract class NexusTestBase extends NbTestCase {
         super(n);
     }
 
-    private ArtifactRepository defaultArtifactRepository;
-    private MavenEmbedder embedder;
-    private ArtifactInstaller artifactInstaller;
+    private RepositorySystem repositorySystem;
+    private RepositorySystemSession.CloseableSession session;
+    private ArtifactHandlerManager artifactHandlerManager;
     protected RepositoryInfo info;
     protected NexusRepositoryIndexManager nrii;
 
@@ -50,14 +53,21 @@ abstract class NexusTestBase extends NbTestCase {
         clearWorkDir();
         PlacesTestUtils.setUserDirectory(getWorkDir());
         File repo = new File(getWorkDir(), "repo");
-        embedder = EmbedderFactory.getProjectEmbedder();
+        MavenEmbedder embedder = EmbedderFactory.getProjectEmbedder();
         System.setProperty("no.local.settings", "true");
-        defaultArtifactRepository = embedder.lookupComponent(ArtifactRepositoryFactory.class).createArtifactRepository("test", Utilities.toURI(repo).toString(), "default", null, null);
-        embedder.setUpLegacySupport(); // XXX could use org.sonatype.aether.RepositorySystem to avoid maven-compat
-        artifactInstaller = embedder.lookupComponent(ArtifactInstaller.class);
+        repositorySystem = embedder.lookupComponent(RepositorySystem.class);
+        session = repositorySystem.createSessionBuilder().withLocalRepositoryBaseDirectories(repo.toPath()).build();
+        artifactHandlerManager = embedder.lookupComponent(ArtifactHandlerManager.class);
         info = new RepositoryInfo("test", "Test", repo.getAbsolutePath(), null);
         RepositoryPreferences.getInstance().addOrModifyRepositoryInfo(info);
         nrii = Lookup.getDefault().lookup(NexusRepositoryIndexManager.class);
+    }
+
+    @Override protected void tearDown() throws Exception {
+        if (session != null) {
+            session.close();
+        }
+        super.tearDown();
     }
 
     @Override protected Level logLevel() {
@@ -69,8 +79,10 @@ abstract class NexusTestBase extends NbTestCase {
     }
 
     protected final void install(File f, String groupId, String artifactId, String version, String packaging) throws Exception {
-        //XXX: this can behave unpredictably when ~/.m2/settings.xml file contains mirror declarations. can result in failed tests
-        artifactInstaller.install(f, embedder.createArtifact(groupId, artifactId, version, packaging), defaultArtifactRepository);
+        // The packaging doubles as the Maven artifact type, which maps to the file extension ("maven-plugin" to "jar") and is recorded as the type property.
+        String extension = artifactHandlerManager.getArtifactHandler(packaging).getExtension();
+        repositorySystem.install(session, new InstallRequest().addArtifact(
+                new DefaultArtifact(groupId, artifactId, null, extension, version, Map.of(ArtifactProperties.TYPE, packaging), f)));
     }
 
     protected final void installPOM(String groupId, String artifactId, String version, String packaging) throws Exception {

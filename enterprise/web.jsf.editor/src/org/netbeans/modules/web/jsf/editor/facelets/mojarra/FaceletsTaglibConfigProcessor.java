@@ -403,7 +403,13 @@ public class FaceletsTaglibConfigProcessor extends AbstractConfigProcessor {
             return ; //just ignre that entry
         }
         Class<?> clazz = loadClass(sc, className, this, null);
-        if (clazz != null) {
+        // workaround for github issue 9826:
+        // some mojarra versions' taglibs miss id and binding attributes of ui:repeat and ui:debug;
+        // processing these tags as components automatically add the missing attributes
+        if ("com.sun.faces.facelets.tag.ui.RepeatHandler".equals(className) ||
+                "com.sun.faces.facelets.tag.ui.UIDebug".equals(className)) {
+            taglibrary.putComponent(name, null, null, clazz);
+        } else if (clazz != null) {
             taglibrary.putTagHandler(name, clazz);
         } else {
             // fix for missing HandlerClass

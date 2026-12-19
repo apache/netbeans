@@ -19,13 +19,28 @@
     under the License.
 
 -->
-<!DOCTYPE apichanges PUBLIC "-//NetBeans//DTD API changes list 1.0//EN" "../../nbbuild/javadoctools/apichanges.dtd">
+<!DOCTYPE apichanges PUBLIC "-//NetBeans//DTD API changes list 1.1//EN" "../../nbbuild/javadoctools/apichanges-1.1.dtd">
 <apichanges>
     <apidefs>
         <apidef name="util_base">Base Utilities API</apidef>
         <apidef name="xml_base">XML API</apidef>
     </apidefs>
         <changes>
+            <change id="nbmarshalledobject-get-type">
+                <api name="util_base"/>
+                <summary>NbMarshalledObject.get(type)</summary>
+                <version major="9" minor="44"/>
+                <date year="2026" month="12" day="10"/>
+                <author login="jtulach"/>
+                <compatibility addition="yes" binary="compatible" source="compatible"/>
+                <description>
+                    <p>
+                        More (type) safe way to request an object from
+                        <code>NbMarshalledObject</code>.
+                    </p>
+                </description>
+                <class package="org.openide.util.io" name="NbMarshalledObject"/>
+            </change>
             <change id="uri-normalize">
                 <api name="util_base"/>
                 <summary>Adding BaseUtilities.normalize</summary>

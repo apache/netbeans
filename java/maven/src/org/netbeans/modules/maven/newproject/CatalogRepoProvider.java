@@ -30,11 +30,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.apache.maven.artifact.repository.ArtifactRepository;
-import org.apache.maven.artifact.repository.ArtifactRepositoryFactory;
-import org.apache.maven.artifact.repository.ArtifactRepositoryPolicy;
-import org.apache.maven.artifact.repository.layout.ArtifactRepositoryLayout;
-import org.apache.maven.repository.MirrorSelector;
 import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Proxy;
@@ -51,6 +46,8 @@ import org.apache.maven.wagon.proxy.ProxyInfo;
 import org.apache.maven.wagon.repository.Repository;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
 import org.codehaus.plexus.util.FileUtils;
+import org.eclipse.aether.repository.RemoteRepository;
+import org.eclipse.aether.util.repository.DefaultMirrorSelector;
 import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.JDOMException;
@@ -206,17 +203,12 @@ public abstract class CatalogRepoProvider implements ArchetypeProvider {
             try {
                 catalog.getParentFile().mkdirs();
                 AuthenticationInfo wagonAuth = null;
-//        //this comes from maven-compat
-                MirrorSelector mrri = embedder.lookupComponent(MirrorSelector.class);
-
-                // handle mirroring
-                ArtifactRepositoryLayout layout = (ArtifactRepositoryLayout) embedder.getPlexus().lookup(ArtifactRepositoryLayout.ROLE, "default"); //NOI18N
-                ArtifactRepositoryFactory arf = embedder.lookupComponent(ArtifactRepositoryFactory.class);
-
-                //what is the update policy?
-                ArtifactRepositoryPolicy policy = new ArtifactRepositoryPolicy(true, ArtifactRepositoryPolicy.UPDATE_POLICY_DAILY, ArtifactRepositoryPolicy.UPDATE_POLICY_DAILY);
-                ArtifactRepository art = arf.createArtifactRepository(repoId, baseurl, layout, policy, policy);
-                Mirror mirr = mrri.getMirror(art, embedder.getSettings().getMirrors());
+                // handle mirroring; DefaultMirrorSelector checks exact ids before patterns
+                DefaultMirrorSelector mirrorSelector = new DefaultMirrorSelector();
+                for (Mirror m : embedder.getSettings().getMirrors()) {
+                    mirrorSelector.add(m.getId(), m.getUrl(), m.getLayout(), false, false, m.getMirrorOf(), m.getMirrorOfLayouts());
+                }
+                RemoteRepository mirr = mirrorSelector.getMirror(new RemoteRepository.Builder(repoId, "default", baseurl).build()); //NOI18N
                 if (mirr != null) {
                     baseurl = mirr.getUrl();
                     repoId = mirr.getId();

@@ -39,6 +39,7 @@ import org.netbeans.lib.profiler.global.ProfilingSessionStatus;
 import org.netbeans.lib.profiler.instrumentation.BadLocationException;
 import org.netbeans.lib.profiler.instrumentation.InstrumentationException;
 import org.netbeans.lib.profiler.instrumentation.Instrumentor;
+import org.netbeans.lib.profiler.internal.ProfilerObjectInputStream;
 import org.netbeans.lib.profiler.marker.Marker;
 import org.netbeans.lib.profiler.results.EventBufferProcessor;
 import org.netbeans.lib.profiler.results.EventBufferResultsProvider;
@@ -369,8 +370,6 @@ public class ProfilerClient implements CommonConstants {
     private final Object instrumentationLock = new Object(); // To make sure all instrumentation-related operations
                                                        // happen serially
     private final Object responseLock = new Object();
-    private ObjectInputStream socketIn;
-    private ObjectOutputStream socketOut;
     private ProfilerEngineSettings settings;
     private ProfilingSessionStatus status;
     private volatile Response lastResponse;
@@ -381,6 +380,7 @@ public class ProfilerClient implements CommonConstants {
     //--------------------- Connection management --------------------
     private Socket clientSocket;
     private WireIO wireIO;
+    private ObjectInputStream socketIn;
 
     /**
      * Needed to make memory profiling results available after app/VM shutdown
@@ -416,6 +416,13 @@ public class ProfilerClient implements CommonConstants {
         histogramManager = new HeapHistogramManager(settings);
         EventBufferProcessor.initialize(this);
         EventBufferResultsProvider.getDefault().addDispatcher(ProfilingResultsDispatcher.getDefault());
+    }
+
+    ProfilerClient(ProfilerEngineSettings settings, ProfilingSessionStatus status, AppStatusHandler ash,
+                   AppStatusHandler.ServerCommandHandler sch, ObjectInputStream socketIn) {
+        this(settings, status, ash, sch);
+        this.socketIn = socketIn;
+        this.wireIO = new WireIO(null, socketIn);
     }
 
     //~ Methods ------------------------------------------------------------------------------------------------------------------
@@ -1654,8 +1661,7 @@ public class ProfilerClient implements CommonConstants {
             targetVMAlive = false;
             serverListener.shutdown();
             setLastResponse(null); // This is important, in case smb. is waiting for the response
-            socketOut.close();
-            socketIn.close();
+            wireIO.close();
             clientSocket.close();
 
             // This is kind of "black magic", that is needed when we hit "Run" without explicitly terminating
@@ -1714,8 +1720,8 @@ public class ProfilerClient implements CommonConstants {
                     clientSocket = new Socket(host, port);
                     clientSocket.setSoTimeout(0); // ATTENTION: timeout may be found useful eventually...
                     clientSocket.setTcpNoDelay(true); // Necessary at least on Solaris to avoid delays in e.g. readInt() etc.
-                    socketOut = new ObjectOutputStream(clientSocket.getOutputStream());
-                    socketIn = new ObjectInputStream(clientSocket.getInputStream());
+                    ObjectOutputStream socketOut = new ObjectOutputStream(clientSocket.getOutputStream());
+                    socketIn = new ProfilerObjectInputStream(clientSocket.getInputStream());
                     wireIO = new WireIO(socketOut, socketIn);
 
                     targetVMAlive = true; // This is in fact an assumption

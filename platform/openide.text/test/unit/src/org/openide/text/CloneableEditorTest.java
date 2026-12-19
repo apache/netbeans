@@ -93,7 +93,7 @@ implements CloneableEditorSupport.Env {
         panes = support.getOpenedPanes ();
         assertNull ("No panes anymore", panes);
         
-        ed = (CloneableEditor)obj.get ();
+        ed = obj.get(CloneableEditor.class);
         
         panes = support.getOpenedPanes ();
         assertNotNull ("One again", panes);

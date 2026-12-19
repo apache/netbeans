@@ -21,10 +21,13 @@ package org.netbeans.core.execution;
 
 import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.EventQueue;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
@@ -35,7 +38,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
@@ -50,6 +55,7 @@ import javax.swing.event.ListDataEvent;
 import javax.swing.event.ListDataListener;
 import javax.swing.text.DefaultEditorKit;
 import org.netbeans.core.ModuleActions;
+import org.netbeans.core.startup.CLIOptions;
 import org.netbeans.modules.progress.spi.Controller;
 import org.netbeans.modules.progress.spi.InternalHandle;
 import org.openide.DialogDescriptor;
@@ -71,6 +77,7 @@ import org.openide.util.ImageUtilities;
 import org.openide.util.Lookup;
 import org.openide.util.Mutex;
 import org.openide.util.NbBundle;
+import org.openide.util.RequestProcessor;
 import org.openide.util.actions.SystemAction;
 
 /**
@@ -86,7 +93,11 @@ public class Install {
     public static final class Down implements Runnable {
         
         public @Override void run() {
-            showPendingTasks();
+            if (!CLIOptions.isGui()) {
+                waitForPendingTasks();
+            } else {
+                showPendingTasks();
+            }
         }
     }
 
@@ -170,6 +181,12 @@ public class Install {
                 || getPendingTasks().isEmpty()) {
             return true;
         }
+        if (!CLIOptions.isGui()) {
+            // --nogui or headless, e.g. the language server:
+            // Wait for the tasks to finish unconditionally
+            waitForPendingTasks();
+            return true;
+        }
         
         EM panel = new EM();
         
@@ -226,6 +243,53 @@ public class Install {
         return true;
     }
     
+    private static final RequestProcessor RP = new RequestProcessor(Install.class);
+
+    /** Waits until there is no running task. When called from the event queue
+     * (the exit sequence runs there) the queue keeps dispatching meanwhile, so
+     * the tasks can finish. Progress is logged every 10 s. */
+    private static void waitForPendingTasks() {
+        LOG.log(Level.INFO, "Exiting with pending tasks and no GUI to ask about them; waiting for them to finish: {0}", getPendingTasks()); // NOI18N
+        final SecondaryLoop loop = EventQueue.isDispatchThread()
+                ? Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop() : null;
+        final CountDownLatch done = new CountDownLatch(1);
+        final long[] lastLog = { System.currentTimeMillis() };
+        final RequestProcessor.Task[] poll = new RequestProcessor.Task[1];
+        poll[0] = RP.create(new Runnable() {
+            @Override
+            public void run() {
+                Collection<?> pending = getPendingTasks();
+                if (pending.isEmpty()) {
+                    done.countDown();
+                    if (loop != null) {
+                        while (!loop.exit()) {
+                            // the loop is not entered yet, try again
+                            Thread.yield();
+                        }
+                    }
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (now - lastLog[0] >= 10000) {
+                    lastLog[0] = now;
+                    LOG.log(Level.INFO, "Still waiting for pending tasks before exiting: {0}", pending); // NOI18N
+                }
+                poll[0].schedule(250);
+            }
+        });
+        poll[0].schedule(250);
+        if (loop != null) {
+            loop.enter();
+        } else {
+            try {
+                done.await();
+            } catch (InterruptedException ex) {
+                LOG.log(Level.INFO, "Interrupted while waiting for pending tasks", ex); // NOI18N
+            }
+        }
+        LOG.log(Level.INFO, "No pending tasks, going on with the exit"); // NOI18N
+    }
+
     private static class EM extends JPanel implements ExplorerManager.Provider {
         private ExplorerManager manager = new ExplorerManager();
         private org.openide.util.Lookup lookup;
@@ -300,16 +364,19 @@ public class Install {
      * for pending dialog root node children. Currently it gets pending
      * actions only. */
     static Collection<?> getPendingTasks() {
-
-        ArrayList<Object> pendingTasks = new ArrayList<Object>( 10 ); // Action | ExecutorTask | InternalHandle
+        List<Object> pendingTasks = new ArrayList<>( 10 ); // Action | ExecutorTask | InternalHandle
         pendingTasks.addAll(ModuleActions.getDefaultInstance().getRunningActions());
         
         ExecutionEngine ee = ExecutionEngine.getExecutionEngine();
         if (ee != null) {
             pendingTasks.addAll(ee.getRunningTasks());
         }
-        
-        pendingTasks.addAll(Arrays.asList(Controller.getDefault().getModel().getHandles()));
+
+        for (InternalHandle handle : Controller.getDefault().getModel().getHandles()) {
+            if (handle.getState() != InternalHandle.STATE_FINISHED) {
+                pendingTasks.add(handle);
+            }
+        }
         
         // [PENDING] When it'll be added another types of tasks (locks etc.)
         // add them here to the list. Then you need to create also a nodes

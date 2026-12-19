@@ -183,7 +183,7 @@ public class MultiViewProcessorTest extends NbTestCase {
         assertPersistence("Always", TopComponent.PERSISTENCE_ALWAYS, cmv);
         assertNotNull("MultiViewComponent created", cmv);
         NbMarshalledObject mar = new NbMarshalledObject(cmv);
-        TopComponent mvc = (TopComponent) mar.get();
+        TopComponent mvc = mar.get(TopComponent.class);
         doCheck(mvc, ic);
     }
 

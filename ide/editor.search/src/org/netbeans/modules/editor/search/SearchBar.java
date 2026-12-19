@@ -438,7 +438,7 @@ public final class SearchBar extends JPanel implements PropertyChangeListener {
 
     private static void usageLogging() {
         Logger logger = Logger.getLogger("org.netbeans.ui.metrics.editor"); // NOI18N
-        LogRecord rec = new LogRecord(Level.INFO, "USG_SEARCH_TYPE"); // NOI18N
+        LogRecord rec = new LogRecord(Level.FINE, "USG_SEARCH_TYPE"); // NOI18N
         Preferences prefs = MimeLookup.getLookup(MimePath.EMPTY).lookup(Preferences.class);
         rec.setParameters(new Object[] {prefs.get(SimpleValueNames.EDITOR_SEARCH_TYPE, "default")}); // NOI18N
         rec.setLoggerName(logger.getName());

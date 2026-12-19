@@ -364,7 +364,7 @@ public class ConnectPanel extends JPanel implements ActionListener, HelpCtx.Prov
     }
     
     private static void log(Connector c, Map<String, Argument> args) {
-        LogRecord record = new LogRecord(Level.INFO, "USG_DEBUG_ATTACH_JPDA");
+        LogRecord record = new LogRecord(Level.FINE, "USG_DEBUG_ATTACH_JPDA");
         record.setResourceBundle(NbBundle.getBundle(ConnectPanel.class));
         record.setResourceBundleName(ConnectPanel.class.getPackage().getName() + ".Bundle"); // NOI18N
         record.setLoggerName(USG_LOGGER.getName());

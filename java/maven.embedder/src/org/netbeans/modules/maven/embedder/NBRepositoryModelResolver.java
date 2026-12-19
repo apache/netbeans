@@ -25,6 +25,7 @@ import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.resolver.ArtifactNotFoundException;
 import org.apache.maven.artifact.resolver.ArtifactResolutionException;
+import org.apache.maven.bridge.MavenRepositorySystem;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Parent;
 import org.apache.maven.model.Repository;
@@ -33,7 +34,6 @@ import org.apache.maven.model.building.ModelSource;
 import org.apache.maven.model.resolution.InvalidRepositoryException;
 import org.apache.maven.model.resolution.ModelResolver;
 import org.apache.maven.model.resolution.UnresolvableModelException;
-import org.apache.maven.repository.RepositorySystem;
 
 /**
  *
@@ -68,7 +68,7 @@ class NBRepositoryModelResolver
     @Override
     public ModelSource resolveModel(String groupId, String artifactId, String version)
             throws UnresolvableModelException {
-        Artifact artifactParent = embedder.lookupComponent(RepositorySystem.class).createProjectArtifact(groupId, artifactId, version);
+        Artifact artifactParent = embedder.lookupComponent(MavenRepositorySystem.class).createProjectArtifact(groupId, artifactId, version);
         try {
             embedder.resolveArtifact(artifactParent, remoteRepositories, embedder.getLocalRepository());
         } catch (ArtifactResolutionException | ArtifactNotFoundException ex) {
@@ -85,9 +85,9 @@ class NBRepositoryModelResolver
 
     @Override
     public void addRepository(Repository repository, boolean replace) throws InvalidRepositoryException {
-        RepositorySystem repositorySystem = embedder.lookupComponent(RepositorySystem.class);
+        MavenRepositorySystem repositorySystem = embedder.lookupComponent(MavenRepositorySystem.class);
         try {
-            ArtifactRepository repo = repositorySystem.buildArtifactRepository(repository);
+            ArtifactRepository repo = repositorySystem.buildArtifactRepositoryFromRepo(repository);
             if(replace) { 
                 remoteRepositories.remove(repo);
             }

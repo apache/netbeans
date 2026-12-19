@@ -88,6 +88,22 @@ public final class UiUtils {
         super();
     }
 
+    /**
+     * Returns the text to show to the user for a failure. Falls back to the
+     * exception type when the exception has no message, so that the error
+     * dialog is never empty.
+     *
+     * @param ex the failure
+     * @return the message to show, never {@code null} or blank
+     */
+    public static String getErrorMessage(Throwable ex) {
+        String msg = ex.getLocalizedMessage();
+        if (msg == null || msg.isBlank()) {
+            return ex.toString();
+        }
+        return msg;
+    }
+
     public static String getValue(JComboBox<String> combo) {
         if (combo.isEditable()) {
             return getValue((String) combo.getEditor().getItem());

@@ -524,6 +524,8 @@ public class DockerAction {
             }
             is = HttpUtils.getResponseStream(is, response, true);
 
+            // the endpoint is transferred to the stream result,
+            // which closes it when the stream is closed; do not close on success
             if (info.isTty()) {
                 return new ActionStreamResult(new DirectStreamResult(s, ch, is));
             } else {
@@ -851,17 +853,14 @@ public class DockerAction {
                     }
                     return null;
                 } catch (MalformedURLException e) {
-                    closeEndpoint(s);
                     throw new DockerException(e);
                 } catch (IOException e) {
-                    closeEndpoint(s);
                     if (!handler.isCancelled()) {
                         throw new DockerException(e);
                     }
                     return null;
-                } catch (DockerException e) {
+                } finally {
                     closeEndpoint(s);
-                    throw e;
                 }
             }
         };
@@ -922,6 +921,8 @@ public class DockerAction {
             } else {
                 fetcher = new Demuxer(is);
             }
+            // the endpoint is transferred to the stream result,
+            // which closes it when the stream is closed; do not close on success
             return new ActionChunkedResult(s, fetcher, HttpUtils.getCharset(response));
         } catch (MalformedURLException e) {
             closeEndpoint(s);
@@ -965,15 +966,23 @@ public class DockerAction {
             // we send a second request to the stream later
             InputStream nis = HttpUtils.getResponseStream(is, response, false);
 
+            String body = HttpUtils.readContent(nis, response);
+            if (body == null) {
+                throw new DockerException("Container create response has no body"); // NOI18N
+            }
+
             JSONObject value;
             try {
                 JSONParser parser = new JSONParser();
-                value = (JSONObject) parser.parse(HttpUtils.readContent(nis, response));
+                value = (JSONObject) parser.parse(body);
             } catch (ParseException ex) {
                 throw new DockerException(ex);
             }
 
             String id = (String) value.get("Id");
+            if (id == null) {
+                throw new DockerException("Container create response has no Id"); // NOI18N
+            }
             DockerContainer container = new DockerContainer(
                     instance,
                     id,
@@ -982,28 +991,34 @@ public class DockerAction {
                     DockerContainer.Status.STOPPED);
             ActionStreamResult r = attach(container, true, true);
 
-            os.write(("POST /containers/" + id + "/start HTTP/1.1\r\n").getBytes(ISO_8859_1));
-            HttpUtils.configureHeaders(os, defaultHeaders, getHostHeader());
-            os.write("\r\n".getBytes(ISO_8859_1));
-            os.flush();
+            try {
+                os.write(("POST /containers/" + id + "/start HTTP/1.1\r\n").getBytes(ISO_8859_1));
+                HttpUtils.configureHeaders(os, defaultHeaders, getHostHeader());
+                os.write("\r\n".getBytes(ISO_8859_1));
+                os.flush();
 
-            response = HttpUtils.readResponse(is);
-            if (response.getCode() != HttpURLConnection.HTTP_NO_CONTENT) {
-                String error = HttpUtils.readContent(is, response);
-                throw codeToException(response.getCode(),
-                        error != null ? error : response.getMessage());
+                response = HttpUtils.readResponse(is);
+                if (response.getCode() != HttpURLConnection.HTTP_NO_CONTENT) {
+                    String error = HttpUtils.readContent(is, response);
+                    throw codeToException(response.getCode(),
+                            error != null ? error : response.getMessage());
+                }
+
+                return Pair.of(container, r);
+            } catch (Exception e) {
+                try {
+                    r.close();
+                } catch (IOException closeEx) {
+                    e.addSuppressed(closeEx);
+                }
+                throw e;
             }
-
-            return Pair.of(container, r);
-        } catch (MalformedURLException e) {
-            closeEndpoint(s);
-            throw new DockerException(e);
         } catch (IOException e) {
-            closeEndpoint(s);
             throw new DockerException(e);
-        } catch (DockerException e) {
+        } finally {
+            // the returned stream result owns the attach endpoint;
+            // this one is used only for create/start
             closeEndpoint(s);
-            throw e;
         }
     }
 

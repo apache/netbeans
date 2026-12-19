@@ -18,6 +18,8 @@
  */
 package org.netbeans.modules.project.dependency.reload;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -563,7 +565,16 @@ public class ProjectReloadInternal {
         } finally {
             if (oldS != null && ref.toDetach != null) {
                 // assume ref must not be null
-                ref.toDetach.checkFileTimestamps();
+                try {
+                    ref.toDetach.checkFileTimestamps();
+                } catch (RuntimeException ex) {
+                    // a watched file may have been concurrently deleted or replaced; the check
+                    // must neither fail the caller nor break the operation lock accounting,
+                    // otherwise the increment from lockOperation() would be orphaned and the
+                    // project would appear permanently locked. The modification will be
+                    // detected by the next operation.
+                    LOG.log(Level.WARNING, "File timestamp check for {0} failed, the change will be detected by the next operation", ex);
+                }
             }
             endOperation(p, null, null);
         }
@@ -778,24 +789,48 @@ public class ProjectReloadInternal {
         }
         r.run();
     }
-    
+
+    /**
+     * tests only
+     */
     public void assertNoOperations() {
         synchronized (this) {
             Map<Project, ProjectOperations> ops = new HashMap<>(this.pendingOperations);
             ops.values().removeAll(this.terminatingOperations);
-            if (!ops.isEmpty()) {
-                System.err.println("Pending operations detected");
-                for (Map.Entry<Project, ProjectOperations> en : ops.entrySet()) {
-                    ProjectOperations op = en.getValue();
-                    System.err.println(en.getKey() + ": usage " + op.usage + ", pendingReloads: " + op.pendingReloads.size() + ", actions: " + op.postponedActions.size());
-                    for (Reloader r : op.pendingReloads) {
-                        r.getOriginTrace().printStackTrace();
-                    }
+            if (ops.isEmpty() && this.loaderProcessors.size() == PROJECT_RELOAD_CONCURRENCY) {
+                return;
+            }
+            StringBuilder dump = new StringBuilder("Pending operations detected:");
+            for (Map.Entry<Project, ProjectOperations> en : ops.entrySet()) {
+                ProjectOperations op = en.getValue();
+                dump.append('\n').append(en.getKey())
+                        .append(": usage ").append(op.usage)
+                        .append(", pendingReloads: ").append(op.pendingReloads.size())
+                        .append(", actions: ").append(op.postponedActions.size());
+                for (Reloader r : op.pendingReloads) {
+                    StringWriter sw = new StringWriter();
+                    r.getOriginTrace().printStackTrace(new PrintWriter(sw));
+                    dump.append('\n').append(sw);
                 }
             }
-            if (!ops.isEmpty() || this.loaderProcessors.size() != PROJECT_RELOAD_CONCURRENCY) {
-                throw new IllegalStateException();
+            if (this.loaderProcessors.size() != PROJECT_RELOAD_CONCURRENCY) {
+                dump.append("\nUnavailable loader processors: ").append(PROJECT_RELOAD_CONCURRENCY - this.loaderProcessors.size());
             }
+            System.err.println(dump);
+            // Remove the leaked entries that would never be released on their own: they belong to
+            // closed projects, which will run no more operations, so keeping them would fail all
+            // the subsequent tests sharing this instance. Entries with an in-flight reload are
+            // kept - their completion will release them.
+            // NOTE: this can help to find the failing test case, but it also influences test env -> commented out
+            /*
+            for (Map.Entry<Project, ProjectOperations> en : new ArrayList<>(pendingOperations.entrySet())) {
+                if (en.getValue().pendingReloads.isEmpty()) {
+                    terminatingOperations.remove(en.getValue());
+                    pendingOperations.remove(en.getKey());
+                }
+            }
+            */
+            throw new IllegalStateException(dump.toString());
         }
     }
     
@@ -877,33 +912,38 @@ public class ProjectReloadInternal {
         LOG.log(Level.FINE, "ACTION: {0}: processing postponed actions", p);
         
         // note: this will eventually queue the cleanup again, if the project enter locked operation in the meantime.
-        releases.forEach(this::notityReleased);
-       
-        if (futureCompleter != null) {
-            futureCompleter.run();
-        }
+        try {
+            releases.forEach(this::notityReleased);
+            
+            if (futureCompleter != null) {
+                futureCompleter.run();
+            }
 
-        postponedActions.forEach(Runnable::run);
-        
-        releases = null;
-        postponedActions = null;
+            postponedActions.forEach(Runnable::run);
+        } finally {
+            releases = null;
+            postponedActions = null;
 
-        synchronized (this) {
-            terminatingOperations.remove(op);
-            if (nextReloader == null) {
-                nextReloader = op.nextReloader();
-                // if a reload magically appeared, do NOT decrement the usage, as we didn't go through the usage++ in nextReloader != null above.
+            // the accounting must be updated even if the actions above throw, otherwise the
+            // temporary increment would be orphaned and the project would appear permanently
+            // locked.
+            synchronized (this) {
+                terminatingOperations.remove(op);
                 if (nextReloader == null) {
-                    if (--op.usage == 0) {
-                        // finally remove, but still must process leftovers again
-                        pendingOperations.remove(p);
-                        releases = op.releases;
-                        postponedActions = op.postponedActions;
+                    nextReloader = op.nextReloader();
+                    // if a reload magically appeared, do NOT decrement the usage, as we didn't go through the usage++ in nextReloader != null above.
+                    if (nextReloader == null) {
+                        if (--op.usage == 0) {
+                            // finally remove, but still must process leftovers again
+                            pendingOperations.remove(p);
+                            releases = op.releases;
+                            postponedActions = op.postponedActions;
+                        }
                     }
+                } else {
+                    // decrement the temporary inc
+                    op.usage--;
                 }
-            } else {
-                // decrement the temporary inc
-                op.usage--;
             }
         }
         if (releases != null) {

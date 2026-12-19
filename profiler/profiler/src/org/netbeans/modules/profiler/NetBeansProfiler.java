@@ -1434,17 +1434,13 @@ public abstract class NetBeansProfiler extends Profiler {
 
         if (state == CommonConstants.AGENT_STATE_READY_DIRECT) {
             Socket clientSocket = null;
-            ObjectOutputStream socketOut = null;
-            ObjectInputStream socketIn = null;
-
+            WireIO wio = null;
             try {
                 clientSocket = new Socket(host, port);
                 clientSocket.setSoTimeout(100);
                 clientSocket.setTcpNoDelay(true); // Necessary at least on Solaris to avoid delays in e.g. readInt() etc.
-                socketOut = new ObjectOutputStream(clientSocket.getOutputStream());
-                socketIn = new ObjectInputStream(clientSocket.getInputStream());
 
-                WireIO wio = new WireIO(socketOut, socketIn);
+                wio = WireIO.create(clientSocket.getOutputStream(), clientSocket.getInputStream());
                 wio.sendSimpleCommand(Command.TERMINATE_TARGET_JVM);
 
                 Object o = wio.receiveCommandOrResponse();
@@ -1458,14 +1454,9 @@ public abstract class NetBeansProfiler extends Profiler {
                 return false;
             } finally {
                 try {
-                    if (socketIn != null) {
-                        socketIn.close();
+                    if (wio != null) {
+                        wio.close();
                     }
-
-                    if (socketOut != null) {
-                        socketOut.close();
-                    }
-
                     if (clientSocket != null) {
                         clientSocket.close();
                     }
@@ -1840,17 +1831,13 @@ public abstract class NetBeansProfiler extends Profiler {
         if (port == -1) return false; // invalid port
         
         Socket clientSocket = null;
-        ObjectOutputStream socketOut = null;
-        ObjectInputStream socketIn = null;
-
+        WireIO wio = null;
         try {
             clientSocket = new Socket(host, port);
             clientSocket.setSoTimeout(100);
             clientSocket.setTcpNoDelay(true); // Necessary at least on Solaris to avoid delays in e.g. readInt() etc.
-            socketOut = new ObjectOutputStream(clientSocket.getOutputStream());
-            socketIn = new ObjectInputStream(clientSocket.getInputStream());
 
-            WireIO wio = new WireIO(socketOut, socketIn);
+            wio = WireIO.create(clientSocket.getOutputStream(), clientSocket.getInputStream());
             wio.sendSimpleCommand(Command.TERMINATE_TARGET_JVM);
 
             try {
@@ -1869,14 +1856,9 @@ public abstract class NetBeansProfiler extends Profiler {
             return true;
         } finally {
             try {
-                if (socketIn != null) {
-                    socketIn.close();
+                if (wio != null) {
+                    wio.close();
                 }
-
-                if (socketOut != null) {
-                    socketOut.close();
-                }
-
                 if (clientSocket != null) {
                     clientSocket.close();
                 }

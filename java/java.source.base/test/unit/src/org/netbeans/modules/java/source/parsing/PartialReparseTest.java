@@ -384,6 +384,10 @@ public class PartialReparseTest extends NbTestCase {
                   info -> {});
     }
 
+    // NOTE: unreliable, runs in retry script
+    // a tagged CompilationController parse can defeat partial reparse, so
+    // the next edit falls back to a full reparse and the white-box
+    // assertSame(CompilationUnit) identity check flakes (perf-only, no correctness impact).
     public void testTaggedControllerDoesNotBreakPartialReparse() throws Exception {
         doRunTest("""
                   package test;

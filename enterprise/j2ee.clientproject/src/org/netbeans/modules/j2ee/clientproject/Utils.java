@@ -37,6 +37,7 @@ import org.netbeans.modules.j2ee.clientproject.ui.customizer.MainClassChooser;
 import org.openide.WizardDescriptor;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
+
 import org.openide.util.NbBundle;
 import org.openide.util.Parameters;
 
@@ -84,7 +85,7 @@ public class Utils {
         Parameters.notNull("message", message);
         Parameters.notNull("bundle", bundle);
 
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setLoggerName(UI_LOGGER.getName());
         logRecord.setResourceBundle(bundle);
         if (params != null) {
@@ -103,7 +104,7 @@ public class Utils {
     public static void logUsage(Class srcClass, String message, Object[] params) {
         Parameters.notNull("message", message);
 
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setLoggerName(USG_LOGGER.getName());
         logRecord.setResourceBundle(NbBundle.getBundle(srcClass));
         logRecord.setResourceBundleName(srcClass.getPackage().getName() + ".Bundle"); // NOI18N
@@ -174,7 +175,7 @@ public class Utils {
             return pm.getDefaultPlatform();
         }
         else {
-            JavaPlatform[] installedPlatforms = pm.getPlatforms(null, new Specification ("j2se",null));   //NOI18N
+            JavaPlatform[] installedPlatforms = pm.getPlatforms(null, new Specification("j2se"));   //NOI18N
             for (int i=0; i<installedPlatforms.length; i++) {
                 String antName = installedPlatforms[i].getProperties().get("platform.ant.name");        //NOI18N
                 if (antName != null && antName.equals(activePlatformId)) {

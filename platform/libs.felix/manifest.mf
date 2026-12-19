@@ -11,5 +11,6 @@ Covered-Packages: META-INF,/MANIFEST.MF,org.netbeans.libs.felix,
  org.apache.felix.framework.ext,org.apache.felix.framework.resolver,
  org.apache.felix.resolver,org.apache.felix.resolver.reason,org.apache.felix.resolver.util,
  org.apache.felix.framework.util,org.apache.felix.framework.util.manifestparser,
- org.apache.felix.main,org.apache.felix.framework.wiring
+ org.apache.felix.main,org.apache.felix.framework.wiring,
+ org.apache.felix.framework.plurl,org.apache.felix.framework.plurl.impl
  

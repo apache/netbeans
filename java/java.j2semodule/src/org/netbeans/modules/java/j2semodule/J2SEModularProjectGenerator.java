@@ -310,7 +310,7 @@ public class J2SEModularProjectGenerator {
     static void logUsage(@NonNull Action action) {
         assert action != null;
         Logger logger = Logger.getLogger(J2SEModularProjectGenerator.METRICS_LOGGER);
-        LogRecord logRecord = new LogRecord(Level.INFO, action.getGenericLogMessage());
+        LogRecord logRecord = new LogRecord(Level.FINE, action.getGenericLogMessage());
         logRecord.setLoggerName(logger.getName());
         logRecord.setParameters(new Object[]{
             J2SEModularProject.TYPE
@@ -318,7 +318,7 @@ public class J2SEModularProjectGenerator {
         logger.log(logRecord);
         
         logger = Logger.getLogger(J2SEModularProjectGenerator.J2SE_MODULAR_METRICS_LOGGER);
-        logRecord = new LogRecord(Level.INFO, action.getSpecificLogMessage());
+        logRecord = new LogRecord(Level.FINE, action.getSpecificLogMessage());
         logRecord.setLoggerName(logger.getName());
         logger.log(logRecord);
     }

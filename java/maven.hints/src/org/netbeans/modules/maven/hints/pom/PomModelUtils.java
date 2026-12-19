@@ -49,6 +49,7 @@ import org.apache.maven.project.ProjectBuilder;
 import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
 import org.apache.maven.project.ProjectBuildingResult;
+import org.eclipse.aether.RepositorySystemSession.CloseableSession;
 import org.netbeans.api.annotations.common.NonNull;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectManager;
@@ -228,10 +229,11 @@ public final class PomModelUtils {
         req.setLocalRepository(embedder.getLocalRepository());
         List<ArtifactRepository> remoteRepos = RepositoryPreferences.getInstance().remoteRepositories(embedder);
         req.setRemoteRepositories(remoteRepos);
-        req.setRepositorySession(((DefaultMaven) embedder.lookupComponent(Maven.class)).newRepositorySession(meReq));
-        List<ModelProblem> problems;
         long t = System.currentTimeMillis();
-        try {
+        List<ModelProblem> problems;
+        DefaultMaven maven = (DefaultMaven) embedder.lookupComponent(Maven.class);
+        try (CloseableSession session = (CloseableSession) maven.newRepositorySession(meReq)) {
+            req.setRepositorySession(session);
             problems = embedder.lookupComponent(ProjectBuilder.class).build(new M2S(pom, doc), req).getProblems();
         } catch (ProjectBuildingException x) {
             problems = new ArrayList<>();
@@ -243,8 +245,8 @@ public final class PomModelUtils {
             } else {
                 // another code point throwing ProjectBuildingException doesn't contain results..
                 Throwable cause = x.getCause();
-                if (cause instanceof ModelBuildingException) {
-                    problems.addAll(((ModelBuildingException) cause).getProblems());
+                if (cause instanceof ModelBuildingException modelBuildingException) {
+                    problems.addAll(modelBuildingException.getProblems());
                 }
             }
         }

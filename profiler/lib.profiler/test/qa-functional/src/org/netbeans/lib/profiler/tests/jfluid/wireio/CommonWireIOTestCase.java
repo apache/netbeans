@@ -94,9 +94,7 @@ public class CommonWireIOTestCase extends CommonProfilerTestCase {
         try {
             clientSocket.setTcpNoDelay(true); // Necessary at least on Solaris to avoid delays in e.g. readInt() etc.
 
-            ObjectInputStream socketIn = new ObjectInputStream(clientSocket.getInputStream());
-            ObjectOutputStream socketOut = new ObjectOutputStream(clientSocket.getOutputStream());
-            WireIO wireIO = new WireIO(socketOut, socketIn);
+            WireIO wireIO = WireIO.create(clientSocket.getOutputStream(), clientSocket.getInputStream());
 
             return wireIO;
         } catch (IOException ex) {
@@ -111,9 +109,7 @@ public class CommonWireIOTestCase extends CommonProfilerTestCase {
             clientSocket.setSoTimeout(0);
             clientSocket.setTcpNoDelay(true); // Necessary at least on Solaris to avoid delays in e.g. readInt() etc.
 
-            ObjectOutputStream socketOut = new ObjectOutputStream(clientSocket.getOutputStream());
-            ObjectInputStream socketIn = new ObjectInputStream(clientSocket.getInputStream());
-            WireIO wireIO = new WireIO(socketOut, socketIn);
+            WireIO wireIO = WireIO.create(clientSocket.getOutputStream(), clientSocket.getInputStream());
 
             return wireIO;
         } catch (IOException ex) {

@@ -24,8 +24,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.prefs.Preferences;
+
 import javax.swing.JComponent;
 import javax.swing.text.Document;
+
 import org.apache.maven.artifact.versioning.ComparableVersion;
 import org.netbeans.api.project.Project;
 import org.netbeans.modules.editor.NbEditorUtilities;
@@ -56,6 +58,7 @@ import org.netbeans.spi.editor.hints.Severity;
 import org.openide.util.NbBundle;
 
 import static org.netbeans.modules.maven.hints.pom.Bundle.*;
+import org.netbeans.modules.maven.model.pom.DependencyContainer;
 
 /**
  * Marks the artifact if there is a newer version available and provides a fix
@@ -64,7 +67,7 @@ import static org.netbeans.modules.maven.hints.pom.Bundle.*;
  */
 @NbBundle.Messages({
     "TIT_UpdateDependencyHint=Mark artifact upgrade opportunities.",
-    "DESC_UpdateDependencyHint=Marks the artifact if there is a new version available and provides a version upgrde fix."
+    "DESC_UpdateDependencyHint=Marks the artifact if there is a new version available and provides a version upgrade fix."
                             + "<p>Upgrades of major versions can be optionally omitted.</p>",
     "HINT_UpdateDependencyHint=New version available: ",
     "FIX_UpdateDependencyHint=upgrade to: "})
@@ -150,6 +153,11 @@ public class UpdateDependencyHint implements POMErrorFixProvider {
                     && comp instanceof Plugin plugin && plugin.getConfiguration() != null
                     && PomModelUtils.getFirstChild(plugin.getConfiguration(), "annotationProcessorPaths") instanceof POMExtensibilityElement procs) {
                 addHintsTo(procs.getExtensibilityElements(), hints);
+            }
+
+            // dependency containers (eg. plugins)
+            if (comp instanceof DependencyContainer container) {
+                addHintsToDependencies(container.getDependencies(), null, hints);
             }
 
             if (artifactId != null && groupId != null && version != null) {

@@ -258,7 +258,7 @@ public final class PhpProjectUtils {
     public static void logUsage(Class<?> srcClass, String message, List<? extends Object> params) {
         assert message != null;
 
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setLoggerName(USG_LOGGER.getName());
         logRecord.setResourceBundle(NbBundle.getBundle(srcClass));
         logRecord.setResourceBundleName(srcClass.getPackage().getName() + ".Bundle"); // NOI18N

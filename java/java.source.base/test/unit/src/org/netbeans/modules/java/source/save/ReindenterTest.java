@@ -81,22 +81,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedClassBody() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T|{\n}\n",
                     "package t;\npublic class T\n  {\n}\n");
         } finally {
             preferences.remove("classDeclBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedClassBody() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T\n|{\n}\n",
                     "package t;\npublic class T\n  {\n}\n");
         } finally {
             preferences.remove("classDeclBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -123,22 +127,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeEmptyHalfIndentedClassEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T\n  {|}\n",
                     "package t;\npublic class T\n  {\n  }\n");
         } finally {
             preferences.remove("classDeclBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeEmptyHalfIndentedClassEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T\n  {\n|    }\n",
                     "package t;\npublic class T\n  {\n  }\n");
         } finally {
             preferences.remove("classDeclBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -305,22 +313,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedMethodBody() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op()| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op()\n      {\n    }\n}\n");
         } finally {
             preferences.remove("methodDeclBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedMethodBody() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op()\n|{\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op()\n      {\n    }\n}\n");
         } finally {
             preferences.remove("methodDeclBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -367,22 +379,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationInsideEmptyHalfIndentedMethodBody() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op()\n      {|\n      }\n}\n",
                     "package t;\npublic class T {\n    public void op()\n      {\n        \n      }\n}\n");
         } finally {
             preferences.remove("methodDeclBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationInsideEmptyHalfIndentedMethodBody() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op()\n      {\n|\n      }\n}\n",
                     "package t;\npublic class T {\n    public void op()\n      {\n        \n      }\n}\n");
         } finally {
             preferences.remove("methodDeclBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -419,22 +435,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeEmptyHalfIndentedMethodBodyEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op()\n      {|}\n}\n",
                     "package t;\npublic class T {\n    public void op()\n      {\n      }\n}\n");
         } finally {
             preferences.remove("methodDeclBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeEmptyHalfIndentedMethodBodyEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("methodDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op()\n      {\n|        }\n}\n",
                     "package t;\npublic class T {\n    public void op()\n      {\n      }\n}\n");
         } finally {
             preferences.remove("methodDeclBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -461,22 +481,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedStaticBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    static| {\n    }\n}\n",
                     "package t;\npublic class T {\n    static\n      {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedStaticBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    static\n|{\n    }\n}\n",
                     "package t;\npublic class T {\n    static\n      {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -493,22 +517,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationInsideEmptyHalfIndentedStaticBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    static\n      {|\n      }\n}\n",
                     "package t;\npublic class T {\n    static\n      {\n        \n      }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationInsideEmptyHalfIndentedStaticBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    static\n      {\n|\n      }\n}\n",
                     "package t;\npublic class T {\n    static\n      {\n        \n      }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -525,22 +553,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationInsideEmptyHalfIndentedStaticBlockBeforeEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    static\n      {|}\n}\n",
                     "package t;\npublic class T {\n    static\n      {\n      }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationIndideEmptyHalfIndentedStaticBlockBeforeEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    static\n      {\n|}\n}\n",
                     "package t;\npublic class T {\n    static\n      {\n      }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -587,44 +619,52 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeEmptyHalfIndentedBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {|{\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeEmptyHalfIndentedBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n|{\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testNewLineIndentationBeforeEmptyHalfIndentedBlockEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n          {|}\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n          {\n          }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeEmptyHalfIndentedBlockEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n          {\n|            }\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n          {\n          }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -661,22 +701,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedDoWhileBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        do| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        do\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedDoWhileBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        do\n|            {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        do\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -763,22 +807,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedForBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        for (;;)| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        for (;;)\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedForBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        for (;;)\n|            {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        for (;;)\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -815,22 +863,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedForEachBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        for (String s : getStrings())| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        for (String s : getStrings())\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedForEachBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        for (String s : getStrings())\n|            {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        for (String s : getStrings())\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -867,22 +919,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedIfBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        if (true)| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        if (true)\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedIfBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        if (true)\n|            {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        if (true)\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -939,22 +995,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedElseBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        if (true) {\n        } else| {\n        }\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        if (true) {\n        } else\n          {\n        }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedElseBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        if (true) {\n        } else\n|            {\n        }\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        if (true) {\n        } else\n          {\n        }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -991,22 +1051,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedSynchronizedBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        synchronized (check())| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        synchronized (check())\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedSynchronizedBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        synchronized (check())\n|            {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        synchronized (check())\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1053,22 +1117,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedTryBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        try| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        try\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedTryBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        try\n|            {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        try\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1105,22 +1173,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedCatchBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        try\n          {\n          }\n        catch (Exception e)| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        try\n          {\n          }\n        catch (Exception e)\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedCatchBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        try\n          {\n          }\n        catch (Exception e)\n|{\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        try\n          {\n          }\n        catch (Exception e)\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1157,22 +1229,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedFinallyBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        try\n          {\n          }\n        finally| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        try\n          {\n          }\n        finally\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedFinallyBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        try\n          {\n          }\n        finally\n|{\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        try\n          {\n          }\n        finally\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1209,22 +1285,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedWhileBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        while (true)| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        while (true)\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedWhileBlock() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        while (true)\n|            {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        while (true)\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1251,22 +1331,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationAfterHalfIndentedSwitchExpr() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        switch(get())|{\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationAfterHalfIndentedSwitchExpr() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        switch(get())\n|            {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1353,22 +1437,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedSwitchEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n            case 1:\n                break;|}\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n            case 1:\n                break;\n          }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedSwitchEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n            case 1:\n                break;\n                |}\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n            case 1:\n                break;\n          }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1395,22 +1483,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedArrayInit() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        int[] arr =| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        int[] arr =\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedArrayInit() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        int[] arr =\n|                {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        int[] arr =\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1427,22 +1519,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedNewArrayInit() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        int[] arr = new int[]| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        int[] arr = new int[]\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedNewArrayInit() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        int[] arr = new int[]\n|                {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        int[] arr = new int[]\n          {\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1499,22 +1595,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeEmptyHalfIndentedArrayInitEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        int[] arr =\n          {|}\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        int[] arr =\n          {\n          }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeEmptyHalfIndentedArrayInitEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        int[] arr =\n          {\n|            }\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        int[] arr =\n          {\n          }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1531,22 +1631,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedNewClassTreeBody() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        Runnable r = new Runnable()| {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        Runnable r = new Runnable()\n          {\n    }\n}\n");
         } finally {
             preferences.remove("classDeclBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedNewClassTreeBody() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        Runnable r = new Runnable()\n|                {\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        Runnable r = new Runnable()\n          {\n    }\n}\n");
         } finally {
             preferences.remove("classDeclBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -1563,44 +1667,52 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationAtMultilineCommentStart() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    /*|\n    public void op() {\n    }\n}\n",
                     "package t;\npublic class T {\n    /*\n     * \n    public void op() {\n    }\n}\n");
         } finally {
             preferences.remove("enableBlockCommentFormatting");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationAtMultilineCommentStart() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    /*\n|\n    public void op() {\n    }\n}\n",
                     "package t;\npublic class T {\n    /*\n     * \n    public void op() {\n    }\n}\n");
         } finally {
             preferences.remove("enableBlockCommentFormatting");
+            preferences.flush();
         }
     }
 
     public void testNewLineIndentationInsideMultilineComment() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    /*|\n     */\n    public void op() {\n    }\n}\n",
                     "package t;\npublic class T {\n    /*\n     * \n     */\n    public void op() {\n    }\n}\n");
         } finally {
             preferences.remove("enableBlockCommentFormatting");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationInsideMultilineComment() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    /*\n|\n     */\n    public void op() {\n    }\n}\n",
                     "package t;\npublic class T {\n    /*\n     * \n     */\n    public void op() {\n    }\n}\n");
         } finally {
             preferences.remove("enableBlockCommentFormatting");
+            preferences.flush();
         }
     }
 
@@ -1609,6 +1721,7 @@ public class ReindenterTest extends NbTestCase {
         preferences.putBoolean("expand-tabs", false);
         preferences.putInt("tab-size", 4);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n\t/*|\n\tpublic void op() {\n\t}\n}\n",
                     "package t;\npublic class T {\n\t/*\n\t * \n\tpublic void op() {\n\t}\n}\n");
@@ -1616,6 +1729,7 @@ public class ReindenterTest extends NbTestCase {
             preferences.remove("enableBlockCommentFormatting");
             preferences.remove("tab-size");
             preferences.remove("expand-tabs");
+            preferences.flush();
         }
     }
 
@@ -1624,6 +1738,7 @@ public class ReindenterTest extends NbTestCase {
         preferences.putBoolean("expand-tabs", false);
         preferences.putInt("tab-size", 4);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n\t/*\n|\n\tpublic void op() {\n\t}\n}\n",
                     "package t;\npublic class T {\n\t/*\n\t * \n\tpublic void op() {\n\t}\n}\n");
@@ -1631,6 +1746,7 @@ public class ReindenterTest extends NbTestCase {
             preferences.remove("enableBlockCommentFormatting");
             preferences.remove("tab-size");
             preferences.remove("expand-tabs");
+            preferences.flush();
         }
     }
 
@@ -1639,6 +1755,7 @@ public class ReindenterTest extends NbTestCase {
         preferences.putBoolean("expand-tabs", false);
         preferences.putInt("tab-size", 4);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n\t/*|\n\t */\n\tpublic void op() {\n\t}\n}\n",
                     "package t;\npublic class T {\n\t/*\n\t * \n\t */\n\tpublic void op() {\n\t}\n}\n");
@@ -1646,6 +1763,7 @@ public class ReindenterTest extends NbTestCase {
             preferences.remove("enableBlockCommentFormatting");
             preferences.remove("tab-size");
             preferences.remove("expand-tabs");
+            preferences.flush();
         }
     }
 
@@ -1654,6 +1772,7 @@ public class ReindenterTest extends NbTestCase {
         preferences.putBoolean("expand-tabs", false);
         preferences.putInt("tab-size", 4);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n\t/*\n|\n\t */\n\tpublic void op() {\n\t}\n}\n",
                     "package t;\npublic class T {\n\t/*\n\t * \n\t */\n\tpublic void op() {\n\t}\n}\n");
@@ -1661,50 +1780,59 @@ public class ReindenterTest extends NbTestCase {
             preferences.remove("enableBlockCommentFormatting");
             preferences.remove("tab-size");
             preferences.remove("expand-tabs");
+            preferences.flush();
         }
     }
 
     public void testNewLineIndentationAtWrongIndentedMultilineCommentStart() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n   /*|\n    public void op() {\n    }\n}\n",
                     "package t;\npublic class T {\n   /*\n    * \n    public void op() {\n    }\n}\n");
         } finally {
             preferences.remove("enableBlockCommentFormatting");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationAtWrongIndentedMultilineCommentStart() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n   /*\n|\n    public void op() {\n    }\n}\n",
                     "package t;\npublic class T {\n   /*\n    * \n    public void op() {\n    }\n}\n");
         } finally {
             preferences.remove("enableBlockCommentFormatting");
+            preferences.flush();
         }
     }
 
     public void testNewLineIndentationInsideWrongIndentedMultilineComment() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n   /*\n    *|\n    */\n    public void op() {\n    }\n}\n",
                     "package t;\npublic class T {\n   /*\n    *\n    * \n    */\n    public void op() {\n    }\n}\n");
         } finally {
             preferences.remove("enableBlockCommentFormatting");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationInsideWrongIndentedMultilineComment() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("enableBlockCommentFormatting", true);
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n   /*\n    *\n|\n    */\n    public void op() {\n    }\n}\n",
                     "package t;\npublic class T {\n   /*\n    *\n    * \n    */\n    public void op() {\n    }\n}\n");
         } finally {
             preferences.remove("enableBlockCommentFormatting");
+            preferences.flush();
         }
     }
 
@@ -1751,44 +1879,52 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeAbsolutLabeledStatement() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("absoluteLabelIndent", true);
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {|mylabel:\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\nmylabel:\n    }\n}\n");
         } finally {
             preferences.remove("absoluteLabelIndent");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeAbsolutLabeledStatement() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("absoluteLabelIndent", true);
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n|        mylabel:\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\nmylabel:\n    }\n}\n");
         } finally {
             preferences.remove("absoluteLabelIndent");
+            preferences.flush();
         }
     }
 
     public void testNewLineIndentationInsideAbsolutLabeledStatement() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("absoluteLabelIndent", true);
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\nmylabel:|\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\nmylabel:\n        \n    }\n}\n");
         } finally {
             preferences.remove("absoluteLabelIndent");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationInsideAbsolutLabeledStatement() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.putBoolean("absoluteLabelIndent", true);
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\nmylabel:\n|\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\nmylabel:\n        \n    }\n}\n");
         } finally {
             preferences.remove("absoluteLabelIndent");
+            preferences.flush();
         }
     }
 
@@ -1870,22 +2006,26 @@ public class ReindenterTest extends NbTestCase {
     public void testNewLineIndentationBeforeHalfIndentedSwitchRuleEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performNewLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n            case 1->\n                break;|}\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n            case 1->\n                break;\n          }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
     public void testLineIndentationBeforeHalfIndentedSwitchRuleEnd() throws Exception {
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("otherBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n            case 1->\n                break;\n                |}\n    }\n}\n",
                     "package t;\npublic class T {\n    public void op() {\n        switch(get())\n          {\n            case 1->\n                break;\n          }\n    }\n}\n");
         } finally {
             preferences.remove("otherBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -2008,11 +2148,13 @@ public class ReindenterTest extends NbTestCase {
         }
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic record T()\n|{\n}\n",
                     "package t;\npublic record T()\n  {\n}\n");
         } finally {
             preferences.remove("classDeclBracePlacement");
+            preferences.flush();
         }
     }
 
@@ -2058,11 +2200,13 @@ public class ReindenterTest extends NbTestCase {
         }
         Preferences preferences = MimeLookup.getLookup(JavaTokenId.language().mimeType()).lookup(Preferences.class);
         preferences.put("classDeclBracePlacement", CodeStyle.BracePlacement.NEW_LINE_HALF_INDENTED.name());
+        preferences.flush();
         try {
             performLineIndentationTest("package t;\npublic record T()\n  {\n|    }\n",
                     "package t;\npublic record T()\n  {\n  }\n");
         } finally {
             preferences.remove("classDeclBracePlacement");
+            preferences.flush();
         }
     }
 

@@ -317,13 +317,13 @@ public class MasterDetailWizard implements WizardDescriptor.InstantiatingIterato
 
         if (delegateIterator == null) {
             Logger logger = Logger.getLogger("org.netbeans.ui.metrics.swingapp"); // NOI18N
-            LogRecord rec = new LogRecord(Level.INFO, "USG_PROJECT_CREATE_JDA"); // NOI18N
+            LogRecord rec = new LogRecord(Level.FINE, "USG_PROJECT_CREATE_JDA"); // NOI18N
             rec.setLoggerName(logger.getName());
             rec.setParameters(new Object[] {"JDA_APP_TYPE_CRUD"}); // NOI18N
             logger.log(rec);
         } else {
             Logger logger = Logger.getLogger("org.netbeans.ui.metrics.form.j2ee"); // NOI18N
-            LogRecord rec = new LogRecord(Level.INFO, "USG_FORM_CREATED"); // NOI18N
+            LogRecord rec = new LogRecord(Level.FINE, "USG_FORM_CREATED"); // NOI18N
             rec.setLoggerName(logger.getName());
             rec.setParameters(new Object[] {Templates.getTemplate(wizard).getName()});
             logger.log(rec);

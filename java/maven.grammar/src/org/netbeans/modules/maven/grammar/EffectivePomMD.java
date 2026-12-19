@@ -60,6 +60,7 @@ import org.apache.maven.project.ProjectBuilder;
 import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
 import org.apache.maven.project.ProjectBuildingResult;
+import org.eclipse.aether.RepositorySystemSession.CloseableSession;
 import org.netbeans.api.annotations.common.NullAllowed;
 import org.netbeans.api.editor.mimelookup.MimeLookup;
 import org.netbeans.api.project.Project;
@@ -432,12 +433,12 @@ public class EffectivePomMD implements MultiViewDescription, Serializable {
         req.setLocalRepository(embedder.getLocalRepository());
         List<ArtifactRepository> remoteRepos = RepositoryPreferences.getInstance().remoteRepositories(embedder);
         req.setRemoteRepositories(remoteRepos);
-        req.setRepositorySession(((DefaultMaven) embedder.lookupComponent(Maven.class)).newRepositorySession(meReq));
-        List<ModelProblem> problems;
-        try {
-            problems = embedder.lookupComponent(ProjectBuilder.class).build(pom, req).getProblems();
+        DefaultMaven maven = (DefaultMaven) embedder.lookupComponent(Maven.class);
+        try (CloseableSession session = (CloseableSession) maven.newRepositorySession(meReq)) {
+            req.setRepositorySession(session);
+            return embedder.lookupComponent(ProjectBuilder.class).build(pom, req).getProblems();
         } catch (ProjectBuildingException x) {
-            problems = new ArrayList<ModelProblem>();
+            List<ModelProblem> problems = new ArrayList<>();
             List<ProjectBuildingResult> results = x.getResults();
             if (results != null) { //one code point throwing ProjectBuildingException contains results,
                 for (ProjectBuildingResult result : results) {
@@ -446,11 +447,11 @@ public class EffectivePomMD implements MultiViewDescription, Serializable {
             } else {
                 // another code point throwing ProjectBuildingException doesn't contain results..
                 Throwable cause = x.getCause();
-                if (cause instanceof ModelBuildingException) {
-                    problems.addAll(((ModelBuildingException) cause).getProblems());
+                if (cause instanceof ModelBuildingException modelBuildingException) {
+                    problems.addAll(modelBuildingException.getProblems());
                 }
             }
+            return problems;
         }
-        return problems;
     }    
 }

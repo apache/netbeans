@@ -40,7 +40,11 @@ import org.openide.util.lookup.NamedServiceDefinition;
  *   }
  * }
  * </pre>
- * If the shutdown is approved, all runnables registered are acknowledged and
+ * Returning {@code false} prevents the shutdown. Any other result (including
+ * yielding an exception) is considered as an approal and the shutdown may
+ * proceed.
+ * <p>
+ * If the shutdown can go on, all runnables registered are acknowledged and
  * can perform the shutdown cleanup. The runnables are invoked in parallel. 
  * It is guaranteed their execution is finished before the shutdown sequence
  * is over:

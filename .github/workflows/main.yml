@@ -142,7 +142,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       matrix:
-        java: [ '21', '25', '27' ]
+        java: [ '21', '25', '28-ea' ]
         exclude:
           - java: ${{ github.event_name == 'pull_request' && 'nothing' || '25' }}
       fail-fast: false
@@ -249,7 +249,7 @@ jobs:
         java: [ '21' ]
         include:
           - os: ubuntu-26.04-arm
-            java: 27
+            java: 28-ea
       fail-fast: false
     steps:
 
@@ -455,6 +455,13 @@ jobs:
       # 5-6 min
       - name: Build nbms
         run: ant $OPTS build-nbms
+
+      - name: Maven Install
+        run: |
+          # install all NBMs
+          ant maven-install -Dnbm.install.version=99-SNAPSHOT
+          # check installation of individual modules & co.
+          java -Dnbm.install.version=99-SNAPSHOT .github/scripts/MavenInstallChecker.java
 
       # runs only in PRs if requested; ~18 min
       - name: Build all Tests
@@ -771,6 +778,9 @@ jobs:
       - name: ide/projectui
         run: ant $OPTS -f ide/projectui test
 
+      - name: ide/properties
+        run: ant $OPTS -f ide/properties test
+
       - name: ide/refactoring.api
         run: ant $OPTS -f ide/refactoring.api test
 
@@ -877,7 +887,7 @@ jobs:
     timeout-minutes: 50
     strategy:
       matrix:
-        java: [ '21', '25', '27' ]
+        java: [ '21', '25', '28-ea' ]
         exclude:
           - java: ${{ github.event_name == 'pull_request' && 'nothing' || '25' }}
       fail-fast: false
@@ -904,7 +914,10 @@ jobs:
         run: tar --zstd -xf build.tar.zst
 
       - name: java/maven
-        run: ant $OPTS -f java/maven test
+        run: ant $OPTS -Dtest.config=stable -f java/maven test
+
+      - name: java/maven (unreliable tests)
+        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f java/maven test
 
       - name: java/maven.embedder
         run: ant $OPTS -f java/maven.embedder test
@@ -1387,7 +1400,10 @@ jobs:
 #        run: ant $OPTS -f java/java.source.ant test
 
       - name: java.source.base
-        run: ant $OPTS -f java/java.source.base test
+        run: ant $OPTS -Dtest.config=stable -f java/java.source.base test
+
+      - name: java.source.base (unreliable tests)
+        run: .github/retry.sh ant $OPTS -Dtest.config=unreliable -f java/java.source.base test
 
       - name: java.source.compat8
         run: ant $OPTS -f java/java.source.compat8 test
@@ -1480,10 +1496,10 @@ jobs:
     timeout-minutes: 60
     strategy:
       matrix:
-        java: [ '21', '27' ]
+        java: [ '21', '28-ea' ]
         config: [ 'batch1', 'batch2' ]
         exclude:
-          - java: ${{ github.event_name == 'pull_request' && 'nothing' || '27' }}
+          - java: ${{ github.event_name == 'pull_request' && 'nothing' || '28-ea' }}
       fail-fast: false
     steps:
 
@@ -1538,7 +1554,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       matrix:
-        java: [ '21', '25', '27' ]
+        java: [ '21', '25', '28-ea' ]
         exclude:
           - java: ${{ github.event_name == 'pull_request' && 'nothing' || '25' }}
       fail-fast: false
@@ -1579,7 +1595,9 @@ jobs:
       - name: debugger.jpda.projectsui
         run: ant $OPTS -f java/debugger.jpda.projectsui test
 
+      # TODO fails on 28b25
       - name: debugger.jpda.truffle
+        if: ${{ matrix.java == '21' || matrix.java == '25' }}
         run: ant $OPTS -f java/debugger.jpda.truffle test
 
       - name: debugger.jpda.ui

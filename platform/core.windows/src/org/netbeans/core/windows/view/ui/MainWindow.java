@@ -807,7 +807,7 @@ public final class MainWindow {
         lafLogged = true;
         LookAndFeel laf = UIManager.getLookAndFeel();
         Logger logger = Logger.getLogger( "org.netbeans.ui.metrics.laf" );   // NOI18N
-        LogRecord rec = new LogRecord( Level.INFO, "USG_LOOK_AND_FEEL" ); //NOI18N
+        LogRecord rec = new LogRecord( Level.FINE, "USG_LOOK_AND_FEEL" ); //NOI18N
         String lafId = laf.getID();
         if( UIManager.getLookAndFeelDefaults().getBoolean( "nb.dark.theme" ) ) //NOI18N
         {

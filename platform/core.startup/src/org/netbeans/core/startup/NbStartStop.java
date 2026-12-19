@@ -103,8 +103,9 @@ final class NbStartStop implements LookupListener {
                     return false;
                 }
             } catch (Exception ex) {
-                Util.err.log(Level.FINE, c.getClass() + " thrown an exception", ex); // NOI18N
-                return false;
+                // A broken hook must not keep the system running: it is logged and
+                // skipped, as a failing ModuleInstall.closing() is in NbInstaller.
+                Util.err.log(Level.WARNING, c.getClass() + " thrown an exception, not treated as a refusal to close", ex); // NOI18N
             }
         }
         return true;

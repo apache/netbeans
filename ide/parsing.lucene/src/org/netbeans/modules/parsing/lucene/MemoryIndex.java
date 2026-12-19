@@ -34,7 +34,7 @@ import org.apache.lucene.index.LeafReaderContext;
 import org.apache.lucene.index.PostingsEnum;
 import org.apache.lucene.index.Terms;
 import org.apache.lucene.index.TermsEnum;
-import org.apache.lucene.search.Collector;
+import org.apache.lucene.search.CollectorManager;
 import org.apache.lucene.search.DocIdSetIterator;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.PrefixQuery;
@@ -102,12 +102,12 @@ public class MemoryIndex implements Index {
             }
             IndexSearcher searcher = new IndexSearcher(in);
             BitSet bs = new BitSet(in.maxDoc());
-            Collector c = new BitSetCollector(bs);
+            CollectorManager<BitSetCollector, BitSet> manager = new BitSetCollector.Manager(in.maxDoc());
             for (Query q : queries) {
                 if (cancel != null && cancel.get()) {
                     throw new InterruptedException();
                 }
-                searcher.search(q, c);
+                bs.or(searcher.search(q, manager));
             }
             for (int docNum = bs.nextSetBit(0); docNum >= 0; docNum = bs.nextSetBit(docNum+1)) {
                 if (cancel != null && cancel.get()) {

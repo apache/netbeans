@@ -115,6 +115,29 @@ public class NbStartStopTest extends NbTestCase{
         assertTrue("Initialized", ok[0]);
     }
 
+    public void testStoppingHookThrowingIsNotARefusal() {
+        final boolean[] ok = { false };
+        
+        onStartStop.initialize();
+        onStartStop.waitOnStart();
+        final Callable<Boolean> broken = new Callable<Boolean>() {
+            @Override public Boolean call() {
+                throw new IllegalStateException("Cannot decide, e.g. no GUI for a dialog");
+            }
+        };
+        final Callable<Boolean> run = new Callable<Boolean>() {
+            @Override public Boolean call() {
+                return ok[0] = true;
+            }
+        };
+        stop.add(broken);
+        stop.add(run);
+        List<ModuleInfo> modules = Collections.singletonList(Modules.getDefault().ownerOf(run.getClass()));
+        assertTrue("A broken hook is skipped, the others decide", onStartStop.closing(modules));
+        
+        assertTrue("The hook after the broken one was still asked", ok[0]);
+    }
+
     public void testStop() {
         final boolean[] ok = { false };
         

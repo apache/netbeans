@@ -18,7 +18,8 @@
 # under the License.
 
 EXTERNALFILE=external/binariesembedded-list
-REPO=https://repo.maven.apache.org/maven2
+# extra repositories checked in addition to central; comma separated
+REPO=https://repository.apache.org/content/repositories/maven-staging-group/
 
 while read -r LINE ; do
    if [[ $LINE =~ ^# ]]; then continue; fi
@@ -28,5 +29,8 @@ while read -r LINE ; do
      groupId=`echo ${artifact} | cut  -d ":" -f 1`
      artifactId=`echo ${artifact} | cut -d ":" -f 2`
      version=`echo ${artifact} | cut -d ":" -f 3`
-     mvn dependency:get -DremoteRepositories=$REPO -DgroupId=${groupId} -DartifactId=${artifactId} -Dversion=${version} | grep 'BUILD FAILURE'
+     classifier=`echo ${artifact} | cut -d ":" -f 4`
+     # -Dtransitive=false: only the artifact itself, not its dependency graph
+     # -U: don't reuse cached "not found" results from earlier failed attempts
+     mvn -q dependency:get -U -Dtransitive=false -DremoteRepositories=$REPO -DgroupId=${groupId} -DartifactId=${artifactId} -Dversion=${version} $([ -n "$classifier" ] && echo -Dclassifier=${classifier}) | grep 'BUILD FAILURE'
 done <  "$EXTERNALFILE"

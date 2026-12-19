@@ -286,7 +286,8 @@ final class ShellSessionImpl extends ShellSession {
     private Task detach() {
         Task t;
         if (get(consoleDocument) == this) {
-            new ShellSessionImpl(null).associateWith(consoleDocument);
+            var dummyEnv = new JShellEnvironment(null, null);
+            new ShellSessionImpl(dummyEnv).associateWith(consoleDocument);
         } else {
             return Task.EMPTY;
         }

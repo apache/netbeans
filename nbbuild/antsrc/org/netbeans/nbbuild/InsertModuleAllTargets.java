@@ -31,6 +31,8 @@ import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Target;
 import org.apache.tools.ant.Task;
+import org.apache.tools.ant.taskdefs.Java;
+import org.apache.tools.ant.types.Path;
 import org.apache.tools.ant.taskdefs.Ant;
 import org.apache.tools.ant.taskdefs.CallTarget;
 import org.apache.tools.ant.taskdefs.Echo;
@@ -54,6 +56,8 @@ import org.apache.tools.ant.taskdefs.Property;
  * @author Jesse Glick
  */
 public final class InsertModuleAllTargets extends Task {
+
+    private static final boolean GITHUB_ACTIONS = "true".equalsIgnoreCase(System.getenv("GITHUB_ACTIONS"));
     
     public InsertModuleAllTargets() {}
     
@@ -181,6 +185,22 @@ public final class InsertModuleAllTargets extends Task {
                 t.setDepends(namedDepsS);
                 prj.addTarget(t);
                 Echo echo = (Echo) prj.createTask("echo");
+                if (GITHUB_ACTIONS) {
+                    Java group = new Java();
+                    group.setProject(prj);
+                    group.setFork(true);
+                    group.setFailonerror(true);
+                    group.setClassname(GithubActionsGroup.class.getName());
+                    Path classpath = new Path(prj);
+                    classpath.setLocation(new File(InsertModuleAllTargets.class
+                            .getProtectionDomain().getCodeSource().getLocation().toURI()));
+                    classpath.setLocation(new File(Task.class
+                            .getProtectionDomain().getCodeSource().getLocation().toURI()));
+                    group.setClasspath(classpath);
+                    group.setOutput(new File("/dev/stdout"));
+                    group.createArg().setValue("::group::" + path);
+                    t.addTask(group);
+                }
                 echo.setMessage("Building " + path + "...");
                 t.addTask(echo);
                 Ant ant = (Ant) prj.createTask("ant");
@@ -190,8 +210,24 @@ public final class InsertModuleAllTargets extends Task {
                 property.setName(ParseProjectXml.DO_NOT_RECURSE);
                 property.setValue("true");
                 t.addTask(ant);
+                if (GITHUB_ACTIONS) {
+                    Java endGroup = new Java();
+                    endGroup.setProject(prj);
+                    endGroup.setFork(true);
+                    endGroup.setFailonerror(true);
+                    endGroup.setClassname(GithubActionsGroup.class.getName());
+                    Path classpath = new Path(prj);
+                    classpath.setLocation(new File(InsertModuleAllTargets.class
+                            .getProtectionDomain().getCodeSource().getLocation().toURI()));
+                    classpath.setLocation(new File(Task.class
+                            .getProtectionDomain().getCodeSource().getLocation().toURI()));
+                    endGroup.setClasspath(classpath);
+                    endGroup.setOutput(new File("/dev/stdout"));
+                    endGroup.createArg().setValue("::endgroup::");
+                    t.addTask(endGroup);
+                }
             }
-        } catch (IOException e) {
+        } catch (java.net.URISyntaxException | IOException e) {
             throw new BuildException(e.toString(), e, getLocation());
         }
     }

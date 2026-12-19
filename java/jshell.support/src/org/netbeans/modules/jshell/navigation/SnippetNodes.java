@@ -161,7 +161,7 @@ public class SnippetNodes extends Children.Keys implements ShellListener, Consum
     private void update() {
         synchronized (this) {
             ShellSession session = env.getSession();
-            if (session == null || session.getShell() == null) {
+            if (session == null || session.getShell(false) == null) {
                 return;
             }
             this.session = session;

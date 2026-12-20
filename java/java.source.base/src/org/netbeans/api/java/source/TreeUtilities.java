@@ -20,7 +20,6 @@ package org.netbeans.api.java.source;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
 import java.nio.CharBuffer;
 
@@ -957,7 +956,7 @@ public final class TreeUtilities {
             NBResolve.instance(info.impl.getJavacTask().getContext()).disableAccessibilityChecks();
         }
         try {
-            return attributeTreeTo(info.impl.getJavacTask(), env.toplevel, (JCTree)tree, scope, (JCTree)to, new ArrayList<>());
+            return attributeTreeTo(info.impl.getJavacTask(), env.toplevel, (JCTree)tree, scope, (JCTree)to, new ArrayList<>(), null);
         } finally {
             NBResolve.instance(info.impl.getJavacTask().getContext()).restoreAccessbilityChecks();
         }
@@ -976,12 +975,29 @@ public final class TreeUtilities {
     }
     
     public Scope reattributeTreeTo(Tree tree, Scope scope, Tree to) {
+        return reattributeTreeTo(tree, scope, to, null);
+    }
+
+    /**
+     * Attributes the given tree in the given scope until the given
+     * <code>to</code> tree is reached, as
+     * {@link #reattributeTreeTo(Tree, Scope, Tree)}, but additionally
+     * replaces still-erroneous types of lambda parameter symbols with the
+     * given {@code lambdaParamTypes} (in parameter order).
+     *
+     * <p>Needed because when the given scope is the body scope of a lambda
+     * expression whose parameters were declared without an explicit type
+     * (e.g. a lambda in a field initializer), the parameter symbols may keep
+     * a placeholder error type and the inferred types, known from the
+     * original attribution, have to be supplied by the caller.
+     */
+    public Scope reattributeTreeTo(Tree tree, Scope scope, Tree to, List<TypeMirror> lambdaParamTypes) {
         Env<AttrContext> env = getEnv(scope);
-        if (scope instanceof NBScope && ((NBScope)scope).areAccessibilityChecksDisabled()) {
+        if (scope instanceof NBScope nbs && nbs.areAccessibilityChecksDisabled()) {
             NBResolve.instance(info.impl.getJavacTask().getContext()).disableAccessibilityChecks();
         }
         try {
-            return attributeTreeTo(info.impl.getJavacTask(), env.toplevel, (JCTree)tree, scope, (JCTree)to, new ArrayList<>());
+            return attributeTreeTo(info.impl.getJavacTask(), env.toplevel, (JCTree)tree, scope, (JCTree)to, new ArrayList<>(), lambdaParamTypes);
         } finally {
             NBResolve.instance(info.impl.getJavacTask().getContext()).restoreAccessbilityChecks();
         }
@@ -1006,12 +1022,17 @@ public final class TreeUtilities {
         try {
             Attr attr = Attr.instance(jti.getContext());
             Env<AttrContext> env = getEnv(scope);
-            if (attributeAsType) {
-                return attr.attribType((JCTree) tree, env);
+            List<LambdaParamTypePatch> patches = patchLambdaParamTypes(env, null);
+            try {
+                if (attributeAsType) {
+                    return attr.attribType((JCTree) tree, env);
+                }
+                if (tree instanceof JCExpression)
+                    return attr.attribExpr((JCTree) tree,env, Type.noType);
+                return attr.attribStat((JCTree) tree,env);
+            } finally {
+                unpatchLambdaParamTypes(patches);
             }
-            if (tree instanceof JCExpression)
-                return attr.attribExpr((JCTree) tree,env, Type.noType);
-            return attr.attribStat((JCTree) tree,env);
         } finally {
             unenter(jti.getContext(), (JCCompilationUnit) cut, (JCTree) tree);
 //            cacheContext.leave();
@@ -1031,7 +1052,51 @@ public final class TreeUtilities {
         }
     }
 
-    private static Scope attributeTreeTo(JavacTaskImpl jti, CompilationUnitTree cut, Tree tree, Scope scope, Tree to, final List<Diagnostic<? extends JavaFileObject>> errors) {
+    /**
+     * Patches the parameter symbols of the lambda owning the given env, if
+     * their type is still the placeholder {@code ErrorType} and a usable type
+     * is known: first from {@code lambdaParamTypes} (the types inferred
+     * during the original attribution, in parameter order), then from the
+     * type in the parameter tree. Returns the applied patches to be undone by
+     * {@link #unpatchLambdaParamTypes(List)}, or {@code null}.
+     */
+    private static List<LambdaParamTypePatch> patchLambdaParamTypes(Env<AttrContext> env, List<TypeMirror> lambdaParamTypes) {
+        List<LambdaParamTypePatch> patches = null;
+        if (env != null && env.tree instanceof JCLambda lambda) {
+            int i = 0;
+            for (JCVariableDecl p : lambda.params) {
+                TypeMirror tm = (lambdaParamTypes != null && i < lambdaParamTypes.size()) ? lambdaParamTypes.get(i) : null;
+                i++;
+                Type newType = null;
+                if (tm instanceof Type t && !(t instanceof Type.ErrorType)) {
+                    newType = t;
+                } else if (p.type != null && !(p.type instanceof Type.ErrorType)) {
+                    newType = p.type;
+                }
+                if (newType != null && p.sym != null && p.sym.type instanceof Type.ErrorType) {
+                    if (patches == null) {
+                        patches = new ArrayList<>();
+                    }
+                    patches.add(new LambdaParamTypePatch(p.sym, p.sym.type));
+                    p.sym.type = newType;
+                }
+            }
+        }
+        return patches;
+    }
+
+    private static void unpatchLambdaParamTypes(List<LambdaParamTypePatch> patches) {
+        if (patches != null) {
+            for (int i = patches.size() - 1; i >= 0; i--) {
+                LambdaParamTypePatch patch = patches.get(i);
+                patch.sym.type = patch.oldType;
+            }
+        }
+    }
+
+    private record LambdaParamTypePatch(Symbol.VarSymbol sym, Type oldType) {}
+
+    private static Scope attributeTreeTo(JavacTaskImpl jti, CompilationUnitTree cut, Tree tree, Scope scope, Tree to, final List<Diagnostic<? extends JavaFileObject>> errors, List<TypeMirror> lambdaParamTypes) {
         Log log = Log.instance(jti.getContext());
         JavaFileObject prev = log.useSource(new DummyJFO());
         Log.DiagnosticHandler discardHandler = log.new DiscardDiagnosticHandler() {
@@ -1049,13 +1114,18 @@ public final class TreeUtilities {
         try {
             NBAttr attr = (NBAttr) NBAttr.instance(jti.getContext());
             Env<AttrContext> env = getEnv(scope);
-            Env<AttrContext> result = attr.attributeAndCapture((JCTree) tree, env, (JCTree) to);
+            List<LambdaParamTypePatch> patches = patchLambdaParamTypes(env, lambdaParamTypes);
             try {
-                Constructor<JavacScope> c = JavacScope.class.getDeclaredConstructor(Env.class);
-                c.setAccessible(true);
-                return c.newInstance(result);
-            } catch (NoSuchMethodException | SecurityException | InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException ex) {
-                throw new IllegalStateException(ex);
+                Env<AttrContext> result = attr.attributeAndCapture((JCTree) tree, env, (JCTree) to);
+                try {
+                    Constructor<JavacScope> c = JavacScope.class.getDeclaredConstructor(Env.class);
+                    c.setAccessible(true);
+                    return c.newInstance(result);
+                } catch (ReflectiveOperationException | SecurityException | IllegalArgumentException ex) {
+                    throw new IllegalStateException(ex);
+                }
+            } finally {
+                unpatchLambdaParamTypes(patches);
             }
         } finally {
             unenter(jti.getContext(), (JCCompilationUnit) cut, (JCTree) tree);

@@ -25,6 +25,23 @@
     <apidef name="javasource_base">Java Source API</apidef>
 </apidefs>
 <changes>
+    <change id="TreeUtilities.reattributeTreeTo.LambdaParamTypes">
+        <api name="javasource_base" />
+        <summary>Adding TreeUtilities.reattributeTreeTo overload with lambda parameter types</summary>
+        <version major="1" minor="2.88"/>
+        <date day="20" month="12" year="2026"/>
+        <author login="mbien"/>
+        <compatibility addition="yes" binary="compatible" source="compatible"/>
+        <description>
+                Adding a TreeUtilities.reattributeTreeTo(Tree, Scope, Tree, List)
+                overload that additionally replaces still-erroneous types of
+                untyped lambda parameter symbols with the given (inferred)
+                types, in parameter order. Fixes member completion inside the
+                body of a lambda expression with untyped parameters (e.g. in a
+                field initializer).
+        </description>
+        <class name="TreeUtilities" package="org.netbeans.api.java.source"/>
+    </change>
     <change id="TreeMaker.Yield">
         <api name="javasource_base" />
         <summary>Added TreeMaker.Yield</summary>

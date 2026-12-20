@@ -431,6 +431,11 @@ abstract class BaseTask extends UserTask {
         } else if (tree.getKind() == Tree.Kind.LAMBDA_EXPRESSION) {
             controller.toPhase(JavaSource.Phase.RESOLVED);
             Tree lambdaBody = ((LambdaExpressionTree) tree).getBody();
+            List<TypeMirror> lambdaParamTypes = new ArrayList<>();
+            for (Tree param : ((LambdaExpressionTree) tree).getParameters()) {
+                Element lambdaParamEl = controller.getTrees().getElement(new TreePath(path, param));
+                lambdaParamTypes.add(lambdaParamEl == null ? null : lambdaParamEl.asType());
+            }
             Scope scope = null;
             TreePath blockPath = path.getParentPath();
             int bodyPos = 0;
@@ -467,7 +472,7 @@ abstract class BaseTask extends UserTask {
                                         break;
                                     case ARROW:
                                         scope = controller.getTrees().getScope(blockPath);
-                                        scope = tu.reattributeTreeTo(block, scope, lambdaBody);
+                                        scope = tu.reattributeTreeTo(block, scope, lambdaBody, lambdaParamTypes);
                                         return new Env(offset, prefix, controller, path, sourcePositions, scope);
                                     default:
                                         return null;
@@ -475,7 +480,7 @@ abstract class BaseTask extends UserTask {
                             }
                         }
                         scope = controller.getTrees().getScope(blockPath);
-                        scope = tu.reattributeTreeTo(block, scope, lambdaBody);
+                        scope = tu.reattributeTreeTo(block, scope, lambdaBody, lambdaParamTypes);
                         break;
                     }
                 }
@@ -582,9 +587,9 @@ abstract class BaseTask extends UserTask {
                         }
                     }
                 }
-                scope = tu.reattributeTreeTo(body, scope, last);
+                scope = tu.reattributeTreeTo(body, scope, last, lambdaParamTypes);
             } else {
-                scope = tu.reattributeTreeTo(body, scope, body);
+                scope = tu.reattributeTreeTo(body, scope, body, lambdaParamTypes);
             }
             return new Env(offset, prefix, controller, path, sourcePositions, scope);
         } else if (grandParent != null && TreeUtilities.CLASS_TREE_KINDS.contains(grandParent.getKind())

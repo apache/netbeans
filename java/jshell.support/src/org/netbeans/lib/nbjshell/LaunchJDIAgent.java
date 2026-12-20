@@ -128,10 +128,12 @@ public class LaunchJDIAgent extends JdiExecutionControl
                 return Collections.emptyMap();
             }
             result = (Map<String, String>)o;
-        } catch (RunException | InternalException ex) {
-            LOG.log(Level.INFO, "Error invoking JShell agent", ex.toString());
-        } catch (EngineTerminationException ex) {
-            notifyClosed();
+        } catch (ExecutionControlException ex) {
+            if (ex instanceof EngineTerminationException) {
+                notifyClosed();
+            } else {
+                LOG.log(Level.INFO, "Error invoking JShell agent", ex.toString());
+            }
         }
         return result;
     }

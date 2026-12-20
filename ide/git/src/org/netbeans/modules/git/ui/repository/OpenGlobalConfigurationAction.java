@@ -20,6 +20,7 @@ package org.netbeans.modules.git.ui.repository;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.eclipse.jgit.util.FS;
@@ -44,10 +45,12 @@ import org.openide.util.NbBundle;
     "LBL_OpenGlobalConfigurationAction_Name=Open &Global Configuration",
     "LBL_OpenGlobalConfigurationAction_PopupName=Open &Global Configuration",
     "LBL_OpenGlobalConfigurationAction_CreateConfigFile=Create User Config File",
-    "# {0} - path to configuration file",
-    "MSG_OpenGlobalConfigurationAction_CreateConfigFile=Global user configuration does not yet exist.\n"
-            + "Do you want to create it?\n\n"
-            + "It will be created as {0}"
+    "# {0} - path to configuration file", """
+                                          MSG_OpenGlobalConfigurationAction_CreateConfigFile=Global user configuration does not yet exist.
+                                          Do you want to create it?
+                                          
+                                          It will be created as {0}
+                                          """
 })
 public class OpenGlobalConfigurationAction extends GitAction {
 
@@ -60,33 +63,52 @@ public class OpenGlobalConfigurationAction extends GitAction {
     
     @Override
     protected void performContextAction (final Node[] nodes) {
-        Utils.postParallel(new Runnable () {
-            @Override
-            public void run() {
-                File config = SystemReader.getInstance().openUserConfig(null, FS.DETECTED).getFile();
-                if (!config.exists()) {
-                    if (shallCreate(config)) {
-                        try {
-                            if (!config.createNewFile()) {
-                                LOG.log(Level.WARNING, "Git config not created: {0}", new Object[] { config.getPath() });
-                            }
-                        } catch (IOException ex) {
-                            GitClientExceptionHandler.notifyException(ex, true);
+        Utils.postParallel(() -> {
+            File config = getGlobalConfigFile(SystemReader.getInstance());
+            if (!config.exists()) {
+                if (shallCreate(config)) {
+                    try {
+                        if (!config.createNewFile()) {
+                            LOG.log(Level.WARNING, "Git config not created: {0}", new Object[] { config.getPath() });
                         }
-                    } else {
-                        return;
+                    } catch (IOException ex) {
+                        GitClientExceptionHandler.notifyException(ex, true);
                     }
-                }
-                if (config.canRead()) {
-                    Utils.openFile(config);
                 } else {
-                    LOG.log(Level.WARNING, "Cannot read Git config: {0}", new Object[] { config.getPath() });
+                    return;
                 }
             }
-
+            if (config.canRead()) {
+                Utils.openFile(config);
+            } else {
+                LOG.log(Level.WARNING, "Cannot read Git config: {0}", new Object[] { config.getPath() });
+            }
         }, 0);
     }
-    
+
+    /**
+     * Resolves the global (user) git configuration file to open.
+     * 
+     * It mimics git (and jgit) behavior by checking <code>~/.gitconfig</code>
+     * first, XDG-style location second.
+     * @param sr the system reader to use, {@code SystemReader.getInstance()} in production
+     * @return the global configuration file to open, or the location to create it at
+     */
+    static File getGlobalConfigFile(SystemReader sr) {
+        File legacy = sr.openUserConfig(null, FS.DETECTED).getFile();
+        if (legacy.exists()) {
+            return legacy;
+        }
+        Path xdgDir = sr.getXdgConfigDirectory(FS.DETECTED);
+        if (xdgDir != null) {
+            File xdg = new File(xdgDir.toFile(), "git/config"); //NOI18N
+            if (xdg.exists()) {
+                return xdg;
+            }
+        }
+        return legacy;
+    }
+
     private boolean shallCreate (File configFile) {
         return NotifyDescriptor.YES_OPTION == DialogDisplayer.getDefault().notify(new NotifyDescriptor.Confirmation(
                 Bundle.MSG_OpenGlobalConfigurationAction_CreateConfigFile(configFile.getAbsolutePath()),

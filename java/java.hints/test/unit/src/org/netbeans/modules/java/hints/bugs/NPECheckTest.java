@@ -1970,6 +1970,75 @@ public class NPECheckTest extends NbTestCase {
                 .assertWarnings("9:12-9:21:verifier:ERR_NotNull");
     }
 
+    public void testCheckForNullTypeUse() throws Exception {
+        performAnalysisTest("test/Test.java", "package test; class Test {private void test() {String s = get(); s.length();} @Nullable private String get() {return \"\";} @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface Nullable {}}", "0:67-0:73:verifier:Possibly Dereferencing null");
+    }
+
+    public void testNullableFieldDereferenceTypeUse() throws Exception {
+        HintTest.create()
+                .preference(NPECheck.KEY_ENABLE_FOR_FIELDS, true)
+                .input("package test; class Test {private void test() {s.length();} @Nullable private String s; @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface Nullable {}}")
+                .run(NPECheck.class)
+                .assertWarnings("0:49-0:55:verifier:Possibly Dereferencing null");
+    }
+
+    public void testAssignNullToNotNullTypeUse() throws Exception {
+        HintTest.create()
+                .preference(NPECheck.KEY_ENABLE_FOR_FIELDS, true)
+                .input("package test; class Test {private void test() {s = null;} @NotNull private String s; @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface NotNull {}}")
+                .run(NPECheck.class)
+                .assertWarnings("0:47-0:55:verifier:ANNNV");
+    }
+
+    public void testAssignNullToNotNullLocalVariableTypeUse() throws Exception {
+        performAnalysisTest("test/Test.java", "package test; class Test {private void test() {@NotNull String s = null;} @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface NotNull {}}", "0:47-0:72:verifier:ANNNV");
+    }
+
+    public void testParameterTypeUse() throws Exception {
+        performAnalysisTest("test/Test.java",
+                            "package test; class Test {private void test(int i) {String s = null; ttt(s);} private void ttt(@NotNull String s){}} @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface NotNull {}",
+                            "0:73-0:74:verifier:ERR_NULL_TO_NON_NULL_ARG");
+    }
+
+    public void testNull2NonNullReturnValueTypeUse() throws Exception {
+        HintTest.create()
+                .input("""
+                       package test;
+                       class Test {
+                           public @NonNull String t() {
+                               return null;
+                           }
+                           @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface NonNull {}
+                       }
+                       """)
+                .run(NPECheck.class)
+                .assertWarnings("3:15-3:19:verifier:ERR_ReturningNullFromNonNull");
+    }
+
+    public void testNonNullParameterUnnecessaryNullCheckTypeUse() throws Exception {
+        HintTest.create()
+                .input("""
+                       package test;
+                       class Test {
+                           public void t(@NonNull String str) {
+                               if (str != null) {
+                                   System.err.println("A");
+                               }
+                           }
+                           @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface NonNull {}
+                       }
+                       """)
+                .run(NPECheck.class)
+                .assertWarnings("3:12-3:23:verifier:ERR_NotNull");
+    }
+
+    public void testTypeUseOnTypeArgumentNoWarning() throws Exception {
+        HintTest.create()
+                .input("package test; class Test {private void test(java.util.List<@Nullable String> l) {l.toString();} @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface Nullable {}}")
+                .run(NPECheck.class)
+                .assertWarnings();
+    }
+
     private void performAnalysisTest(String fileName, String code, String... golden) throws Exception {
         HintTest.create()
                 .input(fileName, code)

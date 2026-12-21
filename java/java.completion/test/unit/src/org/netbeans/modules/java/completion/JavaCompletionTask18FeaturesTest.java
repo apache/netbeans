@@ -365,6 +365,27 @@ public class JavaCompletionTask18FeaturesTest extends CompletionTestBase {
         performTest("MethodReferenceAsFieldInit", 939, "te", "methodReferenceAsFieldInit.pass", "1.8");
     }
 
+    public void testAnnotationInGenericsCompletion() throws Exception {
+        //regression test for #9537: completing on a local variable whose initializer
+        //contains a type annotation inside generics used to crash with an
+        //AssertionError from Annotate.fromAnnotations
+        performTest("Empty", 808, 
+                """
+                package test;
+                @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)
+                @interface NonNull {}
+                public class Test {
+                    public static class Box<E> {
+                        public void add(E e) { }
+                        public E get() { return null; }
+                    }
+                    public void main(String[] args) {
+                        Box<String> future = new Box<@NonNull String>();
+                        future.
+                """,
+                "annotationInGenericsCompletion.pass", "1.8");
+    }
+
     static {
         JavacParser.DISABLE_SOURCE_LEVEL_DOWNGRADE = true;
     }

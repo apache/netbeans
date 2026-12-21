@@ -81,6 +81,7 @@ import org.netbeans.api.java.source.JavaParserResultTask;
 import org.netbeans.api.java.source.JavaSource.Phase;
 import org.netbeans.api.java.source.support.CancellableTreePathScanner;
 import org.netbeans.lib.nbjavac.services.CancelService;
+import org.netbeans.lib.nbjavac.services.NBAttr;
 import org.netbeans.lib.nbjavac.services.NBLog;
 import org.netbeans.lib.nbjavac.services.NBParserFactory;
 import org.netbeans.modules.java.source.CompilationInfoAccessor;
@@ -374,6 +375,9 @@ public class VanillaPartialReparser implements PartialReparser {
                                     "call.to.super.not.allowed.in.enum.ctor",
                                     env.enclClass.sym));
                     }
+        }
+        if (attr instanceof NBAttr nbAttr) {
+            nbAttr.prescanTypeAnnotations((JCTree.JCBlock) block, env);
         }
         attr.attribStat((JCTree.JCBlock)block, env);
         return block;

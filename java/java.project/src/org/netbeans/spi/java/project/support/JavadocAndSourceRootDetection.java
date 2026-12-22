@@ -122,18 +122,17 @@ public class JavadocAndSourceRootDetection {
      *
      * @param fo base folder to start search in; routine will traverse subfolders
      *  to find a Java file to detect package root; cannot be null; must be folder
-     * @return found package root of first Java file found or null if none found
+     * @return found package root of first Java file found or null if none found.
+     *  Java files which do not declare a package matching their location
+     *  (e.g. a <code>module-info.java</code> in a jar root) are skipped and
+     *  the search continues with the remaining candidates.
      */
     public static FileObject findSourceRoot(FileObject fo) {
         Parameters.notNull("fo", fo);
         if (!fo.isFolder()) {
             throw new IllegalArgumentException("fo must be folder - "+fo); // NOI18N
         }
-        FileObject root = findJavaSourceFile(fo, 0);
-        if (root != null) {
-            return findPackageRoot(root);
-        }
-        return null;
+        return findSourceRootIn(fo, 0);
     }
 
     /**
@@ -249,7 +248,7 @@ public class JavadocAndSourceRootDetection {
         return false;
     }
 
-    private static FileObject findJavaSourceFile(FileObject fo, int level) {
+    private static FileObject findSourceRootIn(FileObject fo, int level) {
         if (level == SRC_TRAVERSE_DEEPTH) {
             return null;
         }
@@ -262,15 +261,22 @@ public class JavadocAndSourceRootDetection {
         // go through files first:
         for (FileObject fo2 : fo.getChildren()) {
             if (fo2.isData() && "java".equals(fo2.getExt())) { // NOI18N
-                return fo2;
+                FileObject root = findPackageRoot(fo2);
+                if (root != null) {
+                    return root;
+                }
             }
         }
-        // now check sunfolders:
+        // now check subfolders:
         for (FileObject fo2 : fo.getChildren()) {
             if (fo2.isFolder()) {
-                fo2 = findJavaSourceFile(fo2, level+1);
-                if (fo2 != null) {
-                    return fo2;
+                // META-INF and friends (e.g. MRJAR) can never be part of a package name
+                if (fo2.getName().startsWith("META-INF")) { // NOI18N
+                    continue;
+                }
+                FileObject root = findSourceRootIn(fo2, level+1);
+                if (root != null) {
+                    return root;
                 }
             }
         }

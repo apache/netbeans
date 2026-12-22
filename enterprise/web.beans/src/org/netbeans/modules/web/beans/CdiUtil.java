@@ -89,7 +89,7 @@ public class CdiUtil {
             }
         }
         
-        LogRecord logRecord = new LogRecord(Level.INFO, message);
+        LogRecord logRecord = new LogRecord(Level.FINE, message);
         logRecord.setLoggerName(LOG.getName());
         logRecord.setResourceBundle(NbBundle.getBundle(clazz));
         logRecord.setResourceBundleName(clazz.getPackage().getName() + ".Bundle"); // NOI18N

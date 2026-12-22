@@ -19,12 +19,19 @@
 package org.netbeans.modules.versioning.ui.diff;
 
 import org.netbeans.api.diff.Difference;
+import org.netbeans.modules.versioning.ui.diff.action.DiffSectionButtonProvider;
+import org.netbeans.modules.versioning.ui.diff.action.DiffSectionContext;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionListener;
 import java.awt.event.ActionEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.openide.util.ImageUtilities;
+import org.openide.util.Lookup;
 import org.openide.util.NbBundle;
 
 /**
@@ -39,13 +46,16 @@ class DiffTooltipActionsPanel extends JToolBar implements ActionListener {
     private final Icon iconDiff = ImageUtilities.loadImageIcon("org/netbeans/modules/versioning/ui/diff/diff.png", false); // NOI18N
     private final Icon iconRollback = ImageUtilities.loadImageIcon("org/netbeans/modules/versioning/ui/diff/rollback.png", false); // NOI18N
 
+    private static final Logger LOG = Logger.getLogger(DiffTooltipActionsPanel.class.getName()); // NOI18N
+
     private final DiffActionTooltipWindow master;
     private final Difference              diff;
-    
+
     private final JButton prevButton;
     private final JButton nextButton;
     private final JButton rollButton;
     private final JButton diffButton;
+    private final List<JButton> extraButtons = new ArrayList<>();
 
     public DiffTooltipActionsPanel(DiffActionTooltipWindow master, Difference diff) {
         this.master = master;
@@ -97,8 +107,39 @@ class DiffTooltipActionsPanel extends JToolBar implements ActionListener {
         setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 1, 1, 1, Color.BLACK),
                 BorderFactory.createEmptyBorder(2, 2, 2, 2)));
+
+        addExtraButtons(tooltipBackround);
     }
 
+    private void addExtraButtons(Color tooltipBackround) {
+        DiffSectionContext context = master.getMaster().createSectionContext(diff);
+        for (DiffSectionButtonProvider provider : Lookup.getDefault().lookupAll(DiffSectionButtonProvider.class)) {
+            try {
+                JButton button = provider.createButton(context);
+                if (button == null) {
+                    continue;
+                }
+                ActionListener[] original = button.getActionListeners();
+                for (ActionListener listener : original) {
+                    button.removeActionListener(listener);
+                }
+                button.addActionListener(e -> {
+                    master.shutdown();
+                    for (ActionListener listener : original) {
+                        listener.actionPerformed(e);
+                    }
+                });
+                button.setBackground(tooltipBackround);
+                add(new JSeparator(JSeparator.VERTICAL));
+                add(button);
+                extraButtons.add(button);
+            } catch (RuntimeException ex) {
+                LOG.log(Level.WARNING, "DiffSectionButtonProvider " + provider + " failed", ex); // NOI18N
+            }
+        }
+    }
+
+    @Override
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == prevButton) {
             master.shutdown();
@@ -117,7 +158,13 @@ class DiffTooltipActionsPanel extends JToolBar implements ActionListener {
 
     void focusButton () {
         super.requestFocus();
-        for (JButton b : new JButton[] { prevButton, nextButton, rollButton, diffButton }) {
+        List<JButton> buttons = new ArrayList<>();
+        buttons.add(prevButton);
+        buttons.add(nextButton);
+        buttons.add(rollButton);
+        buttons.add(diffButton);
+        buttons.addAll(extraButtons);
+        for (JButton b : buttons) {
             if (b.isEnabled()) {
                 b.requestFocusInWindow();
                 break;

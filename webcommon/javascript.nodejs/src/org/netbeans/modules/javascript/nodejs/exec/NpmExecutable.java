@@ -31,6 +31,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 import org.json.simple.parser.ParseException;
@@ -183,7 +184,20 @@ public class NpmExecutable {
                     redirectErrorStream(false).runAndWait(getSilentDescriptor(), factory, ""); // NOI18N
             String result = factory.getResult();
             if (exitCode != null && exitCode == 0) {
-                info = (JSONObject)new JSONParser().parse(result);
+                Object parseResult = new JSONParser().parse(result);
+                if (
+                        parseResult instanceof JSONObject jsonObject
+                ) {
+                    info = jsonObject;
+                } else if (
+                        parseResult instanceof JSONArray jsonArray
+                        && ! jsonArray.isEmpty()
+                        && jsonArray.get(0) instanceof JSONObject jsonObject
+                ) {
+                    info = jsonObject;
+                } else {
+                    LOGGER.log(Level.FINE, "Failed to parse result of `npm view {0}`", packageName);
+                }
             }
         } catch (ExecutionException | ParseException ex) {
             LOGGER.log(Level.INFO, null, ex);
@@ -253,11 +267,8 @@ public class NpmExecutable {
                 .outLineBased(true)
                 .errLineBased(true);
         if (taskRef != null) {
-            descriptor = descriptor.rerunCallback(new ExecutionDescriptor.RerunCallback() {
-                @Override
-                public void performed(Future<Integer> task) {
-                    taskRef.set(task);
-                }
+            descriptor = descriptor.rerunCallback((Future<Integer> task) -> {
+                taskRef.set(task);
             });
         }
         return descriptor;

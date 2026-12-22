@@ -98,7 +98,7 @@ public final class LogUtils {
         // log general bugtracking usage
         if (!checkMetricsKey(getParamString(USG_ISSUE_TRACKING, bugtrackingType, operation))) {
             // not logged in this session yet
-            LogRecord rec = new LogRecord(Level.INFO, USG_ISSUE_TRACKING);
+            LogRecord rec = new LogRecord(Level.FINE, USG_ISSUE_TRACKING);
             rec.setParameters(new Object[] { bugtrackingType, operation });
             rec.setLoggerName(METRICS_LOG.getName());
             METRICS_LOG.log(rec);
@@ -112,7 +112,7 @@ public final class LogUtils {
         String bugtrackingType = getBugtrackingType(connectorID);
         String knownRepositoryFor = LogUtils.getKnownRepositoryFor(repositoryUrl);        
         if (!checkMetricsKey(getParamString(USG_ISSUE_TRACKING_REPOSITORY, bugtrackingType, knownRepositoryFor))) {
-            LogRecord rec = new LogRecord(Level.INFO, USG_ISSUE_TRACKING_REPOSITORY);
+            LogRecord rec = new LogRecord(Level.FINE, USG_ISSUE_TRACKING_REPOSITORY);
             rec.setParameters(new Object[] { getBugtrackingType(connectorID), knownRepositoryFor});
             rec.setLoggerName(METRICS_LOG.getName());
             METRICS_LOG.log(rec);
@@ -206,7 +206,7 @@ public final class LogUtils {
      * @param parameters - the parameters for the given event
      */
     private static void logBugtrackingEvents(String key, Object[] parameters) {
-        LogRecord rec = new LogRecord(Level.INFO, key);
+        LogRecord rec = new LogRecord(Level.FINE, key);
         rec.setParameters(parameters);
         rec.setLoggerName(METRICS_LOG.getName());
         METRICS_LOG.log(rec);

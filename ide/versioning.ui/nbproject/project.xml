@@ -304,7 +304,9 @@
                 </test-type>
             </test-dependencies>
             <friend-packages>
+                <friend>org.netbeans.modules.git</friend>
                 <friend>org.netbeans.modules.localhistory</friend>
+                <package>org.netbeans.modules.versioning.ui.diff.action</package>
                 <package>org.netbeans.modules.versioning.ui.history</package>
             </friend-packages>
         </data>

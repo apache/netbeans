@@ -434,15 +434,13 @@ class PreferredCCParser {
             //t1 = System.nanoTime();
             try {
                 final CompilationController ci = getPreferredCompilationController(fo, js);
-                //t2 = System.nanoTime();
-                ParseExpressionTask<D> task = new ParseExpressionTask<>(code, line, context);
-                boolean parsed = task.parse(fo, js, ci);
-                if (!parsed) {
+                ParseResult parsed = parse(fo, js, ci, code, line, context);
+                if (parsed == null) {
                     return null;
                 }
-                treePath = task.getTreePath();
-                tree = task.getTree();
-                trees = task.getTrees();
+                treePath = parsed.treePath();
+                tree = parsed.tree();
+                trees = parsed.trees();
                 //t3 = System.nanoTime();
                 Boolean canIntrpt;
                 if (treePath != null) {
@@ -456,7 +454,7 @@ class PreferredCCParser {
                 if (Boolean.FALSE.equals(canIntrpt)) {
                     // Can not interpret, compile:
                     ClassToInvoke compiledClass =
-                            CodeSnippetCompiler.compileToClass(ci, code, task.getCodeOffset(),
+                            CodeSnippetCompiler.compileToClass(ci, code, parsed.codeOffset(),
                                                                js, fo, line, treePath, tree,
                                                                staticContext);
                     LOG.log(Level.FINE, "Compiled to: {0}", compiledClass);
@@ -472,14 +470,13 @@ class PreferredCCParser {
                         }
                         if (success) {
                             // Class is uploaded, interpret the class' method invocation:
-                            task = new ParseExpressionTask<>(compiledClass.methodInvoke, line, context);
-                            parsed = task.parse(fo, js, ci);
-                            if (!parsed) {
+                            parsed = parse(fo, js, ci, compiledClass.methodInvoke, line, context);
+                            if (parsed == null) {
                                 return null;
                             }
-                            treePath = task.getTreePath();
-                            tree = task.getTree();
-                            trees = task.getTrees();
+                            treePath = parsed.treePath();
+                            tree = parsed.tree();
+                            trees = parsed.trees();
                         }
                     } // else when compiledClass == null, try to interpret the original anyway...
                 }
@@ -520,7 +517,18 @@ class PreferredCCParser {
         //System.err.println("PARSE TIMES 1: "+(t2-t1)/1000000+", "+(t3-t2)/1000000+", "+(t4-t3)/1000000+" TOTAL: "+(t4-t1)/1000000+" ms.");
         return retValue;
     }
-    
+
+    ParseResult parse(FileObject fo, JavaSource js, CompilationController ci, String code, int line, Object context) throws IOException {
+        ParseExpressionTask<Object> task = new ParseExpressionTask<>(code, line, context);
+        boolean parsed = task.parse(fo, js, ci);
+        if (!parsed) {
+            return null;
+        }
+        return new ParseResult(task.getTreePath(), task.getTree(), task.getTrees(), task.getCodeOffset());
+    }
+
+    record ParseResult(TreePath treePath, Tree tree, Trees trees, int codeOffset) {}
+
     private static class ParseExpressionTask<D> implements Task<CompilationController> {
 
         private final int line;

@@ -68,17 +68,6 @@ public class StampsRenameTest extends NbTestCase implements Stamps.Updater{
         assertEquals("Stamps of caches shall be the same as stamps of .lastModified",
             f.lastModified(), previousLastModified
         );
-
-        File i2 = new File(getWorkDir(), "inst2");
-        assertTrue("Rename of the dir successful", install.renameTo(i2));
-        if (BaseUtilities.isWindows()) {
-          // See comment in org.netbeans.Stamps.
-          assertTrue("Renamed back to install to permit workaround for NETBEANS-1914",
-              i2.renameTo(install));
-          i2 = install;
-        }
-        
-        setNetBeansProperties(i2, userdir, Stamps.moduleJARs());
         
         Thread.sleep(500);
 

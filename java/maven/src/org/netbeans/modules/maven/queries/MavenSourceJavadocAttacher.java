@@ -39,7 +39,6 @@ import org.netbeans.modules.maven.embedder.EmbedderFactory;
 import org.netbeans.modules.maven.embedder.MavenEmbedder;
 import org.netbeans.modules.maven.embedder.exec.ProgressTransferListener;
 import org.netbeans.modules.maven.indexer.api.NBVersionInfo;
-import org.netbeans.modules.maven.indexer.api.RepositoryIndexer;
 import org.netbeans.modules.maven.indexer.api.RepositoryPreferences;
 import org.netbeans.modules.maven.indexer.api.RepositoryQueries;
 import org.netbeans.spi.java.project.support.JavadocAndSourceRootDetection;
@@ -175,10 +174,21 @@ public class MavenSourceJavadocAttacher implements SourceJavadocAttacherImplemen
         if (jarFile != null && jarFile.isFile()) {
             FileObject fo = FileUtil.toFileObject(jarFile);
             if (fo != null && FileUtil.isArchiveFile(fo)) {
-                FileObject foRoot = FileUtil.getArchiveRoot(fo);
-                foRoot = javadoc ? JavadocAndSourceRootDetection.findJavadocRoot(foRoot) : JavadocAndSourceRootDetection.findSourceRoot(foRoot);
-                if (foRoot != null) {
-                    return foRoot.toURL();
+                FileObject archiveRoot = FileUtil.getArchiveRoot(fo);
+                if (javadoc) {
+                    FileObject foRoot = JavadocAndSourceRootDetection.findJavadocRoot(archiveRoot);
+                    if (foRoot != null) {
+                        return foRoot.toURL();
+                    }
+                } else {
+                    FileObject foRoot = JavadocAndSourceRootDetection.findSourceRoot(archiveRoot);
+                    if (foRoot == null) {
+                        // no package root detected -> fall back to the archive root like RepositoryForBinaryQueryImpl
+                        foRoot = archiveRoot;
+                    }
+                    if (foRoot != null) {
+                        return foRoot.toURL();
+                    }
                 }
             }
         }

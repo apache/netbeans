@@ -149,6 +149,7 @@ import org.netbeans.api.java.source.ClasspathInfo;
 import org.netbeans.api.java.source.CodeStyle;
 import org.netbeans.api.java.source.CodeStyleUtils;
 import org.netbeans.api.java.source.TreeMaker;
+import org.netbeans.lib.nbjavac.services.NBAttr;
 import org.netbeans.modules.java.source.JavaSourceAccessor;
 import org.netbeans.spi.java.hints.JavaFix;
 import org.netbeans.spi.java.hints.JavaFixUtilities;
@@ -1937,6 +1938,9 @@ public class Utilities {
 //            enter.shadowTypeEnvs(true);
             Attr attr = Attr.instance(jti.getContext());
             Env<AttrContext> env = ((JavacScope) scope).getEnv();
+            if (attr instanceof NBAttr nbAttr) {
+                nbAttr.prescanTypeAnnotations((JCTree) tree, env);
+            }
             if (tree instanceof JCTree.JCExpression) {
                 return attr.attribExpr((JCTree) tree,env, Type.noType);
             }

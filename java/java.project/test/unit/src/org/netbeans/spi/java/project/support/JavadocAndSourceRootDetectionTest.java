@@ -94,6 +94,40 @@ public class JavadocAndSourceRootDetectionTest extends NbTestCase {
         assertEquals(lib.getFileObject("a-library-version-1.0/docs/api"), javadocRoot);
     }
 
+    public void testFindSourceRootSkipsFilesWithoutMatchingPackage() throws Exception {
+        FileObject root = FileUtil.toFileObject(getWorkDir());
+        // a modular sources jar: module-info.java in the jar root must not
+        // shadow the packaged classes when detecting the source root
+        FileObject libZip = FileUtil.createData(root, "mod-lib.zip");
+        TestFileUtils.writeZipFile(root, "mod-lib.zip",
+                "module-info.java:module org.netbeans.foo { }",
+                "org/netbeans/foo/Main.java:package org.netbeans.foo; public class Main {}");
+        FileObject lib = FileUtil.getArchiveRoot(libZip);
+        FileObject sourcesRoot = JavadocAndSourceRootDetection.findSourceRoot(lib);
+        assertNotNull(sourcesRoot);
+        assertEquals(lib, sourcesRoot);
+
+        // no parseable package declaration at all -> still no root detected
+        FileObject onlyMod = FileUtil.createData(root, "only-mod.zip");
+        TestFileUtils.writeZipFile(root, "only-mod.zip",
+                "module-info.java:module org.netbeans.foo { }");
+        assertNull(JavadocAndSourceRootDetection.findSourceRoot(FileUtil.getArchiveRoot(onlyMod)));
+    }
+
+    public void testFindSourceRootIgnoresMultiReleaseVersions() throws Exception {
+        FileObject root = FileUtil.toFileObject(getWorkDir());
+        // a multi-release sources jar: the versioned overlay in
+        // META-INF/versions/9 must not be picked over the base sources
+        FileObject libZip = FileUtil.createData(root, "mr-lib.zip");
+        TestFileUtils.writeZipFile(root, "mr-lib.zip",
+                "META-INF/versions/9/org/netbeans/foo/Main.java:package org.netbeans.foo; public class Main {}",
+                "org/netbeans/foo/Main.java:package org.netbeans.foo; public class Main {}");
+        FileObject lib = FileUtil.getArchiveRoot(libZip);
+        FileObject sourcesRoot = JavadocAndSourceRootDetection.findSourceRoot(lib);
+        assertNotNull(sourcesRoot);
+        assertEquals(lib, sourcesRoot);
+    }
+
     public void testFindJavadocRoots() throws Exception {
         FileObject root = FileUtil.toFileObject(getWorkDir());
         final Set<String> expected = new TreeSet<>();

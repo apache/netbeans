@@ -379,7 +379,7 @@ public class NbObjectInputStream extends ObjectInputStream {
                 }
             }
             try {
-                Class<?> clazz = Class.forName(name, true, all.get());
+                Class<?> clazz = Class.forName(name, false, all.get());
                 return clazz;
             } catch (ClassNotFoundException ex) {
                 if (failure != null) {

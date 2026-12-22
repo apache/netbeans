@@ -30,6 +30,11 @@ public class Main implements BundleActivator {
     public void start(BundleContext bc) throws Exception {
         assert start == null;
         start = bc;
+        String activated = System.getProperty("activated.count");
+        if (activated != null) {
+            System.setProperty("activated.count", Integer.toString(Integer.parseInt(activated) + 1));
+        }
+        System.setProperty("activated.ok", "true");
 
         String clazzName = System.getProperty("start.class");
         if (clazzName != null) {

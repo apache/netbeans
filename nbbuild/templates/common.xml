@@ -547,8 +547,6 @@
 
     <target name="test-preinit" depends="init"/>
     <target name="test-init" depends="init,test-preinit,test-lib-init">
-        <taskdef name="github-actions-junit" classname="org.netbeans.nbbuild.GithubActionsJUnitTask"
-                 classpath="${nbantext.jar}"/>
         <property name="test.timeout" value="600000"/> <!-- 10min per test -->
         <property name="test.run.args" value="-ea"/>
         <property name="test.filter.trace" value="true"/>

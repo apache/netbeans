@@ -182,6 +182,7 @@ import org.openide.util.NbCollections;
 import javax.lang.model.type.TypeKind;
 import org.netbeans.modules.java.source.transform.TreeHelpers;
 
+@SuppressWarnings({"AccessingNonPublicFieldOfAnotherObject", "AssignmentToMethodParameter"})
 public class CasualDiff {
 
     public static boolean OLD_TREES_VERBATIM = Boolean.parseBoolean(System.getProperty(WorkingCopy.class.getName() + ".keep-old-trees", "true"));
@@ -3324,198 +3325,106 @@ public class CasualDiff {
             return true;
 
         // don't use visitor, since we want fast-fail behavior
-        switch (t1.getTag()) {
-          case TOPLEVEL:
-              return ((JCCompilationUnit)t1).sourcefile.equals(((JCCompilationUnit)t2).sourcefile);
-          case IMPORT:
-              return matchImport((JCImport)t1, (JCImport)t2);
-          case MODULEIMPORT:
-              return matchModuleImport((JCModuleImport)t1, (JCModuleImport)t2);
-          case CLASSDEF:
-              return ((JCClassDecl)t1).sym == ((JCClassDecl)t2).sym;
-          case METHODDEF:
-              return ((JCMethodDecl)t1).sym == ((JCMethodDecl)t2).sym;
-          case VARDEF:
-              return ((JCVariableDecl)t1).sym == ((JCVariableDecl)t2).sym;
-          case SKIP:
-              return true;
-          case BLOCK:
-              return matchBlock((JCBlock)t1, (JCBlock)t2);
-          case DOLOOP:
-              return matchDoLoop((JCDoWhileLoop)t1, (JCDoWhileLoop)t2);
-          case WHILELOOP:
-              return matchWhileLoop((JCWhileLoop)t1, (JCWhileLoop)t2);
-          case FORLOOP:
-              return matchForLoop((JCForLoop)t1, (JCForLoop)t2);
-          case FOREACHLOOP:
-              return matchForeachLoop((JCEnhancedForLoop)t1, (JCEnhancedForLoop)t2);
-          case LABELLED:
-              return matchLabelled((JCLabeledStatement)t1, (JCLabeledStatement)t2);
-          case SWITCH:
-              return matchSwitch((JCSwitch)t1, (JCSwitch)t2);
-          case SWITCH_EXPRESSION:
-              return matchSwitchExpression((JCSwitchExpression)t1, (JCSwitchExpression)t2);
-          case CASE:
-              return matchCase((JCCase)t1, (JCCase)t2);
-          case CONSTANTCASELABEL:
-              return treesMatch(((JCConstantCaseLabel)t1).expr, ((JCConstantCaseLabel)t2).expr);
-          case PATTERNCASELABEL:
-              return treesMatch(((JCPatternCaseLabel)t1).pat, ((JCPatternCaseLabel)t2).pat);
-          case DEFAULTCASELABEL:
-              return true;
-          case ANYPATTERN:
-              return true;
-          case BINDINGPATTERN:
-              return treesMatch(((JCBindingPattern)t1).var, ((JCBindingPattern)t2).var);
-          case RECORDPATTERN:
-              return matchRecordPattern((JCRecordPattern)t1, (JCRecordPattern)t2);
-          case YIELD:
-              return treesMatch(((JCYield)t1).value, ((JCYield)t2).value);
-          case SYNCHRONIZED:
-              return matchSynchronized((JCSynchronized)t1, (JCSynchronized)t2);
-          case TRY:
-              return matchTry((JCTry)t1, (JCTry)t2);
-          case CATCH:
-              return matchCatch((JCCatch)t1, (JCCatch)t2);
-          case CONDEXPR:
-              return matchConditional((JCConditional)t1, (JCConditional)t2);
-          case IF:
-              return matchIf((JCIf)t1, (JCIf)t2);
-          case EXEC:
-              return treesMatch(((JCExpressionStatement)t1).expr, ((JCExpressionStatement)t2).expr);
-          case BREAK:
-              return matchBreak((JCBreak)t1, (JCBreak)t2);
-          case CONTINUE:
-              return matchContinue((JCContinue)t1, (JCContinue)t2);
-          case RETURN:
-              return treesMatch(((JCReturn)t1).expr, ((JCReturn)t2).expr);
-          case THROW:
-              return treesMatch(((JCThrow)t1).expr, ((JCThrow)t2).expr);
-          case ASSERT:
-              return matchAssert((JCAssert)t1, (JCAssert)t2);
-          case APPLY:
-              return matchApply((JCMethodInvocation)t1, (JCMethodInvocation)t2);
-          case NEWCLASS:
-              // #97501: workaround. Not sure about comparing symbols and their
-              // copying in ImmutableTreeTranslator, making workaround with
-              // minimal impact - issue has to be fixed correctly in the future.
-              if (((JCNewClass)t2).def != null) ((JCNewClass)t2).def.sym = null;
-              return matchNewClass((JCNewClass)t1, (JCNewClass)t2);
-          case NEWARRAY:
-              return matchNewArray((JCNewArray)t1, (JCNewArray)t2);
-          case PARENS:
-              return treesMatch(((JCParens)t1).expr, ((JCParens)t2).expr);
-          case ASSIGN:
-              return matchAssign((JCAssign)t1, (JCAssign)t2);
-          case TYPECAST:
-              return matchTypeCast((JCTypeCast)t1, (JCTypeCast)t2);
-          case TYPETEST:
-              return matchTypeTest((JCInstanceOf)t1, (JCInstanceOf)t2);
-          case INDEXED:
-              return matchIndexed((JCArrayAccess)t1, (JCArrayAccess)t2);
-          case SELECT:
-              return matchSelect((JCFieldAccess) t1, (JCFieldAccess) t2);
-          case REFERENCE:
-              return matchReference((JCMemberReference) t1, (JCMemberReference) t2);
-          case IDENT:
-              return ((JCIdent)t1).getName().contentEquals(((JCIdent)t2).getName());
-          case LITERAL:
-              return matchLiteral((JCLiteral)t1, (JCLiteral)t2);
-          case TYPEIDENT:
-              return ((JCPrimitiveTypeTree)t1).typetag == ((JCPrimitiveTypeTree)t2).typetag;
-          case TYPEARRAY:
-              return treesMatch(((JCArrayTypeTree)t1).elemtype, ((JCArrayTypeTree)t2).elemtype);
-          case TYPEAPPLY:
-              return matchTypeApply((JCTypeApply)t1, (JCTypeApply)t2);
-          case TYPEPARAMETER:
-              return matchTypeParameter((JCTypeParameter)t1, (JCTypeParameter)t2);
-          case WILDCARD:
-              return matchWildcard((JCWildcard)t1, (JCWildcard)t2);
-          case TYPEUNION:
-              return listsMatch(((JCTypeUnion)t1).alternatives, ((JCTypeUnion)t2).alternatives);
-          case TYPEINTERSECTION:
-              return listsMatch(((JCTypeIntersection)t1).bounds, ((JCTypeIntersection)t2).bounds);
-          case TYPEBOUNDKIND:
-              return ((TypeBoundKind)t1).kind == ((TypeBoundKind)t2).kind;
-          case ANNOTATION: case TYPE_ANNOTATION:
-              return matchAnnotation((JCAnnotation)t1, (JCAnnotation)t2);
-          case LETEXPR:
-              return matchLetExpr((LetExpr)t1, (LetExpr)t2);
-          case POS:
-          case NEG:
-          case NOT:
-          case COMPL:
-          case PREINC:
-          case PREDEC:
-          case POSTINC:
-          case POSTDEC:
-          case NULLCHK:
-              return matchUnary((JCUnary)t1, (JCUnary)t2);
-          case OR:
-          case AND:
-          case BITOR:
-          case BITXOR:
-          case BITAND:
-          case EQ:
-          case NE:
-          case LT:
-          case GT:
-          case LE:
-          case GE:
-          case SL:
-          case SR:
-          case USR:
-          case PLUS:
-          case MINUS:
-          case MUL:
-          case DIV:
-          case MOD:
-              return matchBinary((JCBinary)t1, (JCBinary)t2);
-          case BITOR_ASG:
-          case BITXOR_ASG:
-          case BITAND_ASG:
-          case SL_ASG:
-          case SR_ASG:
-          case USR_ASG:
-          case PLUS_ASG:
-          case MINUS_ASG:
-          case MUL_ASG:
-          case DIV_ASG:
-          case MOD_ASG:
-              return matchAssignop((JCAssignOp)t1, (JCAssignOp)t2);
-          case ANNOTATED_TYPE:
-              return matchAnnotatedType((JCAnnotatedType) t1, (JCAnnotatedType) t2);
-          case LAMBDA:
-              return matchLambda((JCLambda)t1, (JCLambda)t2);
-          case ERRONEOUS: {
-              // errors match, iff their source texts match
-              SourcePositions sps = this.diffContext.trees.getSourcePositions();
-              int a1 = (int)sps.getStartPosition(t1);
-              int a2 = (int)sps.getEndPosition(t1);
-              
-              int b1 = (int)sps.getStartPosition(t2);
-              int b2 = (int)sps.getEndPosition(t2);
-              
-              if (a1 == b1 && a2 == b2) {
-                  return true;
-              }
-              
-              if (a1 == NOPOS || a2 == NOPOS || b1 == NOPOS || b2 == NOPOS) {
-                  return false;
-              }
-              if (a1 == -1 || a2 == -1 || b1 == -1 || b2 == -1) {
-                  return false;
-              }
-              String sa = diffContext.origText.substring(a1, a2);
-              String sb = diffContext.origText.substring(b1, b2);
-              
-              return sa.equals(sb);
-          }
-          default:
-              String msg = ((com.sun.source.tree.Tree)t1).getKind().toString() +
-                      " " + t1.getClass().getName();
-              throw new AssertionError(msg);
-        }
+        return switch (t1.getTag()) {
+            case TOPLEVEL -> ((JCCompilationUnit) t1).sourcefile.equals(((JCCompilationUnit) t2).sourcefile);
+            case IMPORT -> matchImport((JCImport) t1, (JCImport) t2);
+            case MODULEIMPORT -> matchModuleImport((JCModuleImport) t1, (JCModuleImport) t2);
+            case CLASSDEF -> ((JCClassDecl) t1).sym == ((JCClassDecl) t2).sym;
+            case METHODDEF -> ((JCMethodDecl) t1).sym == ((JCMethodDecl) t2).sym;
+            case VARDEF -> ((JCVariableDecl) t1).sym == ((JCVariableDecl) t2).sym;
+            case SKIP -> true;
+            case BLOCK -> matchBlock((JCBlock) t1, (JCBlock) t2);
+            case DOLOOP -> matchDoLoop((JCDoWhileLoop) t1, (JCDoWhileLoop) t2);
+            case WHILELOOP -> matchWhileLoop((JCWhileLoop) t1, (JCWhileLoop) t2);
+            case FORLOOP -> matchForLoop((JCForLoop) t1, (JCForLoop) t2);
+            case FOREACHLOOP -> matchForeachLoop((JCEnhancedForLoop) t1, (JCEnhancedForLoop) t2);
+            case LABELLED -> matchLabelled((JCLabeledStatement) t1, (JCLabeledStatement) t2);
+            case SWITCH -> matchSwitch((JCSwitch) t1, (JCSwitch) t2);
+            case SWITCH_EXPRESSION -> matchSwitchExpression((JCSwitchExpression) t1, (JCSwitchExpression) t2);
+            case CASE -> matchCase((JCCase) t1, (JCCase) t2);
+            case CONSTANTCASELABEL -> treesMatch(((JCConstantCaseLabel) t1).expr, ((JCConstantCaseLabel) t2).expr);
+            case PATTERNCASELABEL -> treesMatch(((JCPatternCaseLabel) t1).pat, ((JCPatternCaseLabel) t2).pat);
+            case DEFAULTCASELABEL -> true;
+            case ANYPATTERN -> true;
+            case BINDINGPATTERN -> treesMatch(((JCBindingPattern) t1).var, ((JCBindingPattern) t2).var);
+            case RECORDPATTERN -> matchRecordPattern((JCRecordPattern) t1, (JCRecordPattern) t2);
+            case YIELD -> treesMatch(((JCYield) t1).value, ((JCYield) t2).value);
+            case SYNCHRONIZED -> matchSynchronized((JCSynchronized) t1, (JCSynchronized) t2);
+            case TRY -> matchTry((JCTry) t1, (JCTry) t2);
+            case CATCH -> matchCatch((JCCatch) t1, (JCCatch) t2);
+            case CONDEXPR -> matchConditional((JCConditional) t1, (JCConditional) t2);
+            case IF -> matchIf((JCIf) t1, (JCIf) t2);
+            case EXEC -> treesMatch(((JCExpressionStatement) t1).expr, ((JCExpressionStatement) t2).expr);
+            case BREAK -> matchBreak((JCBreak) t1, (JCBreak) t2);
+            case CONTINUE -> matchContinue((JCContinue) t1, (JCContinue) t2);
+            case RETURN -> treesMatch(((JCReturn) t1).expr, ((JCReturn) t2).expr);
+            case THROW -> treesMatch(((JCThrow) t1).expr, ((JCThrow) t2).expr);
+            case ASSERT -> matchAssert((JCAssert) t1, (JCAssert) t2);
+            case APPLY -> matchApply((JCMethodInvocation) t1, (JCMethodInvocation) t2);
+            case NEWCLASS -> {
+                // #97501: workaround. Not sure about comparing symbols and their
+                // copying in ImmutableTreeTranslator, making workaround with
+                // minimal impact - issue has to be fixed correctly in the future.
+                if (((JCNewClass)t2).def != null) {
+                    ((JCNewClass)t2).def.sym = null;
+                }
+                yield matchNewClass((JCNewClass)t1, (JCNewClass)t2);
+            }
+            case NEWARRAY -> matchNewArray((JCNewArray) t1, (JCNewArray) t2);
+            case PARENS -> treesMatch(((JCParens) t1).expr, ((JCParens) t2).expr);
+            case ASSIGN -> matchAssign((JCAssign) t1, (JCAssign) t2);
+            case TYPECAST -> matchTypeCast((JCTypeCast) t1, (JCTypeCast) t2);
+            case TYPETEST -> matchTypeTest((JCInstanceOf) t1, (JCInstanceOf) t2);
+            case INDEXED -> matchIndexed((JCArrayAccess) t1, (JCArrayAccess) t2);
+            case SELECT -> matchSelect((JCFieldAccess) t1, (JCFieldAccess) t2);
+            case REFERENCE -> matchReference((JCMemberReference) t1, (JCMemberReference) t2);
+            case IDENT -> ((JCIdent) t1).getName().contentEquals(((JCIdent) t2).getName());
+            case LITERAL -> matchLiteral((JCLiteral) t1, (JCLiteral) t2);
+            case TYPEIDENT -> ((JCPrimitiveTypeTree) t1).typetag == ((JCPrimitiveTypeTree) t2).typetag;
+            case TYPEARRAY -> treesMatch(((JCArrayTypeTree) t1).elemtype, ((JCArrayTypeTree) t2).elemtype);
+            case TYPEAPPLY -> matchTypeApply((JCTypeApply) t1, (JCTypeApply) t2);
+            case TYPEPARAMETER -> matchTypeParameter((JCTypeParameter) t1, (JCTypeParameter) t2);
+            case WILDCARD -> matchWildcard((JCWildcard) t1, (JCWildcard) t2);
+            case TYPEUNION -> listsMatch(((JCTypeUnion) t1).alternatives, ((JCTypeUnion) t2).alternatives);
+            case TYPEINTERSECTION -> listsMatch(((JCTypeIntersection) t1).bounds, ((JCTypeIntersection) t2).bounds);
+            case TYPEBOUNDKIND -> ((TypeBoundKind) t1).kind == ((TypeBoundKind) t2).kind;
+            case ANNOTATION, TYPE_ANNOTATION -> matchAnnotation((JCAnnotation) t1, (JCAnnotation) t2);
+            case LETEXPR -> matchLetExpr((LetExpr) t1, (LetExpr) t2);
+            case POS, NEG, NOT, COMPL, PREINC, PREDEC, POSTINC, POSTDEC, NULLCHK -> matchUnary((JCUnary) t1, (JCUnary) t2);
+            case OR, AND, BITOR, BITXOR, BITAND, EQ, NE, LT, GT, LE, GE, SL, SR, USR, PLUS, MINUS, MUL, DIV, MOD -> matchBinary((JCBinary) t1, (JCBinary) t2);
+            case BITOR_ASG, BITXOR_ASG, BITAND_ASG, SL_ASG, SR_ASG, USR_ASG, PLUS_ASG, MINUS_ASG, MUL_ASG, DIV_ASG, MOD_ASG -> matchAssignop((JCAssignOp) t1, (JCAssignOp) t2);
+            case ANNOTATED_TYPE -> matchAnnotatedType((JCAnnotatedType) t1, (JCAnnotatedType) t2);
+            case LAMBDA -> matchLambda((JCLambda) t1, (JCLambda) t2);
+            case ERRONEOUS -> {
+                // errors match, iff their source texts match
+                SourcePositions sps = this.diffContext.trees.getSourcePositions();
+                int a1 = (int)sps.getStartPosition(t1);
+                int a2 = (int)sps.getEndPosition(t1);
+
+                int b1 = (int)sps.getStartPosition(t2);
+                int b2 = (int)sps.getEndPosition(t2);
+
+                if (a1 == b1 && a2 == b2) {
+                    yield true;
+                }
+
+                if (a1 == NOPOS || a2 == NOPOS || b1 == NOPOS || b2 == NOPOS) {
+                    yield false;
+                }
+                if (a1 == -1 || a2 == -1 || b1 == -1 || b2 == -1) {
+                    yield false;
+                }
+                String sa = diffContext.origText.substring(a1, a2);
+                String sb = diffContext.origText.substring(b1, b2);
+
+                yield sa.equals(sb);
+            }
+            // currently unreachable: none of these tags can reach treesMatch
+            // if something is updated without adding an implementation here -> throw
+            case PACKAGEDEF, MODULEDEF, EXPORTS, OPENS, PROVIDES, REQUIRES, USES, MODIFIERS, VARTYPE, NO_TAG -> {
+                throw new AssertionError(t1.getKind() + " " + t1.getTag() + " " + t1.getClass().getName());
+            }
+        };
     }
 
     private boolean kindChanged(long oldFlags, long newFlags) {
@@ -5707,8 +5616,7 @@ public class CasualDiff {
         // than printed anew), then surviving comments have to be printed.
         int predComments = diffPrecedingComments(oldT, newT, getOldPos(oldT), elementBounds[0], 
                 oldT.getTag() == Tag.TOPLEVEL && diffContext.forceInitialComment);
-        int retVal = -1;
-//        if (predComments < 0 && elementBounds[0] < -predComments) {
+        //        if (predComments < 0 && elementBounds[0] < -predComments) {
 //            copyTo(elementBounds[0], -predComments);
 //        }
         elementBounds[0] = Math.abs(predComments);
@@ -5723,271 +5631,104 @@ public class CasualDiff {
                     tokenSequence.offset() + lastIndex + 1 : commentsStart;
         }
 
-        switch (oldT.getTag()) {
-          case TOPLEVEL:
-              diffTopLevel((JCCompilationUnit)oldT, (JCCompilationUnit)newT, elementBounds);
-              break;
-          case MODULEDEF:
-              retVal = diffModuleDef((JCModuleDecl)oldT, (JCModuleDecl)newT, elementBounds);
-              break;
-          case REQUIRES:
-              retVal = diffRequires((JCRequires)oldT, (JCRequires)newT, elementBounds);
-              break;
-          case EXPORTS:
-              retVal = diffExports((JCExports)oldT, (JCExports)newT, elementBounds);
-              break;
-          case OPENS:
-              retVal = diffOpens((JCOpens)oldT, (JCOpens)newT, elementBounds);
-              break;
-          case PROVIDES:
-              retVal = diffProvides((JCProvides)oldT, (JCProvides)newT, elementBounds);
-              break;
-          case USES:
-              retVal = diffUses((JCUses)oldT, (JCUses)newT, elementBounds);
-              break;
-          case PACKAGEDEF:
-              retVal = diffPackage((JCPackageDecl)oldT, (JCPackageDecl)newT, getOldPos(oldT));
-              break;
-          case IMPORT:
-              retVal = diffImport((JCImport)oldT, (JCImport)newT, elementBounds);
-              break;
-          case MODULEIMPORT:
-              retVal = diffModuleImport((JCModuleImport)oldT, (JCModuleImport)newT, elementBounds);
-              break;
-          case CLASSDEF:
-              retVal = diffClassDef((JCClassDecl)oldT, (JCClassDecl)newT, elementBounds);
-              break;
-          case METHODDEF:
-              retVal = diffMethodDef((JCMethodDecl)oldT, (JCMethodDecl)newT, elementBounds);
-              break;
-          case VARDEF:
-              retVal = diffVarDef((JCVariableDecl)oldT, (JCVariableDecl)newT, elementBounds);
-              break;
-          case SKIP:
-              copyTo(elementBounds[0], elementBounds[1]);
-              retVal = elementBounds[1];
-              break;
-          case BLOCK:
-              retVal = diffBlock((JCBlock)oldT, (JCBlock)newT, elementBounds);
-              break;
-          case DOLOOP:
-              retVal = diffDoLoop((JCDoWhileLoop)oldT, (JCDoWhileLoop)newT, elementBounds);
-              break;
-          case WHILELOOP:
-              retVal = diffWhileLoop((JCWhileLoop)oldT, (JCWhileLoop)newT, elementBounds);
-              break;
-          case FORLOOP:
-              retVal = diffForLoop((JCForLoop)oldT, (JCForLoop)newT, elementBounds);
-              break;
-          case FOREACHLOOP:
-              retVal = diffForeachLoop((JCEnhancedForLoop)oldT, (JCEnhancedForLoop)newT, elementBounds);
-              break;
-          case LABELLED:
-              retVal = diffLabelled((JCLabeledStatement)oldT, (JCLabeledStatement)newT, elementBounds);
-              break;
-          case SWITCH:
-              retVal = diffSwitch((JCSwitch)oldT, (JCSwitch)newT, elementBounds);
-              break;
-          case CASE:
-              retVal = diffCase((JCCase)oldT, (JCCase)newT, elementBounds);
-              break;
-          case SYNCHRONIZED:
-              retVal = diffSynchronized((JCSynchronized)oldT, (JCSynchronized)newT, elementBounds);
-              break;
-          case TRY:
-              retVal = diffTry((JCTry)oldT, (JCTry)newT, elementBounds);
-              break;
-          case CATCH:
-              retVal = diffCatch((JCCatch)oldT, (JCCatch)newT, elementBounds);
-              break;
-          case CONDEXPR:
-              retVal = diffConditional((JCConditional)oldT, (JCConditional)newT, elementBounds);
-              break;
-          case IF:
-              retVal = diffIf((JCIf)oldT, (JCIf)newT, elementBounds);
-              break;
-          case EXEC:
-              retVal = diffExec((JCExpressionStatement)oldT, (JCExpressionStatement)newT, elementBounds);
-              break;
-          case BREAK:
-              retVal = diffBreak((JCBreak)oldT, (JCBreak)newT, elementBounds);
-              break;
-          case CONTINUE:
-              retVal = diffContinue((JCContinue)oldT, (JCContinue)newT, elementBounds);
-              break;
-          case RETURN:
-              retVal = diffReturn((JCReturn)oldT, (JCReturn)newT, elementBounds);
-              break;
-          case YIELD:
-              retVal = diffYield((JCYield)oldT, (JCYield)newT, elementBounds);
-              break;
-          case THROW:
-              retVal = diffThrow((JCThrow)oldT, (JCThrow)newT,elementBounds);
-              break;
-          case ASSERT:
-              retVal = diffAssert((JCAssert)oldT, (JCAssert)newT, elementBounds);
-              break;
-          case APPLY:
-              retVal = diffApply((JCMethodInvocation)oldT, (JCMethodInvocation)newT, elementBounds);
-              break;
-          case NEWCLASS:
-              retVal = diffNewClass((JCNewClass)oldT, (JCNewClass)newT, elementBounds);
-              break;
-          case NEWARRAY:
-              retVal = diffNewArray((JCNewArray)oldT, (JCNewArray)newT, elementBounds);
-              break;
-          case PARENS:
-              retVal = diffParens((JCParens)oldT, (JCParens)newT, elementBounds);
-              break;
-          case ASSIGN:
-              retVal = diffAssign((JCAssign)oldT, (JCAssign)newT, parent, elementBounds);
-              break;
-          case TYPECAST:
-              retVal = diffTypeCast((JCTypeCast)oldT, (JCTypeCast)newT, elementBounds);
-              break;
-          case TYPETEST:
-              retVal = diffTypeTest((JCInstanceOf)oldT, (JCInstanceOf)newT, elementBounds);
-              break;
-          case INDEXED:
-              retVal = diffIndexed((JCArrayAccess)oldT, (JCArrayAccess)newT, elementBounds);
-              break;
-          case SELECT:
-              retVal = diffSelect((JCFieldAccess)oldT, (JCFieldAccess)newT, elementBounds);
-              break;
-          case IDENT:
-              retVal = diffIdent((JCIdent)oldT, (JCIdent)newT, elementBounds);
-              break;
-          case LITERAL:
-              retVal = diffLiteral((JCLiteral)oldT, (JCLiteral)newT, elementBounds);
-              break;
-          case TYPEIDENT:
-              retVal = diffTypeIdent((JCPrimitiveTypeTree)oldT, (JCPrimitiveTypeTree)newT, elementBounds);
-              break;
-          case TYPEARRAY:
-              retVal = diffTypeArray((JCArrayTypeTree)oldT, (JCArrayTypeTree)newT, elementBounds);
-              break;
-          case TYPEAPPLY:
-              retVal = diffTypeApply((JCTypeApply)oldT, (JCTypeApply)newT, elementBounds);
-              break;
-          case TYPEPARAMETER:
-              retVal = diffTypeParameter((JCTypeParameter)oldT, (JCTypeParameter)newT, elementBounds);
-              break;
-          case WILDCARD:
-              retVal = diffWildcard((JCWildcard)oldT, (JCWildcard)newT, elementBounds);
-              break;
-          case TYPEBOUNDKIND:
-              retVal = diffTypeBoundKind((TypeBoundKind)oldT, (TypeBoundKind)newT, elementBounds);
-              break;
-          case ANNOTATION: case TYPE_ANNOTATION:
-              retVal = diffAnnotation((JCAnnotation)oldT, (JCAnnotation)newT, elementBounds);
-              break;
-          case LETEXPR:
-              diffLetExpr((LetExpr)oldT, (LetExpr)newT);
-              break;
-          case POS:
-          case NEG:
-          case NOT:
-          case COMPL:
-          case PREINC:
-          case PREDEC:
-          case POSTINC:
-          case POSTDEC:
-          case NULLCHK:
-              retVal = diffUnary((JCUnary)oldT, (JCUnary)newT, elementBounds);
-              break;
-          case OR:
-          case AND:
-          case BITOR:
-          case BITXOR:
-          case BITAND:
-          case EQ:
-          case NE:
-          case LT:
-          case GT:
-          case LE:
-          case GE:
-          case SL:
-          case SR:
-          case USR:
-          case PLUS:
-          case MINUS:
-          case MUL:
-          case DIV:
-          case MOD:
-              retVal = diffBinary((JCBinary)oldT, (JCBinary)newT, elementBounds);
-              break;
-          case BITOR_ASG:
-          case BITXOR_ASG:
-          case BITAND_ASG:
-          case SL_ASG:
-          case SR_ASG:
-          case USR_ASG:
-          case PLUS_ASG:
-          case MINUS_ASG:
-          case MUL_ASG:
-          case DIV_ASG:
-          case MOD_ASG:
-              retVal = diffAssignop((JCAssignOp)oldT, (JCAssignOp)newT, elementBounds);
-              break;
-          case ERRONEOUS:
-              retVal = diffErroneous((JCErroneous)oldT, (JCErroneous)newT, elementBounds);
-              break;
-          case MODIFIERS:
-              retVal = diffModifiers((JCModifiers) oldT, (JCModifiers) newT, parent, elementBounds[0]);
-              copyTo(retVal, elementBounds[1]);
-              break;
-          case TYPEUNION:
-              retVal = diffUnionType((JCTypeUnion) oldT, (JCTypeUnion) newT, elementBounds);
-              break;
-          case LAMBDA:
-              retVal = diffLambda((JCLambda) oldT, (JCLambda) newT, elementBounds);
-              break;
-          case REFERENCE:
-              retVal = diffMemberReference((JCMemberReference) oldT, (JCMemberReference) newT, elementBounds);
-              break;
-          case ANNOTATED_TYPE:
-              retVal = diffAnnotatedType((JCAnnotatedType)oldT, (JCAnnotatedType)newT, elementBounds);
-              break;
-          case SWITCH_EXPRESSION:
-              retVal = diffSwitchExpression((JCSwitchExpression) oldT, (JCSwitchExpression) newT, elementBounds);
-              break;
-          case BINDINGPATTERN:
-              retVal = diffBindingPattern((JCBindingPattern) oldT, (JCBindingPattern) newT, elementBounds);
-              break;
-          case DEFAULTCASELABEL:
-              copyTo(elementBounds[0], elementBounds[1]);
-              retVal = elementBounds[1];
-              break;
-          case CONSTANTCASELABEL:
-              retVal = diffConstantCaseLabel((JCConstantCaseLabel) oldT, (JCConstantCaseLabel) newT, elementBounds);
-              break;
-          case PATTERNCASELABEL:
-              retVal = diffPatternCaseLabel((JCPatternCaseLabel)oldT, (JCPatternCaseLabel)newT, elementBounds);
-              break;
-          case RECORDPATTERN:
-              retVal = diffRecordPattern((JCRecordPattern) oldT, (JCRecordPattern) newT, elementBounds);
-              break;
-          case ANYPATTERN:
-          case VARTYPE:
-              copyTo(elementBounds[0], elementBounds[1]);
-              retVal = elementBounds[1];
-              break;
-          case TYPEINTERSECTION:
-              retVal = diffTypeIntersection((JCTypeIntersection) oldT, (JCTypeIntersection) newT, elementBounds);
-              break;
-          default:
-              // handle special cases like field groups and enum constants
-              if (oldT.getKind() == Kind.OTHER) {
-                  if (oldT instanceof FieldGroupTree) {
-                      return diffFieldGroup((FieldGroupTree) oldT, (FieldGroupTree) newT, elementBounds);
-                  }
-                  break;
-              }
-              String msg = "Diff not implemented: " +
-                  ((com.sun.source.tree.Tree)oldT).getKind().toString() +
-                  " " + oldT.getClass().getName();
-              throw new AssertionError(msg);
-        }
+        int retVal = switch (oldT.getTag()) {
+            case TOPLEVEL -> {
+                diffTopLevel((JCCompilationUnit) oldT, (JCCompilationUnit) newT, elementBounds);
+                yield -1;
+            }
+            case MODULEDEF -> diffModuleDef((JCModuleDecl)oldT, (JCModuleDecl)newT, elementBounds);
+            case REQUIRES -> diffRequires((JCRequires)oldT, (JCRequires)newT, elementBounds);
+            case EXPORTS -> diffExports((JCExports)oldT, (JCExports)newT, elementBounds);
+            case OPENS -> diffOpens((JCOpens)oldT, (JCOpens)newT, elementBounds);
+            case PROVIDES -> diffProvides((JCProvides)oldT, (JCProvides)newT, elementBounds);
+            case USES -> diffUses((JCUses)oldT, (JCUses)newT, elementBounds);
+            case PACKAGEDEF -> diffPackage((JCPackageDecl)oldT, (JCPackageDecl)newT, getOldPos(oldT));
+            case IMPORT -> diffImport((JCImport)oldT, (JCImport)newT, elementBounds);
+            case MODULEIMPORT -> diffModuleImport((JCModuleImport)oldT, (JCModuleImport)newT, elementBounds);
+            case CLASSDEF -> diffClassDef((JCClassDecl)oldT, (JCClassDecl)newT, elementBounds);
+            case METHODDEF -> diffMethodDef((JCMethodDecl)oldT, (JCMethodDecl)newT, elementBounds);
+            case VARDEF -> diffVarDef((JCVariableDecl)oldT, (JCVariableDecl)newT, elementBounds);
+            case SKIP -> {
+                copyTo(elementBounds[0], elementBounds[1]);
+                yield elementBounds[1];
+            }
+            case BLOCK -> diffBlock((JCBlock)oldT, (JCBlock)newT, elementBounds);
+            case DOLOOP -> diffDoLoop((JCDoWhileLoop)oldT, (JCDoWhileLoop)newT, elementBounds);
+            case WHILELOOP -> diffWhileLoop((JCWhileLoop)oldT, (JCWhileLoop)newT, elementBounds);
+            case FORLOOP -> diffForLoop((JCForLoop)oldT, (JCForLoop)newT, elementBounds);
+            case FOREACHLOOP -> diffForeachLoop((JCEnhancedForLoop)oldT, (JCEnhancedForLoop)newT, elementBounds);
+            case LABELLED -> diffLabelled((JCLabeledStatement)oldT, (JCLabeledStatement)newT, elementBounds);
+            case SWITCH -> diffSwitch((JCSwitch)oldT, (JCSwitch)newT, elementBounds);
+            case CASE -> diffCase((JCCase)oldT, (JCCase)newT, elementBounds);
+            case SYNCHRONIZED -> diffSynchronized((JCSynchronized)oldT, (JCSynchronized)newT, elementBounds);
+            case TRY -> diffTry((JCTry)oldT, (JCTry)newT, elementBounds);
+            case CATCH -> diffCatch((JCCatch)oldT, (JCCatch)newT, elementBounds);
+            case CONDEXPR -> diffConditional((JCConditional)oldT, (JCConditional)newT, elementBounds);
+            case IF -> diffIf((JCIf)oldT, (JCIf)newT, elementBounds);
+            case EXEC -> diffExec((JCExpressionStatement)oldT, (JCExpressionStatement)newT, elementBounds);
+            case BREAK -> diffBreak((JCBreak)oldT, (JCBreak)newT, elementBounds);
+            case CONTINUE -> diffContinue((JCContinue)oldT, (JCContinue)newT, elementBounds);
+            case RETURN -> diffReturn((JCReturn)oldT, (JCReturn)newT, elementBounds);
+            case YIELD -> diffYield((JCYield)oldT, (JCYield)newT, elementBounds);
+            case THROW -> diffThrow((JCThrow)oldT, (JCThrow)newT,elementBounds);
+            case ASSERT -> diffAssert((JCAssert)oldT, (JCAssert)newT, elementBounds);
+            case APPLY -> diffApply((JCMethodInvocation)oldT, (JCMethodInvocation)newT, elementBounds);
+            case NEWCLASS -> diffNewClass((JCNewClass)oldT, (JCNewClass)newT, elementBounds);
+            case NEWARRAY -> diffNewArray((JCNewArray)oldT, (JCNewArray)newT, elementBounds);
+            case PARENS -> diffParens((JCParens)oldT, (JCParens)newT, elementBounds);
+            case ASSIGN -> diffAssign((JCAssign)oldT, (JCAssign)newT, parent, elementBounds);
+            case TYPECAST -> diffTypeCast((JCTypeCast)oldT, (JCTypeCast)newT, elementBounds);
+            case TYPETEST -> diffTypeTest((JCInstanceOf)oldT, (JCInstanceOf)newT, elementBounds);
+            case INDEXED -> diffIndexed((JCArrayAccess)oldT, (JCArrayAccess)newT, elementBounds);
+            case SELECT -> diffSelect((JCFieldAccess)oldT, (JCFieldAccess)newT, elementBounds);
+            case IDENT -> diffIdent((JCIdent)oldT, (JCIdent)newT, elementBounds);
+            case LITERAL -> diffLiteral((JCLiteral)oldT, (JCLiteral)newT, elementBounds);
+            case TYPEIDENT -> diffTypeIdent((JCPrimitiveTypeTree)oldT, (JCPrimitiveTypeTree)newT, elementBounds);
+            case TYPEARRAY -> diffTypeArray((JCArrayTypeTree)oldT, (JCArrayTypeTree)newT, elementBounds);
+            case TYPEAPPLY -> diffTypeApply((JCTypeApply)oldT, (JCTypeApply)newT, elementBounds);
+            case TYPEPARAMETER -> diffTypeParameter((JCTypeParameter)oldT, (JCTypeParameter)newT, elementBounds);
+            case WILDCARD -> diffWildcard((JCWildcard)oldT, (JCWildcard)newT, elementBounds);
+            case TYPEBOUNDKIND -> diffTypeBoundKind((TypeBoundKind)oldT, (TypeBoundKind)newT, elementBounds);
+            case ANNOTATION, TYPE_ANNOTATION -> diffAnnotation((JCAnnotation)oldT, (JCAnnotation)newT, elementBounds);
+            case LETEXPR -> {
+                diffLetExpr((LetExpr) oldT, (LetExpr) newT);
+                yield -1;
+            }
+            case POS, NEG, NOT, COMPL, PREINC, PREDEC, POSTINC, POSTDEC, NULLCHK -> diffUnary((JCUnary)oldT, (JCUnary)newT, elementBounds);
+            case OR, AND, BITOR, BITXOR, BITAND, EQ, NE, LT, GT, LE, GE, SL, SR, USR, PLUS, MINUS, MUL, DIV, MOD -> diffBinary((JCBinary)oldT, (JCBinary)newT, elementBounds);
+            case BITOR_ASG, BITXOR_ASG, BITAND_ASG, SL_ASG, SR_ASG, USR_ASG, PLUS_ASG, MINUS_ASG, MUL_ASG, DIV_ASG, MOD_ASG -> diffAssignop((JCAssignOp)oldT, (JCAssignOp)newT, elementBounds);
+            case ERRONEOUS -> diffErroneous((JCErroneous)oldT, (JCErroneous)newT, elementBounds);
+            case MODIFIERS -> {
+                int end = diffModifiers((JCModifiers) oldT, (JCModifiers) newT, parent, elementBounds[0]);
+                copyTo(end, elementBounds[1]);
+                yield end;
+            }
+            case TYPEUNION -> diffUnionType((JCTypeUnion) oldT, (JCTypeUnion) newT, elementBounds);
+            case LAMBDA -> diffLambda((JCLambda) oldT, (JCLambda) newT, elementBounds);
+            case REFERENCE -> diffMemberReference((JCMemberReference) oldT, (JCMemberReference) newT, elementBounds);
+            case ANNOTATED_TYPE -> diffAnnotatedType((JCAnnotatedType)oldT, (JCAnnotatedType)newT, elementBounds);
+            case SWITCH_EXPRESSION -> diffSwitchExpression((JCSwitchExpression) oldT, (JCSwitchExpression) newT, elementBounds);
+            case BINDINGPATTERN -> diffBindingPattern((JCBindingPattern) oldT, (JCBindingPattern) newT, elementBounds);
+            case DEFAULTCASELABEL -> {
+                copyTo(elementBounds[0], elementBounds[1]);
+                yield elementBounds[1];
+            }
+            case CONSTANTCASELABEL -> diffConstantCaseLabel((JCConstantCaseLabel) oldT, (JCConstantCaseLabel) newT, elementBounds);
+            case PATTERNCASELABEL -> diffPatternCaseLabel((JCPatternCaseLabel)oldT, (JCPatternCaseLabel)newT, elementBounds);
+            case RECORDPATTERN -> diffRecordPattern((JCRecordPattern) oldT, (JCRecordPattern) newT, elementBounds);
+            case ANYPATTERN, VARTYPE -> {
+                copyTo(elementBounds[0], elementBounds[1]);
+                yield elementBounds[1];
+            }
+            case TYPEINTERSECTION -> diffTypeIntersection((JCTypeIntersection) oldT, (JCTypeIntersection) newT, elementBounds);
+            case NO_TAG -> {
+                // the only JCTree subclass with Tag.NO_TAG is FieldGroupTree, created by this class
+                if (oldT instanceof FieldGroupTree oldFgt) {
+                    yield diffFieldGroup(oldFgt, (FieldGroupTree) newT, elementBounds);
+                }
+                throw new AssertionError("Diff not implemented: " + oldT.getKind() + " " + oldT.getTag() + " " + oldT.getClass().getName());
+            }
+        };
         if (handleImplicitLambda) {
             printer.print(")");
         }

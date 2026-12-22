@@ -831,7 +831,7 @@ public class DefaultAttributes extends Object implements AbstractFileSystem.Attr
                     return null;
                 }
                 // reading any object from the marshalled stream
-                return XMLMapAttr.Attr.unMarshallObjectRecursively(o);
+                return XMLMapAttr.Attr.unMarshallObjectRecursively(o, null);
             }
 
             return null;

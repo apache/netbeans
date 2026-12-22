@@ -1095,13 +1095,13 @@ public class NPECheck {
                         return null;
                     }
                     TreePath parPath = new TreePath(getCurrentPath(), node.getArguments().get(1));
-                    TypeMirror m = ctx.getInfo().getTrees().getTypeMirror(parPath);
+                    TypeMirror m = info.getTrees().getTypeMirror(parPath);
                     if (!Utilities.isValidType(m)) {
                         return null;
                     }
                     if (m.getKind().isPrimitive()) {
                         return NOT_NULL;
-                    } else if (NPECheck.isSafeToDereference(ctx.getInfo(), parPath)) {
+                    } else if (NPECheck.isSafeToDereference(info, parPath)) {
                         return NOT_NULL;
                     } else {
                         return null;

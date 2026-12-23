@@ -135,7 +135,11 @@ public final class GithubActionsLogListener extends Task implements BuildListene
             }
         }
         if (open) {
-            GithubActionsGroup.print("::group::" + current.getDescription());
+            String label = current.getDescription();
+            if (label == null) {
+                label = current.getName();
+            }
+            GithubActionsGroup.print("::group::" + label);
         }
     }
 

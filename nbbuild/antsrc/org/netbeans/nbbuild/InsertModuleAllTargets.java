@@ -31,8 +31,6 @@ import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Target;
 import org.apache.tools.ant.Task;
-import org.apache.tools.ant.taskdefs.Java;
-import org.apache.tools.ant.types.Path;
 import org.apache.tools.ant.taskdefs.Ant;
 import org.apache.tools.ant.taskdefs.CallTarget;
 import org.apache.tools.ant.taskdefs.Echo;
@@ -57,8 +55,13 @@ import org.apache.tools.ant.taskdefs.Property;
  */
 public final class InsertModuleAllTargets extends Task {
 
-    private static final boolean GITHUB_ACTIONS = "true".equalsIgnoreCase(System.getenv("GITHUB_ACTIONS"));
-    
+    /**
+     * Prefix of the user property mapping a generated target name to
+     * the module path used as its build-group label; read by
+     * {@link GithubActionsLogListener}.
+     */
+    public static final String MODULE_GROUP_LABEL_PREFIX = "org.netbeans.nbbuild.moduleGroupLabel.";
+
     public InsertModuleAllTargets() {}
     
     boolean checkModules = false;
@@ -159,6 +162,8 @@ public final class InsertModuleAllTargets extends Task {
                         param = call.createParam();
                         param.setName("one.cluster.name");
                         param.setValue("this-cluster");
+                        // tasks added programmatically get no owning target, which build events rely on
+                        call.setOwningTarget(t);
                         t.addTask(call);
                     }
                     namedDeps.append(",").append(clusterDep);
@@ -185,23 +190,9 @@ public final class InsertModuleAllTargets extends Task {
                 t.setDepends(namedDepsS);
                 prj.addTarget(t);
                 Echo echo = (Echo) prj.createTask("echo");
-                if (GITHUB_ACTIONS) {
-                    Java group = new Java();
-                    group.setProject(prj);
-                    group.setFork(true);
-                    group.setFailonerror(true);
-                    group.setClassname(GithubActionsGroup.class.getName());
-                    Path classpath = new Path(prj);
-                    classpath.setLocation(new File(InsertModuleAllTargets.class
-                            .getProtectionDomain().getCodeSource().getLocation().toURI()));
-                    classpath.setLocation(new File(Task.class
-                            .getProtectionDomain().getCodeSource().getLocation().toURI()));
-                    group.setClasspath(classpath);
-                    group.setOutput(new File("/dev/stdout"));
-                    group.createArg().setValue("::group::" + path);
-                    t.addTask(group);
-                }
                 echo.setMessage("Building " + path + "...");
+                // tasks added programmatically get no owning target, which build events rely on
+                echo.setOwningTarget(t);
                 t.addTask(echo);
                 Ant ant = (Ant) prj.createTask("ant");
                 ant.setDir(prj.resolveFile("../" + path));
@@ -209,25 +200,11 @@ public final class InsertModuleAllTargets extends Task {
                 Property property = ant.createProperty();
                 property.setName(ParseProjectXml.DO_NOT_RECURSE);
                 property.setValue("true");
+                ant.setOwningTarget(t);
                 t.addTask(ant);
-                if (GITHUB_ACTIONS) {
-                    Java endGroup = new Java();
-                    endGroup.setProject(prj);
-                    endGroup.setFork(true);
-                    endGroup.setFailonerror(true);
-                    endGroup.setClassname(GithubActionsGroup.class.getName());
-                    Path classpath = new Path(prj);
-                    classpath.setLocation(new File(InsertModuleAllTargets.class
-                            .getProtectionDomain().getCodeSource().getLocation().toURI()));
-                    classpath.setLocation(new File(Task.class
-                            .getProtectionDomain().getCodeSource().getLocation().toURI()));
-                    endGroup.setClasspath(classpath);
-                    endGroup.setOutput(new File("/dev/stdout"));
-                    endGroup.createArg().setValue("::endgroup::");
-                    t.addTask(endGroup);
-                }
+                prj.setUserProperty(MODULE_GROUP_LABEL_PREFIX + trg, path);
             }
-        } catch (java.net.URISyntaxException | IOException e) {
+        } catch (IOException e) {
             throw new BuildException(e.toString(), e, getLocation());
         }
     }

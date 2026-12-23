@@ -24,28 +24,29 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import org.apache.tools.ant.Task;
 
-public final class GithubActionsGroup extends Task {
+/**
+ * Prints GitHub Actions workflow commands ({@code ::group::} etc.)
+ * directly to the process output, as the Ant logging pipeline would
+ * prefix the line with the task name and break the command syntax.
+ *
+ * @author Jaroslav Tulach
+ */
+public final class GithubActionsGroup {
 
+    /** Raw standard output of this process. */
     private static final OutputStream RAW_OUT = new FileOutputStream(FileDescriptor.out);
 
-    private String message;
-
-    public void setMessage(String message) {
-        this.message = message;
+    private GithubActionsGroup() {
     }
 
-    @Override
-    public void execute() {
-        print(message);
+    /** Whether we are running on GitHub Actions. */
+    public static boolean isGitHubActions() {
+        return "true".equalsIgnoreCase(System.getenv("GITHUB_ACTIONS"));
     }
 
-    public static void main(String[] args) {
-        print(args[0]);
-    }
-
-    static synchronized void print(String message) {
+    /** Prints one workflow command line to the process output. */
+    public static synchronized void print(String message) {
         try {
             RAW_OUT.write((message + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
             RAW_OUT.flush();

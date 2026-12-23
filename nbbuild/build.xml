@@ -90,7 +90,7 @@
     <echo message="Bootstrapping NetBeans-specific Ant extensions..."/>
     <path id="bootstrap-cp">
      <pathelement location="${ant.core.lib}"/>
-     <pathelement location="${ant.home}/lib/ant-junit.jar"/>
+     <pathelement location="${ant.home}/lib/ant-junit.jar"/> <!-- referenced by GithubActionsLogListener -->
      <fileset dir="..">
         <!-- For JavaHelp indexing and link checking: -->
         <include name="platform/javahelp/external/jhall*.jar"/>

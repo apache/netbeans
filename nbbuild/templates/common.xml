@@ -586,7 +586,6 @@
                 </path>
                 <path id="test.@{test.type}.run.cp">
                     <pathelement path="${build.test.@{test.type}.classes.dir}"/>
-                    <pathelement location="${nbantext.jar}"/>
                     <!-- Cannot use <path refid="cp"/> since that uses ${module.classpath} and we want ${module.run.classpath}: -->
                     <pathelement path="${test.@{test.type}.runtime.cp}"/>
                     <pathelement path="${cp.extra}"/>
@@ -779,7 +778,7 @@
             <attribute name="test.type"/>
             <attribute name="disable.apple.ui" default="false"/>
             <sequential>
-                <github-actions-junit showoutput="true" fork="true" failureproperty="tests.failed" errorproperty="tests.failed" filtertrace="${test.filter.trace}" tempdir="${build.test.@{test.type}.results.dir}" timeout="${test.timeout}" jvm="${test.nbjdk.java}">
+                <junit showoutput="true" fork="true" failureproperty="tests.failed" errorproperty="tests.failed" filtertrace="${test.filter.trace}" tempdir="${build.test.@{test.type}.results.dir}" timeout="${test.timeout}" jvm="${test.nbjdk.java}">
                     <batchtest todir="${build.test.@{test.type}.results.dir}">
                         <fileset dir="${build.test.@{test.type}.classes.dir}" includes="${test.includes}" excludes="${test.excludes}"/>
                     </batchtest>
@@ -793,7 +792,7 @@
                     <sysproperty key="apple.awt.UIElement" value="@{disable.apple.ui}"/>
                     <formatter type="brief" usefile="false"/>
                     <formatter type="xml"/>
-                </github-actions-junit>
+                </junit>
                 <fail if="tests.failed" unless="-do.continue.after.failing.tests">Some tests failed; see details above.</fail>            
 	    </sequential>
         </macrodef>
@@ -882,7 +881,7 @@
         <macrodef name="junit-impl">
             <attribute name="test.type"/>
             <sequential>
-                <github-actions-junit showoutput="true" fork="true" failureproperty="tests.failed" errorproperty="tests.failed" filtertrace="${test.filter.trace}" tempdir="${build.test.@{test.type}.results.dir}" timeout="${test.timeout}" jvm="${test.nbjdk.java}">
+                <junit showoutput="true" fork="true" failureproperty="tests.failed" errorproperty="tests.failed" filtertrace="${test.filter.trace}" tempdir="${build.test.@{test.type}.results.dir}" timeout="${test.timeout}" jvm="${test.nbjdk.java}">
                     <batchtest todir="${build.test.@{test.type}.results.dir}">
                         <fileset dir="${test.@{test.type}.src.dir}" includes="${test.includes}"/>
                     </batchtest>
@@ -895,7 +894,7 @@
                     <jvmarg line="${run.jvmargs.ide}"/>
                     <formatter type="brief" usefile="false"/>
                     <formatter type="xml"/>
-                </github-actions-junit>
+                </junit>
                 <fail if="tests.failed" unless="-do.continue.after.failing.tests">Some tests failed; see details above.</fail>
             </sequential>
         </macrodef>
@@ -1122,7 +1121,7 @@
         <macrodef name="junit-impl">
             <attribute name="test.type"/>
             <sequential>
-                <github-actions-junit showoutput="true" fork="true" failureproperty="tests.failed" errorproperty="tests.failed" filtertrace="${test.filter.trace}" tempdir="${build.test.@{test.type}.results.dir}" timeout="${test.timeout}" jvm="${test.nbjdk.java}">
+                <junit showoutput="true" fork="true" failureproperty="tests.failed" errorproperty="tests.failed" filtertrace="${test.filter.trace}" tempdir="${build.test.@{test.type}.results.dir}" timeout="${test.timeout}" jvm="${test.nbjdk.java}">
                     <test name="${test.class}" methods="${test.methods}" todir="${build.test.@{test.type}.results.dir}"/>
                     <classpath refid="test.@{test.type}.run.cp"/>
                     <syspropertyset refid="test.@{test.type}.properties"/>
@@ -1132,7 +1131,7 @@
                     <jvmarg line="${run.jvmargs.ide}"/>
                     <formatter type="brief" usefile="false"/>
                     <formatter type="xml"/>
-                </github-actions-junit>
+                </junit>
                 <fail if="tests.failed" unless="-do.continue.after.failing.tests">Some tests failed; see details above.</fail>
             </sequential>
         </macrodef>
@@ -1272,7 +1271,7 @@
                 >
                     <classpath refid="test.@{test.type}.run.cp"/>
                 </nbprofiledirect>
-                <github-actions-junit showoutput="true" fork="true" failureproperty="tests.failed" errorproperty="tests.failed" filtertrace="${test.filter.trace}" tempdir="${build.test.@{test.type}.results.dir}" jvm="${test.nbjdk.java}">
+                <junit showoutput="true" fork="true" failureproperty="tests.failed" errorproperty="tests.failed" filtertrace="${test.filter.trace}" tempdir="${build.test.@{test.type}.results.dir}" jvm="${test.nbjdk.java}">
                     <env key="${profiler.info.pathvar}" path="${profiler.info.agentpath}:${profiler.current.path}"/>
                     <jvmarg value="${profiler.info.jvmargs.agent}"/>
                     <jvmarg line="${profiler.info.jvmargs}"/>
@@ -1284,7 +1283,7 @@
                     <jvmarg line="${test.run.args}"/>
                     <formatter type="brief" usefile="false"/>
                     <formatter type="xml"/>
-                </github-actions-junit>
+                </junit>
                 <fail if="tests.failed">Some tests failed; see details above.</fail>
             </sequential>
         </macrodef>

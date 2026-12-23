@@ -145,6 +145,10 @@ public final class InsertModuleAllTargets extends Task {
                         t.setName(clusterDep);
                         t.setLocation(getLocation());
                         t.setDepends("init");
+                        Object clusterDir = props.get(myCluster + ".dir");
+                        if (clusterDir instanceof String) {
+                            t.setDescription("Cluster " + clusterDir);
+                        }
                         prj.addTarget(t);
                         CallTarget call = (CallTarget) prj.createTask("antcall");
                         call.setTarget("build-one-cluster-dependencies");

@@ -54,15 +54,8 @@ import org.apache.tools.ant.taskdefs.Property;
  * @author Jesse Glick
  */
 public final class InsertModuleAllTargets extends Task {
-
-    /**
-     * Prefix of the user property mapping a generated target name to
-     * the module path used as its build-group label; read by
-     * {@link GithubActionsLogListener}.
-     */
-    public static final String MODULE_GROUP_LABEL_PREFIX = "org.netbeans.nbbuild.moduleGroupLabel.";
-
-    public InsertModuleAllTargets() {}
+    public InsertModuleAllTargets() {
+    }
     
     boolean checkModules = false;
     public void setCheckModules( boolean check ) {
@@ -188,6 +181,7 @@ public final class InsertModuleAllTargets extends Task {
                 t.setName(trg);
                 t.setLocation(getLocation());
                 t.setDepends(namedDepsS);
+                t.setDescription(path);
                 prj.addTarget(t);
                 Echo echo = (Echo) prj.createTask("echo");
                 echo.setMessage("Building " + path + "...");
@@ -202,7 +196,7 @@ public final class InsertModuleAllTargets extends Task {
                 property.setValue("true");
                 ant.setOwningTarget(t);
                 t.addTask(ant);
-                prj.setUserProperty(MODULE_GROUP_LABEL_PREFIX + trg, path);
+                ant.setDescription(path);
             }
         } catch (IOException e) {
             throw new BuildException(e.toString(), e, getLocation());

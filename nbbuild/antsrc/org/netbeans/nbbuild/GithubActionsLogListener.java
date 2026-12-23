@@ -122,22 +122,20 @@ public final class GithubActionsLogListener extends Task implements BuildListene
 
     @Override
     public void taskStarted(BuildEvent ev) {
-        Target target = ev.getTarget();
-        String label = target == null ? null
-                : ev.getProject().getUserProperty(InsertModuleAllTargets.MODULE_GROUP_LABEL_PREFIX + target.getName());
-        if (label == null) {
+        Target current = ev.getTarget();
+        if (!current.getName().startsWith("all-")) {
             return;
         }
         boolean open;
         synchronized (openGroups) {
             Entry top = openGroups.peek();
-            open = top == null || top.kind != Kind.MODULE || top.owner != target;
+            open = top == null || top.kind != Kind.MODULE || top.owner != current;
             if (open) {
-                openGroups.push(new Entry(Kind.MODULE, target));
+                openGroups.push(new Entry(Kind.MODULE, current));
             }
         }
         if (open) {
-            GithubActionsGroup.print("::group::" + label);
+            GithubActionsGroup.print("::group::" + current.getDescription());
         }
     }
 

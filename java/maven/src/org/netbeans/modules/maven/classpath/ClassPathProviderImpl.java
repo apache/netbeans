@@ -26,7 +26,9 @@ import java.io.File;
 import java.net.URI;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -281,7 +283,8 @@ public final class ClassPathProviderImpl implements ClassPathProvider, ActiveJ2S
                         // note that the maven compile plugin (3.5.1) does not allow 
                         // a test module-info while there is no main module info
                         () -> ftype == TYPE_SRC ? getJava8CompileClasspath() : getJava8TestCompileClasspath(),
-                        "CompileTimeClasspath")); // NOI18N           
+                        "CompileTimeClasspath", // NOI18N
+                        ftype == TYPE_TESTSRC));
     }        
     
     private ClassPath getRuntimeClasspath(int type) {
@@ -300,7 +303,8 @@ public final class ClassPathProviderImpl implements ClassPathProvider, ActiveJ2S
                             null),
                     // if there is no module-info
                     () -> getJava8RunTimeClassPath(ftype),
-                    "RuntimeClasspath"));
+                    "RuntimeClasspath", // NOI18N
+                    ftype == TYPE_TESTSRC));
     }
     
     private ClassPath getJava8RunTimeClassPath(int type) {
@@ -330,7 +334,8 @@ public final class ClassPathProviderImpl implements ClassPathProvider, ActiveJ2S
                         null,                               // legacy
                         null),
                     () -> ClassPathFactory.createClassPath(getBootClassPathImpl()),
-                    "BootClasspath")); // NOI18N
+                    "BootClasspath", // NOI18N
+                    ftype == TYPE_TESTSRC));
     }
     
     private BootClassPathImpl getBootClassPathImpl() {
@@ -472,7 +477,11 @@ public final class ClassPathProviderImpl implements ClassPathProvider, ActiveJ2S
     }
     
     private ClassPath createModuleInfoSelector(Supplier<ClassPath> hasModuleInfoClassPath, Supplier<ClassPath> noModuleInfoClassPath, String logDesc) {
-        return createMultiplexClassPath(new ModuleInfoSelector(getNBMavenProject(), hasModuleInfoClassPath, noModuleInfoClassPath, logDesc));
+        return createModuleInfoSelector(hasModuleInfoClassPath, noModuleInfoClassPath, logDesc, false);
+    }
+
+    private ClassPath createModuleInfoSelector(Supplier<ClassPath> hasModuleInfoClassPath, Supplier<ClassPath> noModuleInfoClassPath, String logDesc, boolean testScope) {
+        return createMultiplexClassPath(new ModuleInfoSelector(getNBMavenProject(), hasModuleInfoClassPath, noModuleInfoClassPath, logDesc, testScope));
     }
     
     private ClassPath createTestClassPathSelector(Supplier<ClassPath> testPath, Supplier<ClassPath> testScopedPath, String logDesc) {
@@ -496,12 +505,22 @@ public final class ClassPathProviderImpl implements ClassPathProvider, ActiveJ2S
         private final Supplier<ClassPath> noModuleInfoCP;
         private final Supplier<ClassPath> hasModuleInfoCP;
         private final String logDesc;
+        /**
+         * Whether this selector picks the classpath of the test source roots.
+         * Test sources without a module-info of their own are compiled into
+         * the main module (via {@code -XD-Xmodule}); the module-info based
+         * classpath implementation cannot resolve such a synthetic module,
+         * so it would permanently report {@link ClassPath.Flag#INCOMPLETE}
+         * and the test source root would be excluded from indexing.
+         */
+        private final boolean testScope;
         
-        public ModuleInfoSelector(NbMavenProjectImpl proj, Supplier<ClassPath> hasModuleInfoClassPath, Supplier<ClassPath> noModuleInfoClassPath, String logDesc) {
+        public ModuleInfoSelector(NbMavenProjectImpl proj, Supplier<ClassPath> hasModuleInfoClassPath, Supplier<ClassPath> noModuleInfoClassPath, String logDesc, boolean testScope) {
             super(proj);
             this.hasModuleInfoCP = hasModuleInfoClassPath;
             this.noModuleInfoCP = noModuleInfoClassPath;
             this.logDesc = logDesc;
+            this.testScope = testScope;
         }
 
         @Override
@@ -516,10 +535,14 @@ public final class ClassPathProviderImpl implements ClassPathProvider, ActiveJ2S
                         String sourceLevel = SourceLevelQuery.getSourceLevel2(moduleInfo).getSourceLevel();
                         if (sourceLevel != null && !sourceLevel.startsWith("1.")) { //NOI18N
                             // both sourceLevel and ideJDK are 9+
-                            ret = hasModuleInfoCP.get();  
+                            if (!testScope || hasModuleInfo(proj.getOriginalMavenProject().getTestCompileSourceRoots())) {
+                                ret = hasModuleInfoCP.get();
+                            } else {
+                                LOGGER.log(Level.FINER, () -> "ModuleInfoSelector %s for project %s: module-info in main sources only, using non module-info based classpath for test sources".formatted(logDesc, proj.getProjectDirectory().getPath())); // NOI18N
+                            }
                         }
                         final Object retObject = ret;
-                        LOGGER.log(Level.FINER, () -> String.format("ModuleInfoSelector %s for project %s: has module-info.java %s", logDesc, proj.getProjectDirectory().getPath(), retObject == null ? "IGNORED" : "")); // NOI18N
+                        LOGGER.log(Level.FINER, () -> "ModuleInfoSelector %s for project %s: has module-info.java %s".formatted(logDesc, proj.getProjectDirectory().getPath(), retObject == null ? "IGNORED" : "")); // NOI18N
                         break;
                     }
                 }
@@ -538,20 +561,36 @@ public final class ClassPathProviderImpl implements ClassPathProvider, ActiveJ2S
             if( (NbMavenProject.PROP_RESOURCE.equals(evt.getPropertyName()) && evt.getNewValue() instanceof URI)) {
                 File file = Utilities.toFile((URI) evt.getNewValue());
                 LOGGER.log(Level.FINER, "{0} checking reset with file {1}", new Object[] { getClass(), file });
-                for (String sourceRoot : proj.getOriginalMavenProject().getCompileSourceRoots()) {
-                    if(file.equals(new File(sourceRoot, MODULE_INFO_JAVA))) {
-                        reset = true;
-                        break;
-                    }
-                }                
+                reset = isModuleInfoFile(file, proj.getOriginalMavenProject().getCompileSourceRoots());
+                if(!reset && testScope) {
+                    reset = isModuleInfoFile(file, proj.getOriginalMavenProject().getTestCompileSourceRoots());
+                }
                 if(reset) {
                     LOGGER.log(Level.FINER, "ModuleInfoSelector {0} for project {1} resource changed: {2}", new Object[]{logDesc, proj.getProjectDirectory().getPath(), evt});
                 }
             }
             return reset;
         }
+
+        private static boolean hasModuleInfo(Collection<String> sourceRoots) {
+            for (String sourceRoot : sourceRoots) {
+                if (Files.exists(Path.of(sourceRoot, MODULE_INFO_JAVA))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static boolean isModuleInfoFile(File file, Collection<String> sourceRoots) {
+            for (String sourceRoot : sourceRoots) {
+                if (file.equals(new File(sourceRoot, MODULE_INFO_JAVA))) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
-           
+
     private static class TestModulePathSelector extends TestPathSelector {
         protected final Supplier<ClassPath> path;
         protected final Supplier<ClassPath> testPath;

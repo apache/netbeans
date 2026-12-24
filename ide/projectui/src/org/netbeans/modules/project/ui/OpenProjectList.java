@@ -42,6 +42,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringTokenizer;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -52,6 +54,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
@@ -646,83 +649,244 @@ public final class OpenProjectList {
             return getDefault().getOpenProjects();
         }
     }
-    
-    public void open( Project p ) {
-        open( new Project[] {p}, false );
-    }
 
-    public void open (Project p, boolean openSubprojects ) {
-        open( new Project[] {p}, openSubprojects );
-    }
+    public static final class OpenCloseRequest {
+        private final Project[] open;
+        private Project[] close;
+        private Project[] mainProject;
+        private boolean notifyUI;
+        private boolean prime;
+        private boolean openSubprojects;
+        private boolean asynchronously;
+        private ProgressHandle handle;
+        private Supplier<Boolean> cancellation;
+        private String groupName;
 
-    public void open( Project[] projects, boolean openSubprojects ) {
-	open(projects, openSubprojects, false);
-    }
-    
-    public void open(final Project[] projects, final boolean openSubprojects, final boolean asynchronously) {
-        open(projects, false, openSubprojects, asynchronously, null);
-    }
-
-    public void open(final Project[] projects, boolean prime, final boolean openSubprojects, final boolean asynchronously, final Project/*|null*/ mainProject) {
-        if (projects.length == 0) {
-            //nothing to do:
-            return ;
+        private OpenCloseRequest(Project[] arr) {
+            this.open = arr;
+            this.groupName = Group.getActiveGroup() instanceof Group activeGroup ? activeGroup.getName() : null;
         }
-        
-        long start = System.currentTimeMillis();
-        
-        if (asynchronously) {
+
+        public static OpenCloseRequest create(Project... prjs) {
+            return new OpenCloseRequest(prjs);
+        }
+
+        public static OpenCloseRequest create(Collection<? extends Project> prjs) {
+            return create(prjs.toArray(Project[]::new));
+        }
+
+        public OpenCloseRequest withClose(Project... prjs) {
+            this.close = prjs;
+            return this;
+        }
+
+        public OpenCloseRequest withClose(Collection<? extends Project> prjs) {
+            this.close = prjs.toArray(Project[]::new);
+            return this;
+        }
+
+        public OpenCloseRequest withCloseGroup(String name) {
+            this.groupName = name;
+            return this;
+        }
+
+        public OpenCloseRequest withPrime(boolean prime) {
+            this.prime = prime;
+            return this;
+        }
+
+        public OpenCloseRequest withSubprojects(boolean openSubprojects) {
+            this.openSubprojects = openSubprojects;
+            return this;
+        }
+
+        public OpenCloseRequest withAsync(boolean asynchronously) {
+            this.asynchronously = asynchronously;
+            return this;
+        }
+
+        public OpenCloseRequest withMainProject(Project prj) {
+            this.mainProject = new Project[] { prj };
+            return this;
+        }
+
+        public OpenCloseRequest withHandle(ProgressHandle handle) {
+            this.handle = handle;
+            return this;
+        }
+
+        public OpenCloseRequest withCloseUI(boolean notifyUI) {
+            this.notifyUI = notifyUI;
+            return this;
+        }
+
+        boolean isCancelled() {
+            return cancellation != null && cancellation.get();
+        }
+    }
+
+    public final class OpenCloseResponse {
+        private final Set<Project> opened;
+        private final Set<Project> closed;
+        private final Set<Project> stayed;
+
+        private OpenCloseResponse() {
+            this(List.of(), List.of(), List.of());
+        }
+
+        private OpenCloseResponse(Collection<? extends Project> opened, Collection<? extends Project> closed) {
+            this(opened, closed, List.of());
+        }
+
+        private OpenCloseResponse(Collection<? extends Project> opened, Collection<? extends Project> closed,
+                Collection<? extends Project> stayed) {
+            this.opened = Collections.unmodifiableSet(new LinkedHashSet<>(opened));
+            this.closed = Collections.unmodifiableSet(new LinkedHashSet<>(closed));
+            this.stayed = Collections.unmodifiableSet(new LinkedHashSet<>(stayed));
+        }
+
+        /** Set of projects that were opened by this request.
+         * @return read only set
+         */
+        public Set<? extends Project> getOpened() {
+            return opened;
+        }
+
+        /** Set of projects that were closed by this request.
+         * @return read only set
+         */
+        public Set<? extends Project> getClosed() {
+            return closed;
+        }
+
+        /** Projects that the opening request processed and found already open.
+         * Projects skipped by cancellation are not included.
+         * @return read only set
+         */
+        public Set<? extends Project> getStayed() {
+            return stayed;
+        }
+
+        private OpenCloseResponse combine(OpenCloseResponse other) {
+            Set<Project> op = new LinkedHashSet<>();
+            op.addAll(getOpened());
+            op.addAll(other.getOpened());
+            Set<Project> cl = new LinkedHashSet<>();
+            cl.addAll(getClosed());
+            cl.addAll(other.getClosed());
+            Set<Project> stayedProjects = new LinkedHashSet<>();
+            stayedProjects.addAll(getStayed());
+            stayedProjects.addAll(other.getStayed());
+            return new OpenCloseResponse(op, cl, stayedProjects);
+        }
+    }
+
+    /** Universal method to modify list of open projects. Create and configure
+     * an {@link OpenCloseRequest} object and invoke this method. The request
+     * may contain projects to close as well as projects to open. The request
+     * is processed (synchronously or {@link OpenCloseRequest#withAsync}) and
+     * returns a <em>future response</em> describing what has happened in
+     * the request and allowing to <em>apply then</em> actions.
+     *
+     * @param request configured request to open/close projects
+     * @return future describing the result
+     */
+    @Messages({
+        "# {0} - project display name", "OpenProjectList.finding_subprojects=Finding required projects of {0}",
+        "# {0} - project path", "OpenProjectList.deleted_project={0} seems to have been deleted."
+    })
+    public CompletionStage<OpenCloseResponse> modify(OpenCloseRequest request) {
+        CompletableFuture<OpenCloseResponse> closingFuture = new CompletableFuture<>();
+        if (request.close == null) {
+            closingFuture.complete(new OpenCloseResponse());
+        } else if (request.asynchronously) {
+            OPENING_RP.post(() -> closeFutureWith(closingFuture, request));
+        } else {
+            closingFuture.complete(closeImpl(request.close, request.notifyUI, request.groupName));
+        }
+
+        CompletableFuture<OpenCloseResponse> openingFuture = new CompletableFuture<>();
+        if (request.open.length == 0) {
+            openingFuture.complete(new OpenCloseResponse());
+        } else if (request.asynchronously) {
+            assert request.handle == null;
+            assert request.cancellation == null;
+
             class Cancellation extends AtomicBoolean implements Cancellable {
-                Thread t;
+                volatile Thread t;
                 @Override public boolean cancel() {
-                    if (t != null) {
-                        t.interrupt();
+                    Thread running = t;
+                    if (running != null) {
+                        running.interrupt();
                     }
                     return compareAndSet(false, true);
                 }
             }
             final Cancellation cancellation = new Cancellation();
-            final ProgressHandle handle = ProgressHandle.createHandle(CAP_Opening_Projects(), cancellation);
-            handle.start();
-            handle.progress(projects[0].getProjectDirectory().getNameExt());
-            OPENING_RP.post(new Runnable() {
-                @Override public void run() {
-                    cancellation.t = Thread.currentThread();
+            request.cancellation = cancellation::get;
+            final ProgressHandle progress = ProgressHandle.createHandle(CAP_Opening_Projects(), cancellation);
+            request.handle = progress;
+            progress.start();
+            progress.progress(request.open[0].getProjectDirectory().getNameExt());
+            closingFuture.whenComplete((closed, failure) -> {
+                if (failure != null) {
                     try {
-                        open(projects, prime, openSubprojects, handle, cancellation);
+                        progress.finish();
                     } finally {
-                        handle.finish();
+                        openingFuture.completeExceptionally(failure);
                     }
-                    if (mainProject != null && Arrays.asList(projects).contains(mainProject) && openProjects.contains(mainProject)) {
-                        setMainProject(mainProject);
-                    }
+                } else {
+                    OPENING_RP.post(() -> {
+                        cancellation.t = Thread.currentThread();
+                        try {
+                            openFutureWith(openingFuture, request);
+                        } finally {
+                            progress.finish();
+                        }
+                    });
                 }
             });
         } else {
-            open(projects, prime, openSubprojects, null, null);
-            if (mainProject != null && Arrays.asList(projects).contains(mainProject) && openProjects.contains(mainProject)) {
-                setMainProject(mainProject);
-            }
+            openFutureWith(openingFuture, request);
         }
-        
-        long end = System.currentTimeMillis();
-        
-        if (LOGGER.isLoggable(Level.FINE)) {
-            log(Level.FINE, "opening projects took: " + (end - start) + "ms");
+        var projectsReady = closingFuture.thenCombine(openingFuture, (close, open) -> close.combine(open));
+
+        if (request.mainProject != null) {
+            return projectsReady.thenApplyAsync((t) -> {
+                setMainProject(request.mainProject[0]);
+                return t;
+            }, request.asynchronously ? OPENING_RP : Runnable::run);
+        } else {
+            return projectsReady;
         }
     }
 
-    @Messages({
-        "# {0} - project display name", "OpenProjectList.finding_subprojects=Finding required projects of {0}",
-        "# {0} - project path", "OpenProjectList.deleted_project={0} seems to have been deleted."
-    })
-    public void open(Project[] projects, boolean prime, boolean openSubprojects, ProgressHandle handle, AtomicBoolean canceled) {
-        LOAD.waitFinished(0);
-            
-        List<Project> toHandle = new LinkedList<Project>();
+    private void openFutureWith(CompletableFuture<OpenCloseResponse> future, OpenCloseRequest req) {
+        try {
+            OpenCloseResponse response = openImpl(req);
+            future.complete(response);
+        } catch (Throwable t) {
+            future.completeExceptionally(t);
+        }
+    }
 
-        pchSupport.firePropertyChange(PROPERTY_WILL_OPEN_PROJECTS, null, projects);
-        for (Project p : projects) {
+    private void closeFutureWith(CompletableFuture<OpenCloseResponse> future, OpenCloseRequest req) {
+        try {
+            OpenCloseResponse response = closeImpl(req.close, req.notifyUI, req.groupName);
+            future.complete(response);
+        } catch (Throwable t) {
+            future.completeExceptionally(t);
+        }
+    }
+
+    private OpenCloseResponse openImpl(OpenCloseRequest request) {
+        LOAD.waitFinished(0);
+        long start = System.currentTimeMillis();
+
+        List<Project> toHandle = new LinkedList<>();
+
+        pchSupport.firePropertyChange(PROPERTY_WILL_OPEN_PROJECTS, null, request.open);
+        for (Project p : (request.open)) {
             Parameters.notNull("projects", p);
             try {
                 Project p2 = ProjectManager.getDefault().findProject(p.getProjectDirectory());
@@ -731,11 +895,11 @@ public final class OpenProjectList {
                 } else {
                     LOGGER.log(Level.WARNING, "Project in {0} disappeared", p.getProjectDirectory());
                 }
-                if (prime) {
+                if (request.prime && p2 != null) {
                     ActionProvider ap = p2.getLookup().lookup(ActionProvider.class);
-                    if (ap != null && 
-                        Arrays.asList(ap.getSupportedActions()).contains(ActionProvider.COMMAND_PRIME) &&
-                        ap.isActionEnabled(ActionProvider.COMMAND_PRIME, p2.getLookup())) {
+                    if (ap != null
+                            && Arrays.asList(ap.getSupportedActions()).contains(ActionProvider.COMMAND_PRIME)
+                            && ap.isActionEnabled(ActionProvider.COMMAND_PRIME, p2.getLookup())) {
                         final CountDownLatch[] await = new CountDownLatch[1];
                         ActionProgress awaitPriming = new ActionProgress() {
                             @Override
@@ -753,7 +917,7 @@ public final class OpenProjectList {
                             }
                         };
                         Lookup waitAndProject = new ProxyLookup(
-                            Lookups.singleton(awaitPriming), p2.getLookup()
+                                Lookups.singleton(awaitPriming), p2.getLookup()
                         );
                         ap.invokeAction(ActionProvider.COMMAND_PRIME, waitAndProject);
                         if (await[0] != null) {
@@ -765,168 +929,181 @@ public final class OpenProjectList {
                 LOGGER.log(Level.INFO, "Cannot convert " + p.getProjectDirectory(), ex);
             }
         }
-            
+
         try {
             LOAD.enter();
-        boolean recentProjectsChanged = false;
-        int  maxWork = 1000;
-        double workForSubprojects = maxWork / (openSubprojects ? 2.0 : 10.0);
-        double currentWork = 0;
-        Collection<Project> projectsToOpen = new LinkedHashSet<Project>();
-        
-	if (handle != null) {
-	    handle.switchToDeterminate(maxWork);
-	    handle.progress(0);
-	}
-        
-        Map<Project,Set<? extends Project>> subprojectsCache = new HashMap<Project,Set<? extends Project>>(); // #59098
-        while (!toHandle.isEmpty()) {
-            if (canceled != null && canceled.get()) {
-                break;
+            boolean recentProjectsChanged = false;
+            int maxWork = 1000;
+            double workForSubprojects = maxWork / (request.openSubprojects ? 2.0 : 10.0);
+            double currentWork = 0;
+            Collection<Project> projectsToOpen = new LinkedHashSet<Project>();
+
+            if (request.handle != null) {
+                (request.handle).switchToDeterminate(maxWork);
+                (request.handle).progress(0);
             }
 
-            Project p = toHandle.remove(0);
-            assert p != null;
-            if (!p.getProjectDirectory().isValid()) {
-                StatusDisplayer.getDefault().setStatusText(OpenProjectList_deleted_project(FileUtil.getFileDisplayName(p.getProjectDirectory())));
-                continue;
-            }
-            Set<? extends Project> subprojects = openSubprojects ? subprojectsCache.get(p) : Collections.<Project>emptySet();
-            boolean recurse = true;
-            if (subprojects == null) {
-                ProjectContainerProvider pcp = p.getLookup().lookup(ProjectContainerProvider.class);
-                if (pcp != null) {
-                    if (handle != null) {
-                        handle.progress(OpenProjectList_finding_subprojects(ProjectUtils.getInformation(p).getDisplayName()));
-                    }
-                    ProjectContainerProvider.Result res = pcp.getContainedProjects();
-                    subprojects = res.getProjects();
-                    if (res.isRecursive()) {
-                        recurse = false;
-                    }
-                } else {
-                    SubprojectProvider spp = p.getLookup().lookup(SubprojectProvider.class);
-                    if (spp != null) {
-                        if (handle != null) {
-                            handle.progress(OpenProjectList_finding_subprojects(ProjectUtils.getInformation(p).getDisplayName()));
+            Map<Project, Set<? extends Project>> subprojectsCache = new HashMap<Project, Set<? extends Project>>(); // #59098
+            while (!toHandle.isEmpty()) {
+                if (request.isCancelled()) {
+                    break;
+                }
+
+                Project p = toHandle.remove(0);
+                assert p != null;
+                if (!p.getProjectDirectory().isValid()) {
+                    StatusDisplayer.getDefault().setStatusText(OpenProjectList_deleted_project(FileUtil.getFileDisplayName(p.getProjectDirectory())));
+                    continue;
+                }
+                Set<? extends Project> subprojects = request.openSubprojects ? subprojectsCache.get(p) : Collections.<Project>emptySet();
+                boolean recurse = true;
+                if (subprojects == null) {
+                    ProjectContainerProvider pcp = p.getLookup().lookup(ProjectContainerProvider.class);
+                    if (pcp != null) {
+                        if (request.handle != null) {
+                            (request.handle).progress(OpenProjectList_finding_subprojects(ProjectUtils.getInformation(p).getDisplayName()));
                         }
-                        subprojects = spp.getSubprojects();
+                        ProjectContainerProvider.Result res = pcp.getContainedProjects();
+                        subprojects = res.getProjects();
+                        if (res.isRecursive()) {
+                            recurse = false;
+                        }
                     } else {
-                        subprojects = Collections.emptySet();
+                        SubprojectProvider spp = p.getLookup().lookup(SubprojectProvider.class);
+                        if (spp != null) {
+                            if (request.handle != null) {
+                                (request.handle).progress(OpenProjectList_finding_subprojects(ProjectUtils.getInformation(p).getDisplayName()));
+                            }
+                            subprojects = spp.getSubprojects();
+                        } else {
+                            subprojects = Collections.emptySet();
+                        }
                     }
+                    subprojectsCache.put(p, subprojects);
                 }
-                subprojectsCache.put(p, subprojects);
-            }
-            
-            projectsToOpen.add(p);
-            
-            for (Project sub : subprojects) {
-                assert sub != null;
-                if (sub != null && /** #224592 we need to test for null sub as some subprojectProvider implementations could be faulty and return null and with final releases assert won't fire */
-                    !projectsToOpen.contains(sub) && !toHandle.contains(sub)) {
-                    if (recurse) {
-                        toHandle.add(sub);
-                    } else {
-                        projectsToOpen.add(sub);
-                    }
-                }
-            }
-            
-            double workPerOneProject = (workForSubprojects - currentWork) / (toHandle.size() + 1);
-            int lastState = (int) currentWork;
-            
-            currentWork += workPerOneProject;
-            
-            if (handle != null && lastState < (int) currentWork) {
-                handle.progress((int) currentWork);
-            }
-        }
 
-        if (projectsToOpen.isEmpty()) {
-            return;
-        }
-        
-        double workPerProject = (maxWork - workForSubprojects) / projectsToOpen.size();
-        
-        final List<Project> oldprjs = new ArrayList<Project>();
-        final List<Project> newprjs = new ArrayList<Project>();
+                projectsToOpen.add(p);
+
+                for (Project sub : subprojects) {
+                    assert sub != null;
+                    if (sub != null
+                            && /**
+                             * #224592 we need to test for null sub as some
+                             * subprojectProvider implementations could be
+                             * faulty and return null and with final releases
+                             * assert won't fire
+                             */
+                            !projectsToOpen.contains(sub) && !toHandle.contains(sub)) {
+                        if (recurse) {
+                            toHandle.add(sub);
+                        } else {
+                            projectsToOpen.add(sub);
+                        }
+                    }
+                }
+
+                double workPerOneProject = (workForSubprojects - currentWork) / (toHandle.size() + 1);
+                int lastState = (int) currentWork;
+
+                currentWork += workPerOneProject;
+
+                if (request.handle != null && lastState < (int) currentWork) {
+                    (request.handle).progress((int) currentWork);
+                }
+            }
+
+            if (projectsToOpen.isEmpty()) {
+                return new OpenCloseResponse(projectsToOpen, List.of());
+            }
+
+            double workPerProject = (maxWork - workForSubprojects) / projectsToOpen.size();
+
+            final List<Project> oldprjs = new ArrayList<Project>();
+            final List<Project> newprjs = new ArrayList<Project>();
+            final Set<Project> newlyOpenedProjects = new LinkedHashSet<>();
+            final Set<Project> stayedProjects = new LinkedHashSet<>();
             MUTEX.writeAccess(new Mutex.Action<Void>() {
-            public @Override Void run() {
-                oldprjs.addAll(openProjects);
-                return null;
-            }
-        });
-        
-        for (Project p: projectsToOpen) {
-            if (canceled != null && canceled.get()) {
-                break;
-            }
-            if (handle != null) {
-                handle.progress(ProjectUtils.getInformation(p).getDisplayName());
-            }
-            
-            recentProjectsChanged |= doOpenProject(p);
-            
-            int lastState = (int) currentWork;
-            
-            currentWork += workPerProject;
-            
-            if (handle != null && lastState < (int) currentWork) {
-                handle.progress((int) currentWork);
-            }
-        }
-
-        final List<Project> openprjs = new ArrayList<Project>();
-        final boolean _recentProjectsChanged = recentProjectsChanged;
-        MUTEX.readAccess(new Mutex.Action<Void>() {
-            public @Override Void run() {
-                openprjs.addAll(openProjects);
-                return null;
-            }
-        });
-        final List<UnloadedProjectInformation> openProjectsData = projects2Unloaded(openprjs);
-        Thread.interrupted(); // just to clear status
-
-        MUTEX.writeAccess(new Mutex.Action<Void>() {
-            public @Override Void run() {
-                newprjs.addAll(openProjects);
-                saveProjectList(openProjectsData);
-                if (_recentProjectsChanged) {
-                    recentProjects.save();
+                public @Override
+                Void run() {
+                    oldprjs.addAll(openProjects);
+                    return null;
                 }
-                return null;
-            }
-        });
-        
-        final boolean recentProjectsChangedCopy = recentProjectsChanged;
-        
-        LogRecord[] addedRec = createRecord("UI_OPEN_PROJECTS", projectsToOpen.toArray(new Project[0])); // NOI18N
-        log(addedRec,"org.netbeans.ui.projects");
-        addedRec = createRecordMetrics("USG_PROJECT_OPEN", projectsToOpen.toArray(new Project[0])); // NOI18N
-        log(addedRec,"org.netbeans.ui.metrics.projects");
-        
-        Mutex.EVENT.readAccess(new Action<Void>() {
-            @Override
-            public Void run() {
-                pchSupport.firePropertyChange(PROPERTY_OPEN_PROJECTS, oldprjs.toArray(new Project[0]), newprjs.toArray(new Project[0]));
-                if ( recentProjectsChangedCopy ) {
-                    pchSupport.firePropertyChange( PROPERTY_RECENT_PROJECTS, null, null );
+            });
+
+            for (Project p : projectsToOpen) {
+                if (request.isCancelled()) {
+                    break;
                 }
-                
-                return null;
+                if (request.handle != null) {
+                    (request.handle).progress(ProjectUtils.getInformation(p).getDisplayName());
+                }
+
+                recentProjectsChanged |= doOpenProject(p, newlyOpenedProjects, stayedProjects);
+
+                int lastState = (int) currentWork;
+
+                currentWork += workPerProject;
+
+                if (request.handle != null && lastState < (int) currentWork) {
+                    (request.handle).progress((int) currentWork);
+                }
             }
-        });
+
+            final List<Project> openprjs = new ArrayList<Project>();
+            final boolean _recentProjectsChanged = recentProjectsChanged;
+            MUTEX.readAccess(new Mutex.Action<Void>() {
+                public @Override
+                Void run() {
+                    openprjs.addAll(openProjects);
+                    return null;
+                }
+            });
+            final List<UnloadedProjectInformation> openProjectsData = projects2Unloaded(openprjs);
+            Thread.interrupted(); // just to clear status
+
+            MUTEX.writeAccess(new Mutex.Action<Void>() {
+                public @Override
+                Void run() {
+                    newprjs.addAll(openProjects);
+                    saveProjectList(openProjectsData);
+                    if (_recentProjectsChanged) {
+                        recentProjects.save();
+                    }
+                    return null;
+                }
+            });
+
+            final boolean recentProjectsChangedCopy = recentProjectsChanged;
+
+            LogRecord[] addedRec = createRecord("UI_OPEN_PROJECTS", projectsToOpen.toArray(new Project[0])); // NOI18N
+            log(addedRec, "org.netbeans.ui.projects");
+            addedRec = createRecordMetrics("USG_PROJECT_OPEN", projectsToOpen.toArray(new Project[0])); // NOI18N
+            log(addedRec, "org.netbeans.ui.metrics.projects");
+
+            Mutex.EVENT.readAccess(new Action<Void>() {
+                @Override
+                public Void run() {
+                    pchSupport.firePropertyChange(PROPERTY_OPEN_PROJECTS, oldprjs.toArray(new Project[0]), newprjs.toArray(new Project[0]));
+                    if (recentProjectsChangedCopy) {
+                        pchSupport.firePropertyChange(PROPERTY_RECENT_PROJECTS, null, null);
+                    }
+
+                    return null;
+                }
+            });
+            return new OpenCloseResponse(newlyOpenedProjects, List.of(), stayedProjects);
         } finally {
             LOAD.exit();
+            log(Level.FINE, "opening projects took: " + (System.currentTimeMillis() - start) + "ms");
+        }
     }
-    }
-    
-    public void close( Project someProjects[], boolean notifyUI) {
+
+    private void close( Project someProjects[], boolean notifyUI) {
         Group act = Group.getActiveGroup();
-        close(someProjects, notifyUI, act != null ? act.getName() : null);
+        closeImpl(someProjects, notifyUI, act != null ? act.getName() : null);
     }
        
-    public void close( Project someProjects[], boolean notifyUI, String groupName ) {
+    private OpenCloseResponse closeImpl( Project someProjects[], boolean notifyUI, String groupName ) {
         boolean doSave = false;
         if (!LOAD.closeBeforeOpen(someProjects)) {
             doSave = true;
@@ -940,7 +1117,7 @@ public final class OpenProjectList {
         
         
         if (!ProjectUtilities.closeAllDocuments (projects, notifyUI, groupName )) {
-            return;
+            return new OpenCloseResponse();
         }
         
         try {
@@ -949,9 +1126,9 @@ public final class OpenProjectList {
             logProjects("close(): closing project: ", projects);
             final AtomicBoolean mainClosed = new AtomicBoolean();
             final AtomicBoolean someClosed = new AtomicBoolean();
-            final List<Project> oldprjs = new ArrayList<Project>();
-            final List<Project> newprjs = new ArrayList<Project>();
-            final List<Project> notifyList = new ArrayList<Project>();
+            final List<Project> oldprjs = new ArrayList<>();
+            final List<Project> newprjs = new ArrayList<>();
+            final List<Project> notifyList = new ArrayList<>();
             MUTEX.writeAccess(new Mutex.Action<Void>() {
                 public @Override Void run() {
                 oldprjs.addAll(openProjects);
@@ -1001,13 +1178,13 @@ public final class OpenProjectList {
             }
             if (!notifyList.isEmpty() && !groupChanging.get()) {
                 MUTEX.writeAccess(new Mutex.Action<Void>() {
-                public @Override Void run() {
-                for (Project p : notifyList) {
-                    recentProjects.add(p); // #183681: call outside of lock
-                }
-                recentProjects.save();
-                return null;
-            }
+                    public @Override Void run() {
+                        for (Project p : notifyList) {
+                            recentProjects.add(p); // #183681: call outside of lock
+                        }
+                        recentProjects.save();
+                        return null;
+                    }
                 });
             }
             //#125750 not necessary to call notifyClosed() under synchronized lock.
@@ -1053,6 +1230,7 @@ public final class OpenProjectList {
             log(removedRec, "org.netbeans.ui.projects");
             removedRec = createRecordMetrics("USG_PROJECT_CLOSE", projects); // NOI18N
             log(removedRec, "org.netbeans.ui.metrics.projects");
+            return new OpenCloseResponse(List.of(), notifyList);
         } finally {
             ProjectUtilities.WaitCursor.hide();
             LOAD.exit();
@@ -1102,7 +1280,7 @@ public final class OpenProjectList {
         });
     }
     
-    public void setMainProject( Project project ) {
+    private void setMainProject( Project project ) {
         LOGGER.log(Level.FINER, "Setting main project: {0}", project); // NOI18N
         logProjects("setMainProject(): openProjects == ", openProjects.toArray(new Project[0])); // NOI18N
         //called here to avoid wrapping projectManager.MUTEX within PrivateMutex.MUTEX
@@ -1373,7 +1551,8 @@ public final class OpenProjectList {
         return items;
     }
 
-    private boolean doOpenProject(final @NonNull Project p) {
+    private boolean doOpenProject(final @NonNull Project p, Collection<Project> newlyOpenedProjects,
+            Collection<Project> stayedProjects) {
         LOGGER.log(Level.FINER, "doOpenProject: {0}", p);
         final AtomicBoolean alreadyOpen = new AtomicBoolean();
         boolean recentProjectsChanged = MUTEX.writeAccess(new Mutex.Action<Boolean>() {
@@ -1383,6 +1562,7 @@ public final class OpenProjectList {
                 // TODO An old hack due to broken equals() contract; see https://bz.apache.org/netbeans/show_bug.cgi?id=156536
                 if (p.equals(existing) || existing.equals(p)) {
                     alreadyOpen.set(true);
+                    stayedProjects.add(p);
                     return false;
                 }
             }
@@ -1400,7 +1580,9 @@ public final class OpenProjectList {
         }
         logProjects("doOpenProject(): openProjects == ", openProjects.toArray(new Project[0])); // NOI18N
         // Notify projects opened
-        notifyOpened(p);
+        if (notifyOpened(p)) {
+            newlyOpenedProjects.add(p);
+        }
 
         OPENING_RP.post(new Runnable() {
             public @Override void run() {

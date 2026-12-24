@@ -75,7 +75,6 @@ public class SetMainProject extends ProjectAction implements PropertyChangeListe
     private static Preferences prefs() {
         return NbPreferences.forModule(SetMainProject.class);
     }
-    private static final RequestProcessor RP = new RequestProcessor(SetMainProject.class);
     
     protected JMenu subMenu;
     private boolean empty;
@@ -105,11 +104,13 @@ public class SetMainProject extends ProjectAction implements PropertyChangeListe
                 public void run() {
                     final Project[] projects = ActionsUtil.getProjects(data);
                     if (projects.length == 1) {
+                        var req = OpenProjectList.OpenCloseRequest.create();
                         if (projects[0] == OpenProjectList.getDefault().getMainProject()) {
-                            OpenProjectList.getDefault().setMainProject(null);
+                            req.withMainProject(null);
                         } else {
-                            OpenProjectList.getDefault().setMainProject(projects[0]);
+                            req.withMainProject(projects[0]);
                         }
+                        OpenProjectList.getDefault().modify(req);
                     }        
                 }
             });            
@@ -344,7 +345,10 @@ public class SetMainProject extends ProjectAction implements PropertyChangeListe
             if (e.getSource() instanceof JMenuItem jmi) {
                 final Project project = getItemProject(jmi);
                 prefs().putBoolean(CONTEXT_MENU_ITEM_ENABLED, project != null);
-                RP.post(() -> OpenProjectList.getDefault().setMainProject(project));   
+                var req = OpenProjectList.OpenCloseRequest.create()
+                    .withAsync(true)
+                    .withMainProject(project);
+                OpenProjectList.getDefault().modify(req);
             }            
         }   
     }       

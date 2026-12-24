@@ -654,10 +654,10 @@ public class ProjectsRootNode extends AbstractNode {
                 setProjectFilesAsynch();
             } else {
                 if (newProj == null) {
-                    //#228790 use RP instead of EventQueue.invokeLater, job can block on project write mutex
-                    RP.post(() -> {
-                        OpenProjectList.getDefault().close(new Project[] { pair.project() }, false);
-                    });
+                    var req = OpenProjectList.OpenCloseRequest.create()
+                        .withClose(pair.project())
+                        .withAsync(true);
+                    OpenProjectList.getDefault().modify(req);
                 }
                 if (OpenProjectList.LOGGER.isLoggable(Level.FINER)) {
                     OpenProjectList.log(Level.FINER, "wrong directories. current: " + fo

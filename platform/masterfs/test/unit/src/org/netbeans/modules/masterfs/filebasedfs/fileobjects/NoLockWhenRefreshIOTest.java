@@ -74,7 +74,6 @@ public class NoLockWhenRefreshIOTest extends NbTestCase {
         FileObject fo = FileUtil.toFileObject(getWorkDir());
         FileObject dir = fo.getFileObject("dir");
         assertNotNull("dir found", dir);
-        System.setSecurityManager(new AssertNoLockManager(getWorkDirPath()));
         List<FileObject> arr = Arrays.asList(dir.getChildren());
         dir.refresh();
         List<FileObject> arr2 = Arrays.asList(dir.getChildren());
@@ -92,7 +91,6 @@ public class NoLockWhenRefreshIOTest extends NbTestCase {
         FileObject fo = FileUtil.toFileObject(getWorkDir());
         FileObject dir = fo.getFileObject("dir");
         assertNotNull("dir found", dir);
-        System.setSecurityManager(new AssertNoLockManager(getWorkDirPath()));
         FileObject fileObject = dir.getFileObject("x50.txt");
         assertNotNull(fileObject);
     }

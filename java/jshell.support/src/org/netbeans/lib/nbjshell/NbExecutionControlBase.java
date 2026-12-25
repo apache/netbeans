@@ -57,10 +57,12 @@ public class NbExecutionControlBase extends StreamingExecutionControl implements
                 return Collections.emptyMap();
             }
             result = (Map<String, String>)o;
-        } catch (RunException | InternalException ex) {
-            LOG.log(Level.INFO, "Error invoking JShell agent", ex.toString());
-        } catch (EngineTerminationException ex) {
-            shutdown();
+        } catch (ExecutionControlException ex) {
+            if (ex instanceof EngineTerminationException) {
+                shutdown();
+            } else {
+                LOG.log(Level.INFO, "Error invoking JShell agent", ex.toString());
+            }
         }
         return result;
     }

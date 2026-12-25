@@ -108,10 +108,12 @@ public class RunExecutionEnvironment extends NbExecutionControlBase implements R
             Object o = stopStream.extensionCommand("nb_stop", id);
             LOG.log(Level.FINE, "Sending STOP command for agent ID: " + id);
             int success = (o instanceof Integer) ? (Integer)o : -1;
-        } catch (RunException | InternalException ex) {
-            LOG.log(Level.INFO, "Error invoking JShell agent", ex.toString());
-        } catch (EngineTerminationException ex) {
-            shutdown();
+        } catch (ExecutionControlException ex) {
+            if (ex instanceof EngineTerminationException) {
+                shutdown();
+            } else {
+                LOG.log(Level.INFO, "Error invoking JShell agent", ex.toString());
+            }
         } catch (IOException ex) {
             LOG.log(Level.FINE, "STOP agent creation failed", ex);
         }

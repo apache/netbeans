@@ -209,7 +209,8 @@ public class DockerEventBus implements Closeable, DockerEvent.Listener, Connecti
                             }
                             DockerActionAccessor.getDefault().events(remote, lastEvent != null ? lastEvent.getTime() : null,
                                     DockerEventBus.this, DockerEventBus.this);
-                        } catch (DockerException ex) {
+                        } catch (DockerException | RuntimeException ex) {
+                            // the reader must survive whatever happens, it retries after INTERVAL
                             synchronized (DockerEventBus.this) {
                                 if (stop) {
                                     return;
@@ -218,7 +219,9 @@ public class DockerEventBus implements Closeable, DockerEvent.Listener, Connecti
                             LOGGER.log(Level.INFO, null, ex);
                         }
 
-                        blocked = true;
+                        synchronized (DockerEventBus.this) {
+                            blocked = true;
+                        }
                         try {
                             Thread.sleep(INTERVAL);
                         } catch (InterruptedException ex) {

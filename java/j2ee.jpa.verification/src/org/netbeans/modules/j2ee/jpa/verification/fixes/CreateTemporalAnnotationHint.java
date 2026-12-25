@@ -37,6 +37,7 @@ import org.netbeans.api.java.source.JavaSource;
 import org.netbeans.api.java.source.TreeMaker;
 import org.netbeans.api.java.source.WorkingCopy;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemFinder;
 import org.netbeans.spi.editor.hints.ChangeInfo;
 import org.netbeans.spi.editor.hints.Fix;
@@ -47,8 +48,8 @@ import org.openide.util.NbBundle;
  * @author Tomasz.Slota@Sun.COM
  */
 public class CreateTemporalAnnotationHint implements Fix {
-        private FileObject fileObject;
-    private ElementHandle<Element> elementHandle;
+    private final FileObject fileObject;
+    private final ElementHandle<Element> elementHandle;
     
     /** Creates a new instance of ImplementSerializable */
     public CreateTemporalAnnotationHint(FileObject fileObject, ElementHandle<Element> elementHandle) {
@@ -56,10 +57,13 @@ public class CreateTemporalAnnotationHint implements Fix {
         this.fileObject = fileObject;
     }
     
+        @Override
     public ChangeInfo implement(){
         CancellableTask<WorkingCopy> task = new CancellableTask<WorkingCopy>(){
+            @Override
             public void cancel() {}
             
+            @Override
             public void run(WorkingCopy workingCopy) throws Exception {
                 workingCopy.toPhase(JavaSource.Phase.RESOLVED);
                 Element elem = elementHandle.resolve(workingCopy);
@@ -70,21 +74,26 @@ public class CreateTemporalAnnotationHint implements Fix {
                     
                     ModifiersTree modifiersTree = null;
                     
-                    if (tree.getKind() == Tree.Kind.VARIABLE){
-                        modifiersTree = ((VariableTree)tree).getModifiers();
-                    }
-                    else if (tree.getKind() == Tree.Kind.METHOD){
-                        modifiersTree = ((MethodTree)tree).getModifiers();
-                    }
-                    else{
-                        throw new IllegalStateException();
+                    switch (tree.getKind()) {
+                        case VARIABLE:
+                            modifiersTree = ((VariableTree)tree).getModifiers();
+                            break;
+                        case METHOD:
+                            modifiersTree = ((MethodTree)tree).getModifiers();
+                            break;
+                        default:
+                            throw new IllegalStateException("Invalid kind:" + tree.getKind());
                     }
                     
-                    TypeElement temporalAnnType = workingCopy.getElements().getTypeElement(JPAAnnotations.TEMPORAL);
+                    boolean isJakarta = JPAHelper.isJakarta(
+                            workingCopy.getElementUtilities().enclosingTypeElement(elem), workingCopy.getElements());
+                    TypeElement temporalAnnType = workingCopy.getElements().getTypeElement(
+                            isJakarta ? JPAAnnotations.JAKARTA_TEMPORAL : JPAAnnotations.JAVAX_TEMPORAL);
                     Tree annType = make.QualIdent(temporalAnnType);
-                    AnnotationTree temporalAnn = make.Annotation(annType, Collections.singletonList(make.Identifier("javax.persistence.TemporalType.DATE")));
+                    AnnotationTree temporalAnn = make.Annotation(annType, Collections.singletonList(make.Identifier(
+                            isJakarta ? JPAAnnotations.JAKARTA_TEMPORAL_TYPE_DATE : JPAAnnotations.JAVAX_TEMPORAL_TYPE_DATE)));
                     
-                    List<AnnotationTree> newAnnots = new ArrayList<AnnotationTree>();
+                    List<AnnotationTree> newAnnots = new ArrayList<>();
                     newAnnots.addAll(modifiersTree.getAnnotations());
                     newAnnots.add(temporalAnn);
                     
@@ -104,15 +113,18 @@ public class CreateTemporalAnnotationHint implements Fix {
         return null;
     }
     
+        @Override
     public int hashCode(){
         return 1;
     }
     
+        @Override
     public boolean equals(Object o){
         // TODO: implement equals properly
         return super.equals(o);
     }
     
+        @Override
     public String getText(){
         return NbBundle.getMessage(CreatePersistenceUnit.class, "LBL_CreateTemporalAnnotationHint");
     }

@@ -34,9 +34,12 @@ public class CreateOneToManyRelationshipHint extends AbstractCreateRelationshipH
             ElementHandle<TypeElement> classHandle,
             AccessType accessType,
             String localAttrName,
-            String targetEntityClassName) {
+            String targetEntityClassName,
+            boolean isJakarta) {
         super(fileObject, classHandle, accessType, localAttrName, targetEntityClassName,
-                JPAAnnotations.ONE_TO_MANY, JPAAnnotations.MANY_TO_ONE);
+                isJakarta ? JPAAnnotations.JAKARTA_ONE_TO_MANY : JPAAnnotations.JAVAX_ONE_TO_MANY,
+                isJakarta ? JPAAnnotations.JAKARTA_MANY_TO_ONE : JPAAnnotations.JAVAX_MANY_TO_ONE,
+                isJakarta);
     }
     
     @Override protected CreateRelationshipPanel.AvailableSelection getAvailableRelationTypeSelection() {

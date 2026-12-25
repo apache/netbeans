@@ -28,6 +28,7 @@ import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
@@ -43,6 +44,7 @@ import org.netbeans.spi.java.hints.ErrorDescriptionFactory;
 import org.netbeans.spi.java.hints.Hint;
 import org.netbeans.spi.java.hints.HintContext;
 import org.netbeans.spi.java.hints.TriggerPattern;
+import org.netbeans.spi.java.hints.TriggerPatterns;
 import org.openide.util.NbBundle;
 
 /**
@@ -64,9 +66,12 @@ import org.openide.util.NbBundle;
     "NoIdClassOnEntitySubclass.display.name=Verify IdClass in entity subclass"})
 public class NoIdClassOnEntitySubclass {
 
-    @TriggerPattern(value = JPAAnnotations.ENTITY)
+    @TriggerPatterns(value = {
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ENTITY)
+    })
     public static ErrorDescription apply(final HintContext hc) {
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if it is an annotation
         }
 
@@ -97,7 +102,7 @@ public class NoIdClassOnEntitySubclass {
                             Entity parentEntity = ModelUtils.getEntity(((JPAProblemContext) ctx).getMetaData(), superClassElem);
 
                             if (parentEntity != null) {
-                                Set<String> parentEntityIds = new HashSet<String>(1);
+                                Set<String> parentEntityIds = new HashSet<>(1);
 
                                 for (Id id : parentEntity.getAttributes().getId()) {
                                     parentEntityIds.add(id.getName());

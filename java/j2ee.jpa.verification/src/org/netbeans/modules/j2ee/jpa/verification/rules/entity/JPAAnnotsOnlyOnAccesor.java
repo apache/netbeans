@@ -27,6 +27,7 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.ElementFilter;
 import org.netbeans.modules.j2ee.jpa.model.AccessType;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
@@ -57,11 +58,15 @@ import org.openide.util.NbBundle;
 public class JPAAnnotsOnlyOnAccesor {
 
     @TriggerPatterns(value = {
-        @TriggerPattern(value = JPAAnnotations.ENTITY),
-        @TriggerPattern(value = JPAAnnotations.EMBEDDABLE),
-        @TriggerPattern(value = JPAAnnotations.MAPPED_SUPERCLASS)})
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_MAPPED_SUPERCLASS),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_MAPPED_SUPERCLASS)
+    })
     public static Collection<ErrorDescription> apply(HintContext hc) {
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if it is an annotation
         }
 
@@ -81,7 +86,7 @@ public class JPAAnnotsOnlyOnAccesor {
         for (ExecutableElement method : ElementFilter.methodsIn(subject.getEnclosedElements())) {
             if (!isAccessor(method)) {
                 for (String annotName : ModelUtils.extractAnnotationNames(method)) {
-                    if (JPAAnnotations.MEMBER_LEVEL.contains(annotName)) {
+                    if (JPAAnnotations.ALL_MEMBER_LEVEL.contains(annotName)) {
                         Tree elementTree = ctx.getCompilationInfo().getTrees().getTree(method);
 
                         Utilities.TextSpan underlineSpan = Utilities.getUnderlineSpan(

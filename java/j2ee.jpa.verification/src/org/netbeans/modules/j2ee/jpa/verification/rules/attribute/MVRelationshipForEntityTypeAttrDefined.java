@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
@@ -31,6 +32,8 @@ import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import org.netbeans.api.java.source.ElementHandle;
 import org.netbeans.modules.j2ee.jpa.model.AttributeWrapper;
+import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAEntityAttributeCheck;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
@@ -56,11 +59,23 @@ import org.openide.util.NbBundle;
  */
 public class MVRelationshipForEntityTypeAttrDefined extends JPAEntityAttributeCheck {
 
+    private static final Set<String> MULTI_VALUED_MAPPINGS = Set.of(
+            JPAAnnotations.JAKARTA_ONE_TO_MANY, JPAAnnotations.JAKARTA_MANY_TO_MANY,
+            JPAAnnotations.JAKARTA_ELEMENT_COLLECTION, JPAAnnotations.JAKARTA_TRANSIENT,
+            JPAAnnotations.JAVAX_ONE_TO_MANY, JPAAnnotations.JAVAX_MANY_TO_MANY,
+            JPAAnnotations.JAVAX_ELEMENT_COLLECTION, JPAAnnotations.JAVAX_TRANSIENT);
+
     @Override
     public Collection<ErrorDescription> check(final JPAProblemContext ctx, final HintContext hc, final AttributeWrapper attrib) {
 
         // Not applicable for embeddable classes, which do not have relationships.
         if (ctx.isEmbeddable()) {
+            return null;
+        }
+
+        // the metadata model may be stale (e.g. right after a fix added a relationship),
+        // check the editor content too
+        if (JPAHelper.getFirstAnnotationFromGivenSet(attrib.getJavaElement(), MULTI_VALUED_MAPPINGS) != null) {
             return null;
         }
 
@@ -88,18 +103,20 @@ public class MVRelationshipForEntityTypeAttrDefined extends JPAEntityAttributeCh
                                 if (entity != null) {
                                     ElementHandle<TypeElement> classHandle = ElementHandle.create(ctx.getJavaClass());
                                     ElementHandle<Element> elemHandle = ElementHandle.create(attrib.getJavaElement());
+                                    boolean isJakarta = JPAHelper.isJakarta(ctx.getJavaClass(), ctx.getCompilationInfo().getElements());
 
                                     Fix fix1 = new CreateUnidirOneToManyRelationshipHint(ctx.getFileObject(),
-                                            classHandle, elemHandle);
+                                            classHandle, elemHandle, isJakarta);
 
                                     Fix fix2 = new CreateOneToManyRelationshipHint(ctx.getFileObject(),
-                                            classHandle, ctx.getAccessType(), attrib.getName(), remoteClassName);
+                                            classHandle, ctx.getAccessType(), attrib.getName(), remoteClassName, isJakarta);
 
                                     Fix fix3 = new CreateManyToManyRelationshipHint(ctx.getFileObject(),
                                             classHandle,
                                             ctx.getAccessType(),
                                             attrib.getName(),
-                                            remoteClassName);
+                                            remoteClassName,
+                                            isJakarta);
 
                                     Tree elementTree = ctx.getCompilationInfo().getTrees().getTree(attrib.getJavaElement());
 

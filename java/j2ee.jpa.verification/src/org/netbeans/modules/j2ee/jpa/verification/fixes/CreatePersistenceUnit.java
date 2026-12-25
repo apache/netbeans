@@ -34,36 +34,38 @@ import org.openide.util.NbBundle;
  * @author Tomasz.Slota@Sun.COM
  */
 public class CreatePersistenceUnit implements Fix {
-    private Project project;
+    private final Project project;
     
     /** Creates a new instance of CreatePersistenceUnit */
     public CreatePersistenceUnit(Project project) {
         this.project = project;
     }
     
+    @Override
     public ChangeInfo implement(){
-        SwingUtilities.invokeLater(new Runnable(){
-            public void run() {
-                try{
-                    Util.createPersistenceUnitUsingWizard(project, null);
-                } catch(InvalidPersistenceXmlException e){
-                    JPAProblemFinder.LOG.log(Level.WARNING, e.getMessage(), e);
-                }
+        SwingUtilities.invokeLater(() -> {
+            try{
+                Util.createPersistenceUnitUsingWizard(project, null);
+            } catch(InvalidPersistenceXmlException e){
+                JPAProblemFinder.LOG.log(Level.WARNING, e.getMessage(), e);
             }
         });
         
         return null;
     }
     
+    @Override
     public int hashCode(){
         return this.getClass().getName().hashCode();
     }
     
+    @Override
     public boolean equals(Object o){
         // TODO: implement equals properly
         return super.equals(o);
     }
     
+    @Override
     public String getText(){
         return NbBundle.getMessage(CreatePersistenceUnit.class, "LBL_CreatePersistenceUnitHint");
     }

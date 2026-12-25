@@ -45,6 +45,7 @@ import org.eclipse.persistence.jpa.jpql.JPQLQueryProblemResourceBundle;
 import org.eclipse.persistence.jpa.jpql.parser.DefaultEclipseLinkJPQLGrammar;
 import org.eclipse.persistence.jpa.jpql.tools.DefaultJPQLQueryHelper;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.common.ProblemContext;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModel;
@@ -84,7 +85,14 @@ public class JPQLValidation {
      * Creates a new instance of NonFinalClass
      */
     @TriggerPatterns(value = {
-        @TriggerPattern(value = JPAAnnotations.NAMED_QUERY),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_NAMED_QUERY),
+        @TriggerPattern(
+                value = "$em.createQuery",
+                constraints =
+                @ConstraintVariableType(
+                variable = "$em",
+                type = "jakarta.persistence.EntityManager")),//NOI18N
+        @TriggerPattern(value = JPAAnnotations.JAVAX_NAMED_QUERY),
         @TriggerPattern(
                 value = "$em.createQuery",
                 constraints =
@@ -93,7 +101,7 @@ public class JPQLValidation {
                 type = "javax.persistence.EntityManager"))//NOI18N
     })
     public static ErrorDescription apply(HintContext hc) {
-        if (hc.isCanceled() || ((hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION) && hc.getVariables().get("$em") == null)) {//NOI18N
+        if (hc.isCanceled() || (!JPAHelper.isAnnotationTrigger(hc.getPath()) && hc.getVariables().get("$em") == null)) {//NOI18N
             return null;
         }
         boolean emCreate = hc.getVariables().get("$em") != null;
@@ -106,14 +114,14 @@ public class JPQLValidation {
             queryPath = hc.getPath();
             it1.next();
             Tree tr = it1.next();
-            if (tr instanceof MethodInvocationTree) {
-                for(ExpressionTree et:((MethodInvocationTree )tr).getArguments()) {
+            if (tr instanceof MethodInvocationTree methodInvocationTree) {
+                for(ExpressionTree et:methodInvocationTree.getArguments()) {
 
-                        if (et instanceof LiteralTree) {
-                            query = ((LiteralTree) et).getValue() != null ? ((LiteralTree) et).getValue().toString() : null;
+                        if (et instanceof LiteralTree literalTree) {
+                            query = literalTree.getValue() != null ? literalTree.getValue().toString() : null;
                             break;
-                        } else if (et instanceof BinaryTree) {
-                            query = queryFromBinaryTree((BinaryTree) et);
+                        } else if (et instanceof BinaryTree binaryTree) {
+                            query = queryFromBinaryTree(binaryTree);
                             break;
                         } else {
                             query = null;//can't parse, smth unknown
@@ -127,19 +135,17 @@ public class JPQLValidation {
         } else {
             while (it1.hasNext()) {
                 Tree tr = it1.next();
-                if (tr instanceof AnnotationTree) {
-                    AnnotationTree at = (AnnotationTree) tr;
+                if (tr instanceof AnnotationTree at) {
                     for (ExpressionTree exp : at.getArguments()) {
-                        if (exp instanceof AssignmentTree) {
-                            AssignmentTree ast = (AssignmentTree) exp;
+                        if (exp instanceof AssignmentTree ast) {
                             if ("query".equals(ast.getVariable().toString())) { //NOI18N
                                 ExpressionTree et = ast.getExpression();
                                 hc.getInfo().getCompilationUnit().getPackageAnnotations();
                                 queryPath = TreePath.getPath(hc.getInfo().getCompilationUnit(), ast.getVariable());//let's underline queryattribute name only
-                                if (et instanceof LiteralTree) {
-                                    query = ((LiteralTree) et).getValue().toString();
-                                } else if (et instanceof BinaryTree) {
-                                    query = queryFromBinaryTree((BinaryTree) et);
+                                if (et instanceof LiteralTree literalTree) {
+                                    query = literalTree.getValue().toString();
+                                } else if (et instanceof BinaryTree binaryTree) {
+                                    query = queryFromBinaryTree(binaryTree);
                                 } else {
                                     query = null;//can't parse, smth unknown
                                 }
@@ -181,7 +187,7 @@ public class JPQLValidation {
                     } catch (NullPointerException ex) {
                         JPAProblemFinder.LOG.log(Level.INFO, "NPE in jpql validation: " + ex.getMessage(), ex);
                     }
-                    if (tmp != null && tmp.size() > 0) {
+                    if (tmp != null && !tmp.isEmpty()) {
                         problems.addAll(tmp);
                     }
                     return null;
@@ -192,7 +198,7 @@ public class JPQLValidation {
 
         helper.dispose();
         ErrorDescription ret = null;
-        if (!hc.isCanceled() && problems.size() > 0) {
+        if (!hc.isCanceled() && !problems.isEmpty()) {
             ListResourceBundle msgBundle;
             try {
                 msgBundle = (ListResourceBundle) ResourceBundle.getBundle(JPQLQueryProblemResourceBundle.class.getName());//NOI18N
@@ -216,21 +222,21 @@ public class JPQLValidation {
     private static String queryFromBinaryTree(BinaryTree bt) {
         String query = "";
         while (bt.getLeftOperand() instanceof BinaryTree) {
-            if (bt.getRightOperand() instanceof LiteralTree) {
-                query = ((LiteralTree) bt.getRightOperand()).getValue().toString() + query;
+            if (bt.getRightOperand() instanceof LiteralTree literalTree) {
+                query = literalTree.getValue().toString() + query;
             } else {
                 query = null;
                 return query;
             }
             bt = (BinaryTree) bt.getLeftOperand();
         }
-        if (bt.getRightOperand() instanceof LiteralTree) {
-            query = ((LiteralTree) bt.getRightOperand()).getValue().toString() + query;
+        if (bt.getRightOperand() instanceof LiteralTree literalTree) {
+            query = literalTree.getValue().toString() + query;
         } else {
             query = null;
         }
-        if (bt.getLeftOperand() instanceof LiteralTree) {
-            query = ((LiteralTree) bt.getLeftOperand()).getValue().toString() + query;
+        if (bt.getLeftOperand() instanceof LiteralTree literalTree) {
+            query = literalTree.getValue().toString() + query;
         } else {
             query = null;
 

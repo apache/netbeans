@@ -21,7 +21,6 @@ package org.netbeans.modules.j2ee.jpa.verification.rules.entity;
 import com.sun.source.tree.Tree;
 import com.sun.source.util.TreePath;
 import java.io.IOException;
-import java.util.Collections;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
@@ -37,9 +36,7 @@ import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
 import org.netbeans.modules.j2ee.jpa.verification.fixes.CreateId;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModel;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModelAction;
-import org.netbeans.modules.j2ee.persistence.api.metadata.orm.Entity;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.EntityMappingsMetadata;
-import org.netbeans.modules.j2ee.persistence.api.metadata.orm.MappedSuperclass;
 import org.netbeans.spi.editor.hints.ErrorDescription;
 import org.netbeans.spi.editor.hints.Fix;
 import org.netbeans.spi.editor.hints.Severity;
@@ -47,6 +44,7 @@ import org.netbeans.spi.java.hints.ErrorDescriptionFactory;
 import org.netbeans.spi.java.hints.Hint;
 import org.netbeans.spi.java.hints.HintContext;
 import org.netbeans.spi.java.hints.TriggerPattern;
+import org.netbeans.spi.java.hints.TriggerPatterns;
 import org.openide.util.NbBundle;
 
 /**
@@ -70,9 +68,12 @@ import org.openide.util.NbBundle;
     "IdDefinedInHierarchy.desc=Id is required for entities"})
 public class IdDefinedInHierarchy {
 
-    @TriggerPattern(value = JPAAnnotations.ENTITY)//NOI18N
+    @TriggerPatterns(value = {
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ENTITY),//NOI18N
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ENTITY)//NOI18N
+    })
     public static ErrorDescription apply(HintContext hc) {
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if it is an annotation
         }
 
@@ -83,6 +84,11 @@ public class IdDefinedInHierarchy {
         TypeElement javaClass = ctx.getJavaClass();
 
         if (ctx.getModelElement() == null) {
+            return null;
+        }
+
+        // the metadata model reflects saved files only; check the editor content too
+        if (JPAHelper.hasIdInJavaHierarchy(javaClass)) {
             return null;
         }
 

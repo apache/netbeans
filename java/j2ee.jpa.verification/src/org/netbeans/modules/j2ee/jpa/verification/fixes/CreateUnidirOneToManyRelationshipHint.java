@@ -34,11 +34,14 @@ public class CreateUnidirOneToManyRelationshipHint extends AbstractCreateAnnotat
     
     public CreateUnidirOneToManyRelationshipHint(FileObject fileObject,
             ElementHandle<TypeElement> classHandle,
-            ElementHandle<Element> elemHandle) {
+            ElementHandle<Element> elemHandle,
+            boolean isJakarta) {
      
-        super(fileObject, classHandle, elemHandle, JPAAnnotations.ONE_TO_MANY);
+        super(fileObject, classHandle, elemHandle,
+                isJakarta ? JPAAnnotations.JAKARTA_ONE_TO_MANY : JPAAnnotations.JAVAX_ONE_TO_MANY);
     }
     
+    @Override
     public String getText() {
         return NbBundle.getMessage(CreateUnidirOneToManyRelationshipHint.class, "LBL_CreateUnidirOneToManyRelationship");
     }

@@ -19,10 +19,9 @@
 package org.netbeans.modules.j2ee.jpa.verification.rules.attribute;
 
 import com.sun.source.tree.Tree;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.TreeSet;
+import java.util.Set;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Types;
 import org.netbeans.api.java.source.TreeUtilities;
@@ -39,25 +38,36 @@ import org.openide.util.NbBundle;
 
 /**
  * The following types are supported for Basic properties: Java primitive types,
- * wrapper of primitive types, java.lang.String, java.math.BigInteger,
- * java.math.BigDecimal, java.util.Date, java.util.Calendar, java.sql.Date,
- * java.sql.Time, java.sql.TimeStamp, byte[], Byte[], char[], Character[],
- * enums, and any other type that implements Serializable.
+ * wrappers of primitive types, java.lang.String, java.math.BigInteger,
+ * java.math.BigDecimal, java.time.LocalDate, java.time.LocalTime,
+ * java.time.LocalDateTime, java.time.OffsetTime, java.time.OffsetDateTime,
+ * java.time.Instant, java.time.Year, java.util.UUID, java.util.Date,
+ * java.util.Calendar, java.sql.Date, java.sql.Time, java.sql.Timestamp,
+ * byte[], Byte[], char[], Character[], enums, and any other type that
+ * implements Serializable.
+ * <p>
+ * The same check applies to both javax.persistence and jakarta.persistence.
+ * Spec version differences are not checked here: java.util.UUID is listed
+ * since Jakarta Persistence 3.1, java.time.Instant and java.time.Year since 3.2,
+ * and 3.2 deprecates java.util.Date, java.util.Calendar and the java.sql
+ * date/time types. All of them implement Serializable, so they are accepted
+ * for every version anyway.
  *
  * @author Sanjeeb.Sahoo@Sun.COM
  * @author Tomasz.Slota@Sun.COM
  */
 public class ValidBasicType extends JPAEntityAttributeCheck {
 
-    private static Collection<String> fixedBasicTypes = new TreeSet<String>(Arrays.asList(
+    private static final Collection<String> FIXED_BASIC_TYPES = Set.of(
             "java.lang.Byte", "java.lang.Character", "java.lang.Short", "java.lang.Integer", // NOI18N
             "java.lang.Long", "byte", "char", "short", "int", "long", // NOI18N
             "float", "double", "java.lang.Float", "java.lang.Double", // NOI18N
             "java.util.Date", "java.util.Calendar", // NOI18N
             "java.sql.Date", "java.sql.Time", "java.sql.Timestamp", // NOI18N
             "byte[]", "java.lang.Byte[]", "char[]", "java.lang.Character[]" // NOI18N
-            ));
+            );
 
+    @Override
     public Collection<ErrorDescription> check(JPAProblemContext ctx, HintContext hc, AttributeWrapper attrib) {
         if (!(attrib.getModelElement() instanceof Basic)) {
             return null;
@@ -82,7 +92,7 @@ public class ValidBasicType extends JPAEntityAttributeCheck {
             return null;
         }
 
-        for (String typeName : fixedBasicTypes) {
+        for (String typeName : FIXED_BASIC_TYPES) {
             TypeMirror type = treeUtils.parseType(typeName,
                     ctx.getJavaClass());
 
@@ -91,11 +101,13 @@ public class ValidBasicType extends JPAEntityAttributeCheck {
             }
         }
 
-        if (Utilities.hasAnnotation(attrib.getJavaElement(), JPAAnnotations.ELEMENT_COLLECTION)) {
+        if (Utilities.hasAnnotation(attrib.getJavaElement(), JPAAnnotations.JAKARTA_ELEMENT_COLLECTION)
+                || Utilities.hasAnnotation(attrib.getJavaElement(), JPAAnnotations.JAVAX_ELEMENT_COLLECTION)) {
             //according to annotation it's not basic  type and need to be verified in appropriate validator
             return null;
         }
-        if (Utilities.hasAnnotation(attrib.getJavaElement(), JPAAnnotations.EMBEDDED)) {
+        if (Utilities.hasAnnotation(attrib.getJavaElement(), JPAAnnotations.JAKARTA_EMBEDDED)
+                || Utilities.hasAnnotation(attrib.getJavaElement(), JPAAnnotations.JAVAX_EMBEDDED)) {
             //@Embedded, see also #167419
             return null;
         }

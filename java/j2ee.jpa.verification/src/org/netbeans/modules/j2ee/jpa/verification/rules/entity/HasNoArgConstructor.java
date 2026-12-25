@@ -26,6 +26,7 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.ElementFilter;
 import org.netbeans.api.java.source.ElementHandle;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
@@ -60,11 +61,15 @@ public class HasNoArgConstructor {
 
 
     @TriggerPatterns(value = {
-        @TriggerPattern(value = JPAAnnotations.ENTITY),
-        @TriggerPattern(value = JPAAnnotations.EMBEDDABLE),
-        @TriggerPattern(value = JPAAnnotations.ID_CLASS)})
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ID_CLASS),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_EMBEDDABLE),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ID_CLASS)
+    })
     public static ErrorDescription apply(HintContext hc) {
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if it is an annotation
         }
         

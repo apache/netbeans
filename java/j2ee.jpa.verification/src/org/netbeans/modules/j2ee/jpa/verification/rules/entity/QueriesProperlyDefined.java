@@ -20,11 +20,12 @@ package org.netbeans.modules.j2ee.jpa.verification.rules.entity;
 
 import com.sun.source.tree.Tree;
 import com.sun.source.util.TreePath;
-import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.TypeElement;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
@@ -62,19 +63,22 @@ public class QueriesProperlyDefined {
         if (ctx == null || hc.isCanceled()) {
             return null;
         }
-
         TypeElement subject = ctx.getJavaClass();
+        boolean isJakarta = JPAHelper.isJakarta(subject, hc.getInfo().getElements());
 
-        AnnotationMirror isENtityMapped = getFirstAnnotationFromGivenSet(subject,
-                Arrays.asList(JPAAnnotations.ENTITY, JPAAnnotations.MAPPED_SUPERCLASS));
+        AnnotationMirror isEntityMapped = getFirstAnnotationFromGivenSet(subject, isJakarta 
+                ? List.of(JPAAnnotations.JAKARTA_ENTITY, JPAAnnotations.JAKARTA_MAPPED_SUPERCLASS)
+                : List.of(JPAAnnotations.JAVAX_ENTITY, JPAAnnotations.JAVAX_MAPPED_SUPERCLASS));
         
-        if(isENtityMapped != null) {
+        if(isEntityMapped != null) {
             return null;
         }
         
-        AnnotationMirror firstOffendingAnotation = getFirstAnnotationFromGivenSet(subject,
-                Arrays.asList(JPAAnnotations.NAMED_QUERY, JPAAnnotations.NAMED_NATIVE_QUERY,
-                JPAAnnotations.NAMED_QUERIES, JPAAnnotations.NAMED_NATIVE_QUERIES));
+        AnnotationMirror firstOffendingAnotation = getFirstAnnotationFromGivenSet(subject, isJakarta 
+                ?  List.of(JPAAnnotations.JAKARTA_NAMED_QUERY, JPAAnnotations.JAKARTA_NAMED_NATIVE_QUERY,
+                JPAAnnotations.JAKARTA_NAMED_QUERIES, JPAAnnotations.JAKARTA_NAMED_NATIVE_QUERIES)
+                :  List.of(JPAAnnotations.JAVAX_NAMED_QUERY, JPAAnnotations.JAVAX_NAMED_NATIVE_QUERY,
+                JPAAnnotations.JAVAX_NAMED_QUERIES, JPAAnnotations.JAVAX_NAMED_NATIVE_QUERIES));
 
         if (firstOffendingAnotation != null) {
 

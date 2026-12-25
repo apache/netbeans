@@ -44,6 +44,7 @@ import org.openide.util.NbBundle;
  */
 public class ValidModifiers extends JPAEntityAttributeCheck {
     
+    @Override
     public Collection<ErrorDescription> check(JPAProblemContext ctx, HintContext hc, AttributeWrapper attrib) {
         
         Set<Modifier> fieldModifiers = attrib.getInstanceVariable() == null ? null
@@ -55,7 +56,7 @@ public class ValidModifiers extends JPAEntityAttributeCheck {
         Set<Modifier> mutatorModifiers = attrib.getMutator() == null ? null
                 : attrib.getMutator().getModifiers();
         
-        List<ErrorDescription> errors = new ArrayList<ErrorDescription>();
+        List<ErrorDescription> errors = new ArrayList<>();
         
         
         if (fieldModifiers != null){

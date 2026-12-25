@@ -40,6 +40,8 @@ import org.apache.tools.ant.types.Path;
  */
 public class SubAntJUnitReport extends Task {
 
+    private final boolean githubActions = "true".equalsIgnoreCase(System.getenv("GITHUB_ACTIONS"));
+
     private Path buildPath;
     public void setBuildPath(Path buildPath) {
         this.buildPath = buildPath;
@@ -118,6 +120,9 @@ public class SubAntJUnitReport extends Task {
             };
             String msg = null;
             getProject().addBuildListener(listener);
+            if (githubActions) {
+                GithubActionsGroup.print("::group::" + path);
+            }
             try {
                 ant.execute();
             } catch (BuildException x) {
@@ -136,6 +141,9 @@ public class SubAntJUnitReport extends Task {
                 }
             } finally {
                 getProject().removeBuildListener(listener);
+                if (githubActions) {
+                    GithubActionsGroup.print("::endgroup::");
+                }
             }
             pseudoTests.put(path, msg);
             if (msg != null) {

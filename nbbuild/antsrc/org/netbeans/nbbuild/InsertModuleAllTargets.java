@@ -54,8 +54,8 @@ import org.apache.tools.ant.taskdefs.Property;
  * @author Jesse Glick
  */
 public final class InsertModuleAllTargets extends Task {
-    
-    public InsertModuleAllTargets() {}
+    public InsertModuleAllTargets() {
+    }
     
     boolean checkModules = false;
     public void setCheckModules( boolean check ) {
@@ -145,6 +145,10 @@ public final class InsertModuleAllTargets extends Task {
                         t.setName(clusterDep);
                         t.setLocation(getLocation());
                         t.setDepends("init");
+                        Object clusterDir = props.get(myCluster + ".dir");
+                        if (clusterDir instanceof String) {
+                            t.setDescription("Cluster " + clusterDir);
+                        }
                         prj.addTarget(t);
                         CallTarget call = (CallTarget) prj.createTask("antcall");
                         call.setTarget("build-one-cluster-dependencies");
@@ -155,6 +159,8 @@ public final class InsertModuleAllTargets extends Task {
                         param = call.createParam();
                         param.setName("one.cluster.name");
                         param.setValue("this-cluster");
+                        // tasks added programmatically get no owning target, which build events rely on
+                        call.setOwningTarget(t);
                         t.addTask(call);
                     }
                     namedDeps.append(",").append(clusterDep);
@@ -179,9 +185,12 @@ public final class InsertModuleAllTargets extends Task {
                 t.setName(trg);
                 t.setLocation(getLocation());
                 t.setDepends(namedDepsS);
+                t.setDescription(path);
                 prj.addTarget(t);
                 Echo echo = (Echo) prj.createTask("echo");
                 echo.setMessage("Building " + path + "...");
+                // tasks added programmatically get no owning target, which build events rely on
+                echo.setOwningTarget(t);
                 t.addTask(echo);
                 Ant ant = (Ant) prj.createTask("ant");
                 ant.setDir(prj.resolveFile("../" + path));
@@ -189,7 +198,9 @@ public final class InsertModuleAllTargets extends Task {
                 Property property = ant.createProperty();
                 property.setName(ParseProjectXml.DO_NOT_RECURSE);
                 property.setValue("true");
+                ant.setOwningTarget(t);
                 t.addTask(ant);
+                ant.setDescription(path);
             }
         } catch (IOException e) {
             throw new BuildException(e.toString(), e, getLocation());

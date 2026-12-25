@@ -33,6 +33,7 @@ import org.netbeans.api.project.ProjectManager;
 import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.api.java.source.SourceUtils;
 import org.netbeans.api.j2ee.core.Profile;
+import org.netbeans.api.project.ui.OpenProjects;
 import org.netbeans.modules.j2ee.earproject.EarProjectGenerator;
 import org.netbeans.modules.java.j2seproject.J2SEProjectGenerator;
 import org.netbeans.modules.project.ui.OpenProjectList;
@@ -84,8 +85,8 @@ public class Util {
             // posting the to AWT event thread
             Mutex.EVENT.writeAccess(new Runnable() {
                 public void run() {
-                    OpenProjectList.getDefault().addPropertyChangeListener(listener);
-                    OpenProjectList.getDefault().open(project);
+                    OpenProjects.getDefault().addPropertyChangeListener(listener);
+                    OpenProjects.getDefault().open(new Project[] { project }, false);
                 }
             });
             // WAIT PROJECT OPEN - start
@@ -122,7 +123,7 @@ public class Util {
             Logger.getLogger("global").log(Level.WARNING, null, ex);
             return null;
         } finally {
-            OpenProjectList.getDefault().removePropertyChangeListener(listener);
+            OpenProjects.getDefault().removePropertyChangeListener(listener);
         }
     }
     
@@ -205,7 +206,7 @@ public class Util {
      * not found).
      */
     public static boolean closeProject(String name) {
-        Project[] projects = OpenProjectList.getDefault().getOpenProjects();
+        Project[] projects = OpenProjects.getDefault().getOpenProjects();
         for(int i=0;i<projects.length;i++) {
             final Project project = projects[i];
             if(ProjectUtils.getInformation(project).getDisplayName().equals(name) ||
@@ -213,7 +214,7 @@ public class Util {
                 // posting the to AWT event thread
                 Mutex.EVENT.writeAccess(new Runnable() {
                     public void run() {
-                        OpenProjectList.getDefault().close(new Project[] { project }, true);
+                        OpenProjects.getDefault().close(new Project[] { project });
                     }
                 });
                 return true;
@@ -290,7 +291,7 @@ public class Util {
         
         /** Listen for property which changes when project is hopefully opened. */
         public void propertyChange(PropertyChangeEvent evt) {
-            if(OpenProjectList.PROPERTY_OPEN_PROJECTS.equals(evt.getPropertyName())) {
+            if(OpenProjects.PROPERTY_OPEN_PROJECTS.equals(evt.getPropertyName())) {
                 projectOpened = true;
             }
         }

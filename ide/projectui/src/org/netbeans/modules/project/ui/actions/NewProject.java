@@ -27,6 +27,7 @@ import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletionStage;
 import java.util.prefs.Preferences;
 import javax.swing.AbstractAction;
 import org.netbeans.api.project.Project;
@@ -141,10 +142,9 @@ public class NewProject extends AbstractAction {
 
                     //#69618: the non-project cache may contain a project folder listed in newObjects:
                     ProjectManager.getDefault().clearNonProjectCache();
-        
-                    ProjectUtilities.WaitCursor.show();
-                    
+
                     if ( newObjects != null && !newObjects.isEmpty() ) {
+                        ProjectUtilities.WaitCursor.show();
                         // First. Open all returned projects in the GUI.
 
                         final LinkedList<DataObject> filesToOpen = new LinkedList<DataObject>();
@@ -195,31 +195,31 @@ public class NewProject extends AbstractAction {
                         if (Templates.getDefinesMainProject(wizard) && lastProject != null) {
                             mainProject = lastProject;
                         }
-                        
-                        OpenProjectList.getDefault().open(projectsToOpen.toArray(new Project[0]), false, false, true, mainProject);
-                        
-        EventQueue.invokeLater( new Runnable() {
-            @Override public void run() {
-                        // Show the project tab to show the user we did something
-                        ProjectUtilities.makeProjectTabVisible();
-            }
-        });
 
-                        ProjectTab.RP.post(new Runnable() {
-                            public @Override void run() {
-                                if (lastProject != null) {
-                                    // Just select and expand the project node
-                                    ProjectUtilities.selectAndExpandProject(lastProject);
-                                }
-                                // Second open the files
-                                for (DataObject d : filesToOpen) { // Open the files
-                                    ProjectUtilities.openAndSelectNewObject(d);
-                                }
+                        var req = OpenProjectList.OpenCloseRequest.create(projectsToOpen)
+                            .withAsync(true);
+                        if (mainProject != null) {
+                            req.withMainProject(mainProject);
+                        }
+                        CompletionStage<OpenProjectList.OpenCloseResponse> whenOpen = OpenProjectList.getDefault().modify(req);
+                        // Show the project tab to show the user we did something
+                        CompletionStage<Void> whenVisible = whenOpen.thenRunAsync(
+                            ProjectUtilities::makeProjectTabVisible, EventQueue::invokeLater
+                        );
+                        whenVisible.thenRunAsync(() -> {
+                            if (lastProject != null) {
+                                // Just select and expand the project node
+                                ProjectUtilities.selectAndExpandProject(lastProject);
                             }
-                        }, 500);
-                        
+                            // Second open the files
+                            for (DataObject d : filesToOpen) { // Open the files
+                                ProjectUtilities.openAndSelectNewObject(d);
+                            }
+                        }, (command) -> {
+                            // schedule with a delay
+                            ProjectTab.RP.post(command, 500);
+                        }).whenComplete((unused, failure) -> ProjectUtilities.WaitCursor.hide());
                     }
-                    ProjectUtilities.WaitCursor.hide();
     }
     
 }

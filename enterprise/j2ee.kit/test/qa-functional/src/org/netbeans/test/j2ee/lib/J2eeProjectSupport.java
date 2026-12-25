@@ -30,6 +30,7 @@ import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectManager;
 import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.api.j2ee.core.Profile;
+import org.netbeans.api.project.ui.OpenProjects;
 import org.netbeans.jemmy.JemmyException;
 import org.netbeans.modules.j2ee.deployment.devmodules.api.Deployment;
 import org.netbeans.modules.j2ee.deployment.devmodules.api.InstanceRemovedException;
@@ -81,8 +82,8 @@ public class J2eeProjectSupport {
 
                 @Override
                 public void run() {
-                    OpenProjectList.getDefault().addPropertyChangeListener(listener);
-                    OpenProjectList.getDefault().open(project);
+                    OpenProjects.getDefault().addPropertyChangeListener(listener);
+                    OpenProjects.getDefault().open(new Project[] { project }, false);
                 }
             });
             // WAIT PROJECT OPEN - start
@@ -121,7 +122,7 @@ public class J2eeProjectSupport {
             ErrorManager.getDefault().notify(ErrorManager.EXCEPTION, ex);
             return null;
         } finally {
-            OpenProjectList.getDefault().removePropertyChangeListener(listener);
+            OpenProjects.getDefault().removePropertyChangeListener(listener);
         }
     }
 
@@ -214,7 +215,7 @@ public class J2eeProjectSupport {
      * not found).
      */
     public static boolean closeProject(String name) {
-        Project[] projects = OpenProjectList.getDefault().getOpenProjects();
+        Project[] projects = OpenProjects.getDefault().getOpenProjects();
         for (int i = 0; i < projects.length; i++) {
             final Project project = projects[i];
             if (ProjectUtils.getInformation(project).getDisplayName().equals(name)
@@ -224,7 +225,7 @@ public class J2eeProjectSupport {
 
                     @Override
                     public void run() {
-                        OpenProjectList.getDefault().close(new Project[]{project}, true);
+                        OpenProjects.getDefault().close(new Project[]{project});
                     }
                 });
                 return true;
@@ -242,7 +243,7 @@ public class J2eeProjectSupport {
         Mutex.EVENT.writeAccess(new Runnable() {
             @Override
             public void run() {
-                OpenProjectList.getDefault().close(OpenProjectList.getDefault().getOpenProjects(), true);
+                OpenProjects.getDefault().close(OpenProjects.getDefault().getOpenProjects());
             }
         });
     }
@@ -339,7 +340,7 @@ public class J2eeProjectSupport {
         /** Listen for property which changes when project is hopefully opened. */
         @Override
         public void propertyChange(PropertyChangeEvent evt) {
-            if (OpenProjectList.PROPERTY_OPEN_PROJECTS.equals(evt.getPropertyName())) {
+            if (OpenProjects.PROPERTY_OPEN_PROJECTS.equals(evt.getPropertyName())) {
                 projectOpened = true;
             }
         }

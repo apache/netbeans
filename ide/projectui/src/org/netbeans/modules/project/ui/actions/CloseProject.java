@@ -56,8 +56,11 @@ public class CloseProject extends ProjectAction {
             return;
         }
         Project[] projects = ActionsUtil.getProjectsFromLookup( context, null );        
-        // show all modified documents, if an user cancel it then no project is closed        
-        OpenProjectList.getDefault().close( projects, true );
+        // show all modified documents, if an user cancel it then no project is closed
+        var req = OpenProjectList.OpenCloseRequest.create()
+            .withClose(projects)
+            .withCloseUI(true);
+        OpenProjectList.getDefault().modify(req);
     }
     
     @Override

@@ -20,7 +20,7 @@
 
 -->
 <?xml-stylesheet type="text/xml" href="../../nbbuild/javadoctools/apichanges.xsl"?>
-<!DOCTYPE apichanges PUBLIC "-//NetBeans//DTD API changes list 1.0//EN" "../../nbbuild/javadoctools/apichanges.dtd">
+<!DOCTYPE apichanges PUBLIC "-//NetBeans//DTD API changes list 1.1//EN" "../../nbbuild/javadoctools/apichanges-1.1.dtd">
 
 <!--
 
@@ -83,7 +83,21 @@ is the proper place.
     <!-- ACTUAL CHANGES BEGIN HERE: -->
 
     <changes>
-        
+
+        <change id="added.SimpleValueNames.MERGE_EXTERNAL_CHANGES">
+            <summary>Adding SimpleValueNames.MERGE_EXTERNAL_CHANGES</summary>
+            <version major="1" minor="93"/>
+            <date day="13" month="12" year="2026"/>
+            <author login="mbien"/>
+            <compatibility binary="compatible" source="compatible" semantic="compatible" addition="yes" deprecation="no" deletion="no" modification="no" />
+            <description>
+            <p>
+                Adding new constant <code>SimpleValueNames.MERGE_EXTERNAL_CHANGES</code>
+                which controls whether externally changed files are merged into
+                the open document instead of asking the user to reload it.
+            </p>
+            </description>
+        </change>
         <change id="added.SimpleValueNames.ON_SAVE_REFORMAT">
             <summary>Adding ON_SAVE_REFORMAT</summary>
             <version major="1" minor="44"/>

@@ -28,6 +28,7 @@ import org.openide.NotifyDescriptor;
 import org.openide.awt.StatusDisplayer;
 import org.openide.awt.UndoRedo;
 import org.openide.cookies.EditorCookie;
+import org.openide.filesystems.FileObject;
 import org.openide.util.Lookup;
 import org.openide.util.NbBundle;
 
@@ -168,6 +169,12 @@ public abstract class CloneableEditorSupport extends CloneableOpenSupport {
 
     /** The time of the last save to determine the real external modifications */
     private long lastSaveTime;
+    /**
+     * The content of the file at the last known synchronization point
+     * (load or save) used as the base for merging external changes
+     * into the modified document.
+     */
+    private String mergeBase;
     /** true when this document is being saved to prevent concurrent saves */
     private transient boolean isSaving;
 
@@ -775,6 +782,12 @@ public abstract class CloneableEditorSupport extends CloneableOpenSupport {
             // because there can be a delay between closing stream
             // and setting file modification time by OS.
             setLastSaveTime(cesEnv().getTime().getTime());
+            // remember the content as a base for merging external changes
+            try {
+                mergeBase = myDoc.getText(0, myDoc.getLength());
+            } catch (BadLocationException ex) {
+                ERR.log(Level.FINE, null, ex);
+            }
         } finally {
             if (lastSaveTime == -1) { // restore for unsuccessful save
                 if (log) {
@@ -1690,6 +1703,132 @@ public abstract class CloneableEditorSupport extends CloneableOpenSupport {
         openClose.close();
     }
 
+    /**
+     * Attempts to merge the externally changed file content with the
+     * document content using a registered {@link ExternalChangeResolver}.
+     * The external change is applied as minimal edits to the document
+     * content: as a single undoable user edit if the document has unsaved
+     * modifications, or as a transparent update (the document stays
+     * unmodified and at the undo savepoint) if it does not.
+     *
+     * @param openedPanes the editor panes currently open or null
+     * @param modified whether the document has unsaved modifications
+     * @return true if the external change was merged into the document
+     */
+    private boolean tryMergeExternalChange(JEditorPane[] openedPanes, boolean modified) {
+        if (openedPanes == null) {
+            openedPanes = new JEditorPane[0];
+        }
+        String base = mergeBase;
+        StyledDocument doc = getDoc();
+        if (base == null || doc == null) {
+            return false;
+        }
+        FileObject fo = getLookup().lookup(FileObject.class);
+        if (fo == null) {
+            return false;
+        }
+        ExternalChangeResolver resolver = Lookup.getDefault().lookup(ExternalChangeResolver.class);
+        if (resolver == null) {
+            return false;
+        }
+        // Remember caret positions: the default caret behavior would move
+        // the caret to the end of the inserted text
+        int[] caretOffsets = new int[openedPanes.length];
+        for (int i = 0; i < openedPanes.length; i++) {
+            caretOffsets[i] = openedPanes[i].getCaretPosition();
+        }
+        // If the document is unmodified, the update must not count as a
+        // modification nor an undoable edit, so detach the modification
+        // and the undo listeners the same way a document reload does
+        UndoRedo.Manager undoRedo = getUndoRedo();
+        if (!modified) {
+            removeDocListener(doc);
+            doc.removeUndoableEditListener(undoRedo);
+            undoRedo.discardAllEdits();
+        }
+        ExternalChangeResolver.MergeResult[] result = new ExternalChangeResolver.MergeResult[1];
+        Exception[] error = new Exception[1];
+        Runnable applyEdits = () -> {
+            try {
+                String content = doc.getText(0, doc.getLength());
+                result[0] = resolver.mergeExternalChange(fo, base, content);
+                if (result[0] != null) {
+                    // apply the edits from the end so the earlier
+                    // offsets stay valid; only the changed parts of
+                    // the document are touched so highlighting and
+                    // folding outside of them are preserved
+                    List<ExternalChangeResolver.Edit> edits = result[0].edits();
+                    for (int i = edits.size() - 1; i >= 0; i--) {
+                        ExternalChangeResolver.Edit e = edits.get(i);
+                        if (e.length() > 0) {
+                            doc.remove(e.offset(), e.length());
+                        }
+                        if (!e.text().isEmpty()) {
+                            doc.insertString(e.offset(), e.text(), null);
+                        }
+                    }
+                }
+            } catch (IOException | BadLocationException | RuntimeException ex) {
+                error[0] = ex;
+            }
+        };
+        try {
+            if (modified) {
+                NbDocument.runAtomicAsUser(doc, applyEdits);
+            } else {
+                NbDocument.runAtomic(doc, applyEdits);
+            }
+        } catch (BadLocationException | RuntimeException ex) {
+            error[0] = ex;
+        }
+        if (error[0] != null) {
+            if (!modified) {
+                restoreDocListeners(doc, undoRedo);
+            }
+            ERR.log(Level.FINE, documentID() + ": External change merge failed", error[0]);
+            return false;
+        }
+        if (result[0] == null) {
+            if (!modified) {
+                restoreDocListeners(doc, undoRedo);
+            }
+            return false;
+        }
+        if (!modified) {
+            // the same bookkeeping as a document reload: discard the
+            // applied edits and move the undo savepoint to the new state
+            undoRedo.discardAllEdits();
+            if (undoRedo instanceof UndoRedoManager urm) {
+                urm.markSavepoint();
+            }
+            restoreDocListeners(doc, undoRedo);
+            callNotifyUnmodified();
+        }
+        // Map the caret positions through the applied edits so they stay at
+        // the same text, then clamp to the new document length
+        int docLen = doc.getLength();
+        for (int i = 0; i < openedPanes.length; i++) {
+            int offset = caretOffsets[i];
+            if (offset >= 0) {
+                for (ExternalChangeResolver.Edit e : result[0].edits()) {
+                    if (e.offset() <= offset) {
+                        offset += e.text().length() - e.length();
+                    }
+                }
+                openedPanes[i].setCaretPosition(Math.max(Math.min(offset, docLen), 0));
+            }
+        }
+        mergeBase = result[0].newBase();
+        ERR.log(Level.FINE, "{0}: External change merged into the document{1}", new Object[]{documentID(), modified ? " with unsaved modifications" : ""}); // NOI18N
+        return true;
+    }
+
+    private void restoreDocListeners(StyledDocument doc, UndoRedo.Manager undoRedo) {
+        doc.addUndoableEditListener(undoRedo);
+        addDocListener(doc);
+    }
+
     /** Handles the actual reload of document.
     * @param doReload false if we should first ask the user
     */
@@ -2052,6 +2191,13 @@ public abstract class CloneableEditorSupport extends CloneableOpenSupport {
         setLastSaveTime(cesEnv().getTime().getTime());
     }
 
+    /** Sets the base content for merging external changes, null to forget it.
+     * @param content the base content
+     */
+    final void setMergeBase(String content) {
+        this.mergeBase = content;
+    }
+
     final boolean isAlreadyModified() {
         return alreadyModified;
     }
@@ -2264,6 +2410,15 @@ public abstract class CloneableEditorSupport extends CloneableOpenSupport {
                                     // which would not be acquired without EDT first releasing its write-lock
                                     // so it would wait forewer in getOpenedPanes().
                                     openedPanes = getOpenedPanes();
+
+                                    // apply the external change as minimal edits, merging
+                                    // it with the unsaved modifications when there are any,
+                                    // before falling back to the full document reload
+                                    if (time != null && tryMergeExternalChange(openedPanes, isModified())) {
+                                        // do not process the same external change again
+                                        setLastSaveTime(time.getTime());
+                                        return;
+                                    }
 
                                     // #57104 - avoid notifyModified() which takes file lock
                                     preventModification = true;

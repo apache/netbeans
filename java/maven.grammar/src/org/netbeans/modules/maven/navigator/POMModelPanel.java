@@ -342,7 +342,8 @@ public class POMModelPanel extends javax.swing.JPanel implements ExplorerManager
                             try {
                                 embedder.resolveArtifact(a, Collections.<ArtifactRepository>emptyList(), embedder.getLocalRepository());
                             } catch (Exception x) {
-                                LOG.log(Level.INFO, "could not resolve " + a, x);
+                                LOG.log(Level.INFO, "could not resolve {0}", a);
+                                LOG.log(Level.FINE, "resolve artifact failure", x);
                             }
                             pom = a.getFile();
                             if (pom == null) {

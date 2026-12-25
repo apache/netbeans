@@ -257,40 +257,12 @@ public final class MavenProjectCache {
                     ClassLoader originalClassLoader = Thread.currentThread().getContextClassLoader();
                     Thread.currentThread().setContextClassLoader(projectRealm);
                     try {
-                        //boolean execute = EnableParticipantsBuildAction.isEnabled(aux);
                         List<AbstractMavenLifecycleParticipant> lookup = projectEmbedder.getPlexus().lookupList(AbstractMavenLifecycleParticipant.class);
-                        if (lookup.size() > 0) { //just in case..
-//                            if (execute) {
-//                                LOG.info("Executing External Build Participants...");
-//                                MavenSession session = new MavenSession( projectEmbedder.getPlexus(), newproject.getProjectBuildingRequest().getRepositorySession(), req, res );
-//                                session.setCurrentProject(newproject);
-//                                session.setProjects(Collections.singletonList(newproject));
-//                                projectEmbedder.setUpLegacySupport();
-//                                projectEmbedder.getPlexus().lookup(LegacySupport.class).setSession(session);
-//                                
-//                                for (AbstractMavenLifecycleParticipant part : lookup) {
-//                                    try {
-//                                        Thread.currentThread().setContextClassLoader( part.getClass().getClassLoader() );
-//                                        part.afterSessionStart(session);
-//                                        part.afterProjectsRead(session);
-//                                    } catch (MavenExecutionException ex) {
-//                                        Exceptions.printStackTrace(ex);
-//                                    }
-//                                }
-//                            } else {
-                                List<String> parts = new ArrayList<String>();
-                                for (AbstractMavenLifecycleParticipant part : lookup) {
-                                    if (isLifecycleParticipatnIgnored(part)) {
-                                        //#204898 create a whitelist of known not harmful participants that can be just ignored
-                                        continue;
-                                    }
-                                    String name = part.getClass().getName();
-                                    parts.add(name);
-                                }
-                                if (parts.size() > 0) {
-                                    newproject.setContextValue(CONTEXT_PARTICIPANTS, parts);
-                                }
-//                            }
+                        if (!lookup.isEmpty()) { //just in case..
+                            List<String> parts = collectParticipantNames(lookup);
+                            if (!parts.isEmpty()) {
+                                newproject.setContextValue(CONTEXT_PARTICIPANTS, parts);
+                            }
                         }
                     } catch (ComponentLookupException e) {
                         // this is just silly, lookupList should return an empty list!
@@ -334,6 +306,46 @@ public final class MavenProjectCache {
         }
         newproject.setContextValue(CONTEXT_LOAD_TIMESTAMP, startLoading);
         return newproject;
+    }
+    
+    /**
+     * Collects the names of the given lifecycle participants.
+     * <p>
+     * The list obtained from a plexus {@code lookupList} is a lazy view: the
+     * components are instantiated during iteration, and the state of the
+     * iterator is undefined once {@link Iterator#next()} throws. A component
+     * that fails to instantiate (e.g. a session-scoped binding probed outside
+     * of a session, or a plugin realm missing its own classes) must not abort
+     * the collection, so each position is tried at most once, the number of
+     * attempts being bounded by the size of the list. Failures of third-party
+     * components surface as {@link RuntimeException} or
+     * {@link LinkageError} (e.g. {@link NoClassDefFoundError}); other
+     * {@link Error}s are not caught and propagate.
+     *
+     * @param lookup participants, as returned by {@code getPlexus().lookupList}
+     * @return names of the participants that could be instantiated and are not
+     *         whitelisted by the lifecycle participant ignore list; never {@code null}
+     */
+    static List<String> collectParticipantNames(List<AbstractMavenLifecycleParticipant> lookup) {
+        List<String> parts = new ArrayList<>();
+        Iterator<AbstractMavenLifecycleParticipant> it = lookup.iterator();
+        int size = lookup.size();
+        int attempts = 0;
+        while (it.hasNext() && attempts < size) {
+            attempts++;
+            AbstractMavenLifecycleParticipant part;
+            try {
+                part = it.next();
+            } catch (RuntimeException | LinkageError e) {
+                LOG.log(Level.FINE, "Skipping lifecycle participant that could not be instantiated", e);
+                continue;
+            }
+            if (part == null || isLifecycleParticipatnIgnored(part)) {
+                continue;
+            }
+            parts.add(part.getClass().getName());
+        }
+        return parts;
     }
     
     private static @NonNull MavenProject loadOriginalMavenProject(final File pomFile, ProjectActionContext ctx, RunConfig runConf) {

@@ -48,6 +48,7 @@ import java.security.ProtectionDomain;
 import java.security.cert.Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -97,6 +98,7 @@ public class JarClassLoader extends ProxyClassLoader {
         cache = Stamps.getModulesJARs();
         archive = new Archive(cache);
         PackageAttrsCache.initialize();
+        ResourceIndexCache.initialize(cache);
     }
 
     /**
@@ -135,6 +137,11 @@ public class JarClassLoader extends ProxyClassLoader {
 
     private final Source[] sources;
     private final Module module;
+    /** Set on first use by {@link #resourceIndex()}; immutable once set. */
+    private volatile ResourceIndex resourceIndex;
+    private final Object resourceIndexLock = new Object();
+    /** Guarded by {@link #resourceIndexLock}. */
+    private boolean buildingResourceIndex;
 
     /**
      * Creates new JarClassLoader.
@@ -177,6 +184,38 @@ public class JarClassLoader extends ProxyClassLoader {
         addCoveredPackages(getCoveredPackages(module, sources));
     }
 
+    /**
+     * Returns the resource index, building it on first use.
+     * Building it lists every source, which can open jars that the
+     * archive cache would otherwise keep closed. So the build waits until a
+     * lookup needs it, and a loader with a single source gets no index:
+     * there is nothing to narrow.
+     */
+    private ResourceIndex resourceIndex() {
+        ResourceIndex idx = resourceIndex;
+        if (idx != null) {
+            return idx;
+        }
+        synchronized (resourceIndexLock) {
+            idx = resourceIndex;
+            if (idx != null) {
+                return idx;
+            }
+            if (buildingResourceIndex) {
+                // re-entered from the build on this thread: consult every source
+                return ResourceIndex.NONE;
+            }
+            buildingResourceIndex = true;
+            try {
+                idx = sources.length > 1 ? ResourceIndex.build(sources) : ResourceIndex.NONE;
+            } finally {
+                buildingResourceIndex = false;
+            }
+            resourceIndex = idx;
+            return idx;
+        }
+    }
+
     /** Allows to specify the right permissions, OneModuleClassLoader does it differently.
      */
     protected PermissionCollection getPermissions( CodeSource cs ) {
@@ -207,104 +246,134 @@ public class JarClassLoader extends ProxyClassLoader {
         String path = name.replace('.', '/').concat(".class"); // NOI18N
 
         // look up the Sources and return a class based on their content
-        for( int i=0; i<sources.length; i++ ) {
-            final Source src = sources[i];
-            byte[] data = src.getClassData(path);
-            if (data == null) continue;
-
-            synchronized (sources) {
-                if (patchingBytecode == null) {
-                    Enumeration<URL> res = findResources("META-INF/.bytecodePatched"); // NOI18N
-                    if (res.hasMoreElements()) {
-                        LOGGER.log(Level.FINE, "Patching bytecode in {0}", this);
-                    }
-                    patchingBytecode = PatchByteCode.fromStream(res, this);
+        int[] candidates = resourceIndex().candidates(path);
+        if (candidates != null) {
+            for (int pos : candidates) {
+                Class<?> c = defineClassFrom(sources[pos], pkgName, name, path);
+                if (c != null) {
+                    return c;
                 }
             }
-            try {
-                data = patchingBytecode.apply(name, data);
-            } catch (IOException | RuntimeException x) {
-                LOGGER.log(Level.INFO, "Could not bytecode-patch " + name, x);
+            // every other source listed its content without this class
+            return null;
+        }
+        for (Source src : sources) {
+            Class<?> c = defineClassFrom(src, pkgName, name, path);
+            if (c != null) {
+                return c;
             }
-
-            // Note that we assume that if we are defining a class in this package,
-            // we should also define the package! Thus recurse==false.
-            // However special packages might be defined in a parent and then we want
-            // to have the same Package object, proper sealing check, etc.; so be safe,
-            // overhead is probably small (check in parents, nope, check super which
-            // delegates to system loaders).
-            Package pkg = getPackageFast(pkgName, true);
-            if (pkg != null) {
-                // XXX full sealing check, URLClassLoader does something more
-                if (pkg.isSealed() && !pkg.isSealed(src.getURL())) throw new SecurityException("sealing violation"); // NOI18N
-            } else {
-                class DelayedManifest extends Manifest {
-                    private Manifest delegate;
-
-                    private Manifest delegate() {
-                        if (delegate == null) {
-                            Manifest m;
-                            m = module == null || src != sources[0] ? src.getManifest() : module.getManifest();
-                            if (m == null) {
-                                m = new Manifest();
-                            }
-                            delegate = m;
-                            return m;
-                        }
-                        return delegate;
-                    }
-
-                    @Override
-                    public Attributes getMainAttributes() {
-                        return delegate().getMainAttributes();
-                    }
-
-                    @Override
-                    public Attributes getAttributes(String name) {
-                        return delegate().getAttributes(name);
-                    }
-
-                    @Override
-                    public Map<String, Attributes> getEntries() {
-                        return delegate().getEntries();
-                    }
-                }
-                Manifest man = new DelayedManifest();
-
-                try {
-                    definePackage(pkgName, man, src.getURL());
-                } catch (IllegalArgumentException x) {
-                    // #156478: possibly a race condition defining packages in parallel parents? Ignore.
-                    LOGGER.log(Level.FINE, null, x);
-                }
-            }
-            try {
-                data = NbInstrumentation.patchByteCode(this, name, src.getProtectionDomain(), data);
-            } catch (IllegalClassFormatException ex) {
-                LOGGER.log(Level.WARNING, "Problems patching" + name, ex);
-            }
-            return defineClass (name, data, 0, data.length, src.getProtectionDomain());
         }
         return null;
+    }
+
+    /**
+     * Defines a class from the content of one source.
+     *
+     * @return the class, or {@code null} if {@code src} has no data for {@code path}
+     */
+    private Class<?> defineClassFrom(Source src, String pkgName, String name, String path) {
+        byte[] data = src.getClassData(path);
+        if (data == null) {
+            return null;
+        }
+        synchronized (sources) {
+            if (patchingBytecode == null) {
+                Enumeration<URL> res = findResources("META-INF/.bytecodePatched"); // NOI18N
+                if (res.hasMoreElements()) {
+                    LOGGER.log(Level.FINE, "Patching bytecode in {0}", this);
+                }
+                patchingBytecode = PatchByteCode.fromStream(res, this);
+            }
+        }
+        try {
+            data = patchingBytecode.apply(name, data);
+        } catch (IOException | RuntimeException x) {
+            LOGGER.log(Level.INFO, "Could not bytecode-patch " + name, x);
+        }
+
+        // Note that we assume that if we are defining a class in this package,
+        // we should also define the package! Thus recurse==false.
+        // However special packages might be defined in a parent and then we want
+        // to have the same Package object, proper sealing check, etc.; so be safe,
+        // overhead is probably small (check in parents, nope, check super which
+        // delegates to system loaders).
+        Package pkg = getPackageFast(pkgName, true);
+        if (pkg != null) {
+            // XXX full sealing check, URLClassLoader does something more
+            if (pkg.isSealed() && !pkg.isSealed(src.getURL())) throw new SecurityException("sealing violation"); // NOI18N
+        } else {
+            class DelayedManifest extends Manifest {
+                private Manifest delegate;
+
+                private Manifest delegate() {
+                    if (delegate == null) {
+                        Manifest m;
+                        m = module == null || src != sources[0] ? src.getManifest() : module.getManifest();
+                        if (m == null) {
+                            m = new Manifest();
+                        }
+                        delegate = m;
+                        return m;
+                    }
+                    return delegate;
+                }
+
+                @Override
+                public Attributes getMainAttributes() {
+                    return delegate().getMainAttributes();
+                }
+
+                @Override
+                public Attributes getAttributes(String name) {
+                    return delegate().getAttributes(name);
+                }
+
+                @Override
+                public Map<String, Attributes> getEntries() {
+                    return delegate().getEntries();
+                }
+            }
+            Manifest man = new DelayedManifest();
+
+            try {
+                definePackage(pkgName, man, src.getURL());
+            } catch (IllegalArgumentException x) {
+                // #156478: possibly a race condition defining packages in parallel parents? Ignore.
+                LOGGER.log(Level.FINE, null, x);
+            }
+        }
+        try {
+            data = NbInstrumentation.patchByteCode(this, name, src.getProtectionDomain(), data);
+        } catch (IllegalClassFormatException ex) {
+            LOGGER.log(Level.WARNING, "Problems patching" + name, ex);
+        }
+        return defineClass (name, data, 0, data.length, src.getProtectionDomain());
     }
     // look up the jars and return a resource based on a content of jars
     @Override
     public URL findResource(String name) {
-        for( int i=0; i<sources.length; i++ ) {
-            URL item = sources[i].getResource(name);
-            if (item != null) return item;
+        int[] candidates = resourceIndex().candidates(name);
+        int count = candidates != null ? candidates.length : sources.length;
+        for (int i = 0; i < count; i++) {
+            URL item = sources[candidates != null ? candidates[i] : i].getResource(name);
+            if (item != null) {
+                return item;
+            }
         }
-	return null;
+        return null;
     }
 
     @Override
     public Enumeration<URL> findResources(String name) {
-        ArrayList<URL> v = new ArrayList<>(3);
         // look up the jars and return a resource based on a content of jars
-
-        for( int i=0; i<sources.length; i++ ) {
-            URL item = sources[i].getResource(name);
-            if (item != null) v.add(item);
+        int[] candidates = resourceIndex().candidates(name);
+        int count = candidates != null ? candidates.length : sources.length;
+        List<URL> v = new ArrayList<>(Math.min(count, 3));
+        for (int i = 0; i < count; i++) {
+            URL item = sources[candidates != null ? candidates[i] : i].getResource(name);
+            if (item != null) {
+                v.add(item);
+            }
         }
         return Collections.enumeration(v);
     }
@@ -318,6 +387,8 @@ public class JarClassLoader extends ProxyClassLoader {
                 LOGGER.log(Level.WARNING, "could not destroy " + src, ioe);
             }
         }
+        // release the index memory; later lookups consult every source
+        resourceIndex = ResourceIndex.NONE;
     }
 
     /** package-private method useful only for testing.
@@ -327,6 +398,129 @@ public class JarClassLoader extends ProxyClassLoader {
             if (src instanceof JarSource jarSource) {
                 jarSource.doCloseJar();
             }
+        }
+    }
+
+    /**
+     * Maps a package directory to the positions, in a loader's sources, of
+     * the sources that have entries in it. Immutable, so lookups need no
+     * lock.
+     * <p>
+     * The index is keyed by directory rather than by full name: it is about
+     * 20 times smaller, and a lookup of a missing name in a known package,
+     * such as a localized bundle, still reaches only the sources that have
+     * that package instead of all of them.
+     */
+    private static final class ResourceIndex {
+        /** An index that knows no directory: every source is consulted. */
+        static final ResourceIndex NONE = new ResourceIndex(Collections.emptyMap(), new int[0]);
+
+        /** Ascending positions of the sources that have entries in each directory. */
+        private final Map<String, int[]> listed;
+        /** Ascending positions of the sources that gave no list. */
+        private final int[] unlisted;
+
+        private ResourceIndex(Map<String, int[]> listed, int[] unlisted) {
+            this.listed = listed;
+            this.unlisted = unlisted;
+        }
+
+        static ResourceIndex build(Source[] sources) {
+            Map<String, int[]> listed = new HashMap<>();
+            int[] unlisted = new int[sources.length];
+            int unlistedCount = 0;
+            for (int pos = 0; pos < sources.length; pos++) {
+                Collection<String> keys = keysOf(sources[pos]);
+                if (keys == null) {
+                    unlisted[unlistedCount++] = pos;
+                    continue;
+                }
+                // most directories are in one source only: share one array for them
+                int[] onlyThis = {pos};
+                for (String key : keys) {
+                    int[] prev = listed.get(key);
+                    if (prev == null) {
+                        listed.put(key, onlyThis);
+                    } else if (prev[prev.length - 1] != pos) {
+                        int[] next = Arrays.copyOf(prev, prev.length + 1);
+                        next[prev.length] = pos;
+                        listed.put(key, next);
+                    }
+                }
+            }
+            if (listed.isEmpty()) {
+                return NONE;
+            }
+            return new ResourceIndex(listed, Arrays.copyOf(unlisted, unlistedCount));
+        }
+
+        /**
+         * @return the directories a source has entries in, from the startup
+         *   cache when it has them, or {@code null} if the source gives no list
+         */
+        private static Collection<String> keysOf(Source src) {
+            File jar = src.indexFile();
+            if (jar != null) {
+                String[] cached = ResourceIndexCache.find(jar);
+                if (cached != null) {
+                    return Arrays.asList(cached);
+                }
+            }
+            Collection<String> names = src.listResources();
+            if (names == null) {
+                return null;
+            }
+            Set<String> keys = new HashSet<>();
+            for (String name : names) {
+                keys.add(keyOf(name));
+            }
+            if (jar != null) {
+                ResourceIndexCache.store(jar, keys);
+            }
+            return keys;
+        }
+
+        /**
+         * Returns the index key of a name: its directory, without the
+         * trailing slash, or {@code ""} for the default package.
+         * A directory entry {@code a/b/} gets the key of {@code a/b}, because
+         * {@code JarFile.getEntry("a/b")} also finds {@code a/b/}.
+         */
+        static String keyOf(String name) {
+            int end = name.endsWith("/") ? name.length() - 1 : name.length();
+            int slash = end == 0 ? -1 : name.lastIndexOf('/', end - 1);
+            return slash <= 0 ? "" : name.substring(0, slash);
+        }
+
+        /**
+         * Finds the sources to consult for a name.
+         * For a name in a listed directory these are the sources that have
+         * entries in that directory plus those that gave no list, in source
+         * order, so the first source that has the name still wins.
+         *
+         * @return ascending source positions, or {@code null} if no source
+         *   lists the directory and every source must be consulted
+         */
+        int[] candidates(String name) {
+            if (listed.isEmpty()) {
+                return null;
+            }
+            int[] has = listed.get(keyOf(name));
+            if (has == null || unlisted.length == 0) {
+                return has;
+            }
+            int[] merged = new int[has.length + unlisted.length];
+            int i = 0, j = 0, k = 0;
+            while (i < has.length && j < unlisted.length) {
+                merged[k++] = has[i] < unlisted[j] ? has[i++] : unlisted[j++];
+            }
+            while (i < has.length) {
+                merged[k++] = has[i++];
+            }
+            while (j < unlisted.length) {
+                merged[k++] = unlisted[j++];
+            }
+            return merged;
         }
     }
 
@@ -383,6 +577,30 @@ public class JarClassLoader extends ProxyClassLoader {
         }
 
         protected abstract void listCoveredPackages(Set<String> known, StringBuilder save);
+
+        /**
+         * Lists the names of all entries (class files and directories
+         * included) this source can serve, for the class loader's resource
+         * index.
+         * The list must be complete: a source that lists its resources is
+         * not consulted for names missing from the list, as long as some
+         * other source lists them.
+         *
+         * @return the resource names, or {@code null} if this source cannot
+         *   give a complete and stable list; such a source is consulted for
+         *   every lookup
+         */
+        protected Collection<String> listResources() {
+            return null;
+        }
+
+        /**
+         * @return the file whose directories the startup cache may keep, or
+         *   {@code null} if this source is not cached
+         */
+        protected File indexFile() {
+            return null;
+        }
 
         protected void destroy() throws IOException {
             // relatively slow (millis instead of micros),
@@ -639,6 +857,60 @@ public class JarClassLoader extends ProxyClassLoader {
                 }
             }
             return new int[0];
+        }
+
+        @Override
+        protected Collection<String> listResources() {
+            try {
+                JarFile jf = getJarFile("index"); // NOI18N
+                try {
+                    List<String> names = new ArrayList<>(jf.size());
+                    Enumeration<JarEntry> en = jf.entries();
+                    while (en.hasMoreElements()) {
+                        JarEntry je = en.nextElement();
+                        String name = je.getName();
+                        names.add(name);
+                        String base = je.isDirectory() ? null : unversionedName(name);
+                        if (base != null) {
+                            // readClass serves META-INF/versions/N/x under the name x
+                            names.add(base);
+                        }
+                    }
+                    return names;
+                } finally {
+                    releaseJarFile();
+                }
+            } catch (IOException ex) {
+                // unreadable now: leave it out of the index, so it is still consulted
+                LOGGER.log(Level.FINE, "Cannot index " + file, ex);
+                return null;
+            }
+        }
+
+        @Override
+        protected File indexFile() {
+            return file;
+        }
+
+        /**
+         * @return {@code x} for an entry {@code META-INF/versions/N/x},
+         *   otherwise {@code null}
+         */
+        static String unversionedName(String entry) {
+            final String prefix = "META-INF/versions/"; // NOI18N
+            if (!entry.startsWith(prefix)) {
+                return null;
+            }
+            int slash = entry.indexOf('/', prefix.length());
+            if (slash == prefix.length() || slash == -1 || slash == entry.length() - 1) {
+                return null;
+            }
+            for (int i = prefix.length(); i < slash; i++) {
+                if (!Character.isDigit(entry.charAt(i))) {
+                    return null;
+                }
+            }
+            return entry.substring(slash + 1);
         }
 
         @Override
@@ -959,8 +1231,14 @@ public class JarClassLoader extends ProxyClassLoader {
         }
 
         private static void appendAllChildren(Set<String> known, StringBuilder save, File dir, String prefix) {
+            File[] children = dir.listFiles();
+            if (children == null) {
+                // missing or unreadable directory: nothing to cover
+                LOGGER.log(Level.FINE, "Cannot list {0}", dir);
+                return;
+            }
             boolean populated = false;
-            for (File f : dir.listFiles()) {
+            for (File f : children) {
                 if (f.isDirectory()) {
                     appendAllChildren(known, save, f, prefix + f.getName() + '.');
                 } else {

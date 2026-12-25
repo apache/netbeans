@@ -35,7 +35,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.geom.Line2D;
 
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.TreeSet;
 
@@ -232,7 +231,8 @@ final class OutlineViewDropSupport implements DropTargetListener, Runnable {
                 dropIndex = lowerNodeIdx;
             } else if (pointAt == DragDropUtilities.NODE_DOWN) {
                 upperNodeIdx = indexCookie.indexOf(getNodeForDrop(p));
-                lowerNodeIdx = upperNodeIdx + 1;
+                // -1: the node is not a child of dropNode, so there is no gap below it
+                lowerNodeIdx = upperNodeIdx < 0 ? -1 : upperNodeIdx + 1;
                 dropIndex = lowerNodeIdx;
             } else {
                 dropIndex = indexCookie.indexOf(getNodeForDrop(p));
@@ -470,80 +470,32 @@ final class OutlineViewDropSupport implements DropTargetListener, Runnable {
             Index indexCookie = folder.getCookie (Index.class);
             log("performReorder indexCookie == " + indexCookie);
 
-            if (indexCookie != null) {
-                int[] perm = new int[indexCookie.getNodesCount()];
-                int[] indexes = new int[dragNodes.length];
-                int indexesLength = 0;
+            if (indexCookie == null) {
+                return;
+            }
 
-                for (int i = 0; i < dragNodes.length; i++) {
-                    int idx = indexCookie.indexOf(dragNodes[i]);
+            int[] indexes = new int[dragNodes.length];
+            for (int i = 0; i < dragNodes.length; i++) {
+                indexes[i] = indexCookie.indexOf(dragNodes[i]);
+            }
 
-                    if ((idx >= 0) && (idx < perm.length)) {
-                        indexes[indexesLength++] = idx;
-                    }
-                }
+            int[] perm = DragDropUtilities.calculateReorder(lNode, uNode, indexes, indexCookie.getNodesCount());
+            if (perm == null) {
+                return;
+            }
 
-                // XXX: normally indexes of dragged nodes should be in ascending order, but
-                // it seems that Tree.getSelectionPaths doesn't keep this order
-                Arrays.sort(indexes);
+            // check for identity permutation
+            for (int i = 0; i < perm.length; i++) {
+                if (perm[i] != i) {
+                    indexCookie.reorder(perm);
 
-                if ((lNode < 0) || (uNode >= perm.length) || (indexesLength == 0)) {
-                    return;
-                }
-
-                int k = 0;
-
-                for (int i = 0; i < perm.length; i++) {
-                    if (i <= uNode) {
-                        if (!containsNumber(indexes, indexesLength, i)) {
-                            perm[i] = k++;
-                        }
-
-                        if (i == uNode) {
-                            for (int j = 0; j < indexesLength; j++) {
-                                if (indexes[j] <= uNode) {
-                                    perm[indexes[j]] = k++;
-                                }
-                            }
-                        }
-                    } else {
-                        if (i == lNode) {
-                            for (int j = 0; j < indexesLength; j++) {
-                                if (indexes[j] >= lNode) {
-                                    perm[indexes[j]] = k++;
-                                }
-                            }
-                        }
-
-                        if (!containsNumber(indexes, indexesLength, i)) {
-                            perm[i] = k++;
-                        }
-                    }
-                }
-
-                // check for identity permutation
-                for (int i = 0; i < perm.length; i++) {
-                    if (perm[i] != i) {
-                        indexCookie.reorder(perm);
-
-                        break;
-                    }
+                    break;
                 }
             }
         } catch (Exception e) {
             // Pending: add annotation or remove try/catch block
             ErrorManager.getDefault().notify(ErrorManager.INFORMATIONAL, e);
         }
-    }
-
-    private boolean containsNumber(int[] arr, int arrLength, int n) {
-        for (int i = 0; i < arrLength; i++) {
-            if (arr[i] == n) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private Node[] findDropedNodes(Node folder, Node[] dragNodes) {

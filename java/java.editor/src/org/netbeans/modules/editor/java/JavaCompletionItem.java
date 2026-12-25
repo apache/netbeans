@@ -58,6 +58,7 @@ import org.netbeans.api.java.lexer.JavaTokenId;
 import org.netbeans.api.java.source.*;
 import org.netbeans.api.java.source.JavaSource.Phase;
 import org.netbeans.api.java.source.support.ReferencesCount;
+import org.netbeans.api.java.source.TreeUtilities;
 import org.netbeans.api.lexer.TokenHierarchy;
 import org.netbeans.api.lexer.TokenSequence;
 import org.netbeans.api.options.OptionsDisplayer;
@@ -93,6 +94,7 @@ import javax.swing.Icon;
  *
  * @author Dusan Balek
  */
+@SuppressWarnings("AccessingNonPublicFieldOfAnotherObject")
 public abstract class JavaCompletionItem implements CompletionItem {
 
     protected static int SMART_TYPE = 1000;
@@ -263,6 +265,10 @@ public abstract class JavaCompletionItem implements CompletionItem {
 
     public static JavaCompletionItem createInitializeAllConstructorItem(CompilationInfo info, boolean isDefault, Iterable<? extends VariableElement> fields, ExecutableElement superConstructor, TypeElement parent, int substitutionOffset) {
         return new InitializeAllConstructorItem(info, isDefault, fields, superConstructor, parent, substitutionOffset);
+    }
+
+    public static JavaCompletionItem createRecordConstructorItem(CompilationInfo info, TypeElement record, int substitutionOffset, boolean compact) {
+        return new RecordConstructorItem(info, record, substitutionOffset, compact);
     }
 
     public static JavaCompletionItem createLambdaItem(CompilationInfo info, TypeElement elem, DeclaredType type, int substitutionOffset, boolean expression, boolean addSemicolon) {
@@ -4198,6 +4204,171 @@ public abstract class JavaCompletionItem implements CompletionItem {
                 }
             }
             sb.append(") - "); //NOI18N
+            sb.append(GENERATE_TEXT);
+            return sb.toString();
+        }
+
+        @Override
+        public boolean instantSubstitution(JTextComponent component) {
+            return false;
+        }
+    }
+    
+    static class RecordConstructorItem extends JavaCompletionItem {
+
+        private static final String CONSTRUCTOR_PUBLIC = "org/netbeans/modules/java/editor/resources/new_constructor_16.png"; //NOI18N
+        private static final String CONSTRUCTOR_COLOR = Utilities.getHTMLColor(242, 203, 64);
+        private static final String PARAMETER_NAME_COLOR = Utilities.getHTMLColor(242, 64, 242);
+        private static ImageIcon icon;
+
+        private final ElementHandle<TypeElement> recordHandle;
+        private final boolean compact;
+        private final String simpleName;
+        private final List<ParamDesc> params;
+        private String sortText;
+        private String leftText;
+
+        private RecordConstructorItem(CompilationInfo info, TypeElement record, int substitutionOffset, boolean compact) {
+            super(substitutionOffset);
+            this.recordHandle = ElementHandle.create(record);
+            this.compact = compact;
+            this.simpleName = record.getSimpleName().toString();
+            this.params = new ArrayList<>();
+            if (!compact) {
+                for (RecordComponentElement rce : record.getRecordComponents()) {
+                    this.params.add(new ParamDesc(null, Utilities.getTypeName(info, rce.asType(), false).toString(), rce.getSimpleName().toString()));
+                }
+            }
+        }
+
+        @Override
+        public int getSortPriority() {
+            return 400;
+        }
+
+        @Override
+        public CharSequence getSortText() {
+            if (sortText == null) {
+                StringBuilder sortParams = new StringBuilder();
+                sortParams.append('('); //NOI18N
+                int cnt = 0;
+                for (Iterator<ParamDesc> it = params.iterator(); it.hasNext();) {
+                    ParamDesc paramDesc = it.next();
+                    sortParams.append(paramDesc.typeName);
+                    if (it.hasNext()) {
+                        sortParams.append(','); //NOI18N
+                    }
+                    cnt++;
+                }
+                sortParams.append(')'); //NOI18N
+                sortText = simpleName + "#" + ((cnt < 10 ? "0" : "") + cnt) + "#" + sortParams.toString(); //NOI18N
+            }
+            return sortText;
+        }
+
+        @Override
+        protected String getLeftHtmlText() {
+            if (leftText == null) {
+                StringBuilder lText = new StringBuilder();
+                lText.append(CONSTRUCTOR_COLOR);
+                lText.append(simpleName);
+                lText.append(COLOR_END);
+                if (compact) {
+                    lText.append(" { }"); //NOI18N
+                } else {
+                    lText.append('('); //NOI18N
+                    for (Iterator<ParamDesc> it = params.iterator(); it.hasNext();) {
+                        ParamDesc paramDesc = it.next();
+                        lText.append(escape(paramDesc.typeName));
+                        lText.append(' '); //NOI18N
+                        lText.append(PARAMETER_NAME_COLOR);
+                        lText.append(paramDesc.name);
+                        lText.append(COLOR_END);
+                        if (it.hasNext()) {
+                            lText.append(", "); //NOI18N
+                        }
+                    }
+                    lText.append(')'); //NOI18N
+                }
+                lText.append(" - "); //NOI18N
+                lText.append(GENERATE_TEXT);
+                leftText = lText.toString();
+            }
+            return leftText;
+        }
+
+        @Override
+        protected ImageIcon getIcon() {
+            if (icon == null) {
+                icon = ImageUtilities.loadImageIcon(CONSTRUCTOR_PUBLIC, false);
+            }
+            return icon;
+        }
+
+        @Override
+        public CharSequence getInsertPrefix() {
+            return simpleName;
+        }
+
+        @Override
+        protected CharSequence substituteText(final JTextComponent c, final int offset, final int length, final CharSequence text, final CharSequence toAdd) {
+            final BaseDocument doc = (BaseDocument)c.getDocument();
+            final Position pos;
+            try {
+                pos = doc.createPosition(offset);
+            } catch (BadLocationException e) {
+                return null; // Invalid offset -> do nothing
+            }
+            CharSequence cs = super.substituteText(c, offset, length, null, null);
+            try {
+                final boolean isCompact = compact;
+                ModificationResult mr = ModificationResult.runModificationTask(List.of(Source.create(doc)), new UserTask() {
+                    @Override
+                    public void run(ResultIterator resultIterator) throws Exception {
+                        WorkingCopy copy = WorkingCopy.get(resultIterator.getParserResult());
+                        copy.toPhase(Phase.ELEMENTS_RESOLVED);
+                        final int embeddedOffset = copy.getSnapshot().getEmbeddedOffset(pos.getOffset());
+                        TreePath tp = copy.getTreeUtilities().pathFor(embeddedOffset);
+                        if (TreeUtilities.CLASS_TREE_KINDS.contains(tp.getLeaf().getKind())) {
+                            TypeElement record = recordHandle.resolve(copy);
+                            if (record != null && record == copy.getTrees().getElement(tp)) {
+                                ClassTree clazz = (ClassTree) tp.getLeaf();
+                                GeneratorUtilities gu = GeneratorUtilities.get(copy);
+                                MethodTree ctor = isCompact ? gu.createCompactRecordConstructor(record)
+                                        : gu.createCanonicalRecordConstructor(record);
+                                ClassTree decl = GeneratorUtils.insertClassMember(copy, clazz, ctor, embeddedOffset);
+                                copy.rewrite(clazz, decl);
+                            }
+                        }
+                    }
+                });
+                GeneratorUtils.guardedCommit(c, mr);
+            } catch (Exception ex) {
+                LOGGER.log(Level.FINE, null, ex);
+            }
+            return cs;
+        }
+
+        @Override
+        public String toString() {
+            StringBuilder sb = new StringBuilder();
+            sb.append(simpleName);
+            if (compact) {
+                sb.append(" { }"); //NOI18N
+            } else {
+                sb.append('('); //NOI18N
+                for (Iterator<ParamDesc> it = params.iterator(); it.hasNext();) {
+                    ParamDesc paramDesc = it.next();
+                    sb.append(paramDesc.typeName);
+                    sb.append(' '); //NOI18N
+                    sb.append(paramDesc.name);
+                    if (it.hasNext()) {
+                        sb.append(", "); //NOI18N
+                    }
+                }
+                sb.append(')'); //NOI18N
+            }
+            sb.append(" - "); //NOI18N
             sb.append(GENERATE_TEXT);
             return sb.toString();
         }

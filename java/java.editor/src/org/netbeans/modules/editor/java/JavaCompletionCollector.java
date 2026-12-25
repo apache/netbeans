@@ -337,7 +337,8 @@ public class JavaCompletionCollector implements CompletionCollector {
 
     private static class ItemFactoryImpl implements JavaCompletionTask.TypeCastableItemFactory<Completion>,
             JavaCompletionTask.LambdaItemFactory<Completion>, JavaCompletionTask.ModuleItemFactory<Completion>,
-            JavaCompletionTask.RecordPatternItemFactory<Completion> {
+            JavaCompletionTask.RecordPatternItemFactory<Completion>,
+            JavaCompletionTask.RecordConstructorItemFactory<Completion> {
 
         private static final String EMPTY = "";
         private static final String ERROR = "<error>";
@@ -897,6 +898,55 @@ public class JavaCompletionCollector implements CompletionCollector {
                                 GeneratorUtilities gu = GeneratorUtilities.get(wc);
                                 MethodTree ctor = isDefault ? gu.createDefaultConstructor(parent, fieldElements, superConstructor)
                                         : gu.createConstructor(parent, fieldElements, superConstructor);
+                                ClassTree decl = GeneratorUtils.insertClassMember(wc, clazz, ctor, substitutionOffset);
+                                wc.rewrite(clazz, decl);
+                            }
+                        }
+                    })).build();
+        }
+
+        @Override
+        public Completion createRecordConstructorItem(CompilationInfo info, TypeElement record, int substitutionOffset, boolean compact) {
+            String simpleName = record.getSimpleName().toString();
+            StringBuilder labelDetail = new StringBuilder();
+            StringBuilder sortParams = new StringBuilder();
+            int cnt = 0;
+            if (compact) {
+                labelDetail.append("{ }"); //NOI18N
+                sortParams.append("()"); //NOI18N
+            } else {
+                labelDetail.append('(');
+                sortParams.append('(');
+                for (RecordComponentElement rce : record.getRecordComponents()) {
+                    if (cnt > 0) {
+                        labelDetail.append(", ");
+                        sortParams.append(",");
+                    }
+                    labelDetail.append(Utilities.getTypeName(info, rce.asType(), false)).append(' ').append(rce.getSimpleName());
+                    sortParams.append(Utilities.getTypeName(info, rce.asType(), false));
+                    cnt++;
+                }
+                labelDetail.append(')');
+                sortParams.append(')');
+            }
+            labelDetail.append(" - generate"); //NOI18N
+            ElementHandle<?> recordPath = ElementHandle.create(record);
+            return CompletionCollector.newBuilder(simpleName)
+                    .kind(Completion.Kind.Constructor)
+                    .labelDetail(labelDetail.toString())
+                    .insertTextFormat(Completion.TextFormat.PlainText)
+                    .sortText("%04d%s#%02d%s".formatted(1400, simpleName, cnt, sortParams.toString()))
+                    .textEdit(new TextEdit(substitutionOffset, substitutionOffset, EMPTY))
+                    .additionalTextEdits(() -> modify2TextEdits(JavaSource.forFileObject(info.getFileObject()), wc -> {
+                        wc.toPhase(JavaSource.Phase.ELEMENTS_RESOLVED);
+                        TreePath tp = wc.getTreeUtilities().pathFor(substitutionOffset);
+                        if (TreeUtilities.CLASS_TREE_KINDS.contains(tp.getLeaf().getKind())) {
+                            Element currentType = wc.getTrees().getElement(tp);
+                            ElementHandle<?> currentTypePath = currentType != null ? ElementHandle.create(currentType) : null;
+                            if (Objects.equals(recordPath, currentTypePath)) {
+                                ClassTree clazz = (ClassTree) tp.getLeaf();
+                                GeneratorUtilities gu = GeneratorUtilities.get(wc);
+                                MethodTree ctor = compact ? gu.createCompactRecordConstructor(record) : gu.createCanonicalRecordConstructor(record);
                                 ClassTree decl = GeneratorUtils.insertClassMember(wc, clazz, ctor, substitutionOffset);
                                 wc.rewrite(clazz, decl);
                             }

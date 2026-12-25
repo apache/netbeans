@@ -18,13 +18,18 @@
  */
 package org.netbeans.modules.project.ui.groups;
 
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectManager;
 import org.netbeans.api.project.ui.OpenProjects;
 import org.netbeans.junit.MockServices;
 import org.netbeans.junit.NbTestCase;
 import org.netbeans.modules.project.ui.actions.TestSupport;
+import org.netbeans.spi.project.SubprojectProvider;
 import org.openide.filesystems.FileUtil;
+import org.openide.util.lookup.Lookups;
 
 public class GroupTest extends NbTestCase {
     public GroupTest(String name) {
@@ -68,6 +73,68 @@ public class GroupTest extends NbTestCase {
         Group.setActiveGroup(null, false);
         var backToNoGroup = OpenProjects.getDefault().openProjects().get();
         assertEquals("Fresh empty group is opened", 0, backToNoGroup.length);
+    }
+
+    public void testDirectoryGroupFindsJustRootProjects() throws Exception {
+        var root = FileUtil.toFileObject(getWorkDir());
+        var fo1 =  TestSupport.createTestProject(root, "prj1");
+        var prj1 = ProjectManager.getDefault().findProject(fo1);
+        var fo2 =  TestSupport.createTestProject(root, "prj2");
+        var prj2 = ProjectManager.getDefault().findProject(fo2);
+        var foNested = TestSupport.createTestProject(prj1.getProjectDirectory(), "nested1");
+        var prjNested = ProjectManager.getDefault().findProject(foNested);
+
+        var g = DirectoryGroup.create("Find just two", root);
+
+        var result = new HashSet<Project>();
+        g.findProjects(result, null, 0, 0);
+
+
+        assertTrue("There is prj1 in " + result, result.contains(prj1));
+        assertTrue("There is prj2 in " + result, result.contains(prj2));
+        assertFalse("There is no nested1 in " + result, result.contains(prjNested));
+        assertEquals("Exactly two projects found", 2, result.size());
+        assertEquals("Also getProjects() return just two", 2, g.getProjects().size());
+    }
+
+    public void testDirectoryGroupGetProjectsIncludesSubprojects() throws Exception {
+        var root = FileUtil.toFileObject(getWorkDir());
+        var fo1 =  TestSupport.createTestProject(root, "prj1");
+        var prj1 = ProjectManager.getDefault().findProject(fo1);
+        var fo2 =  TestSupport.createTestProject(root, "prj2");
+        var prj2 = ProjectManager.getDefault().findProject(fo2);
+        var foNested = TestSupport.createTestProject(prj1.getProjectDirectory(), "nested1");
+        var prjNested = ProjectManager.getDefault().findProject(foNested);
+
+        // this time prjNested is delared as a subproject
+        ((TestSupport.TestProject)prj2).setLookup(Lookups.fixed(new MockSubprojectsProvider(prjNested)));
+
+        var g = DirectoryGroup.create("Find just two", root);
+
+        Set<Project> result = g.getProjects();
+
+        assertTrue("There is prj1 in " + result, result.contains(prj1));
+        assertTrue("There is prj2 in " + result, result.contains(prj2));
+        assertEquals("getProjects computes whole closure", 3, result.size());
+        assertTrue("There is nested1 in " + result, result.contains(prjNested));
+    }
+
+    private static class MockSubprojectsProvider implements SubprojectProvider {
+        private final Project p;
+
+        public MockSubprojectsProvider(final Project project) {
+            p = project;
+        }
+
+        public Set<Project> getSubprojects() {
+            return Collections.singleton(p);
+        }
+
+        public void removeChangeListener(javax.swing.event.ChangeListener changeListener) {
+        }
+
+        public void addChangeListener(javax.swing.event.ChangeListener changeListener) {
+        }
     }
 
 }

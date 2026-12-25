@@ -21,7 +21,6 @@ package org.netbeans.modules.java.source.parsing;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -331,7 +330,18 @@ final class PatchModuleFileManager implements JavaFileManager {
                 bin.add(FileUtil.urlForArchiveOrDir(JavaIndex.getClassFolder(root)));
             } else {
                 if (sourceOverride) {
-                    bin.addAll(Arrays.asList(BinaryForSourceQuery.findBinaryRoots(root).getRoots()));
+                    for (URL binRoot : BinaryForSourceQuery.findBinaryRoots(root).getRoots()) {
+                        // Never add an archive (e.g. the project's own
+                        // artifact from the local maven repository, as
+                        // reported by the maven BinaryForSourceQuery) as a
+                        // binary root of the patched module: it is not
+                        // refreshed by the IDE build and would shadow the
+                        // fresh classes of the output directories
+                        // (https://github.com/apache/netbeans/issues/6725).
+                        if (!FileUtil.isArchiveArtifact(binRoot)) {
+                            bin.add(binRoot);
+                        }
+                    }
                 } else {
                     bin.add(root);
                 }

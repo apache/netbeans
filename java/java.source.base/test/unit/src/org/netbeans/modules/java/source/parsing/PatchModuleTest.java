@@ -21,14 +21,18 @@ package org.netbeans.modules.java.source.parsing;
 
 import com.sun.tools.javac.api.JavacTool;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 import javax.swing.event.ChangeListener;
 import javax.tools.ForwardingJavaFileManager;
 import javax.tools.JavaFileManager;
@@ -36,6 +40,7 @@ import javax.tools.JavaFileManager.Location;
 import javax.tools.JavaFileObject;
 import javax.tools.JavaFileObject.Kind;
 import javax.tools.SimpleJavaFileObject;
+import javax.tools.ToolProvider;
 import static junit.framework.TestCase.assertEquals;
 import org.netbeans.api.java.queries.BinaryForSourceQuery;
 import org.netbeans.api.java.source.ClasspathInfo;
@@ -106,6 +111,81 @@ public class PatchModuleTest extends NbTestCase {
         }, true);
     }
 
+    /**
+     * https://github.com/apache/netbeans/issues/6725 :
+     * an archive that reports itself as a binary root of the source root
+     * (the project's own artifact in the local maven repository, as
+     * reported by the maven BinaryForSourceQuery) must not be added as a
+     * binary root of the patched module: the stale class it contains must
+     * not shadow the fresh class of the module path output directory.
+     */
+    public void testStaleArchiveBinaryDoesNotShadowFreshModule() throws Exception {
+        FileObject workFO = FileUtil.toFileObject(getWorkDir());
+
+        // the main module, fresh, as compiled by the IDE build:
+        // Main with the renamed method
+        FileObject freshSrc = workFO.createFolder("main");
+        FileObject freshModuleInfo = createFile(freshSrc, "module-info.java", "module patch {}");
+        FileObject freshMain = createFile(freshSrc, "patch/Main.java",
+                "package patch;\nclass Main { static void newMethod() {} }");
+        File freshOut = new File(getWorkDir(), "fresh-classes");
+        assertTrue(freshOut.mkdirs());
+        compileTo(freshOut, freshModuleInfo, freshMain);
+
+        // the main module in its pre-rename state, as shipped in the
+        // project's own stale archive:
+        FileObject staleSrc = workFO.createFolder("main-stale");
+        FileObject staleModuleInfo = createFile(staleSrc, "module-info.java", "module patch {}");
+        FileObject staleMain = createFile(staleSrc, "patch/Main.java",
+                "package patch;\nclass Main { static void oldMethod() {} }");
+        File staleOut = new File(getWorkDir(), "stale-classes");
+        assertTrue(staleOut.mkdirs());
+        compileTo(staleOut, staleModuleInfo, staleMain);
+        File staleJar = createJar(staleOut, new File(getWorkDir(), "stale-classes.jar"));
+
+        // the test output directory: does not contain Main
+        File testClasses = new File(getWorkDir(), "test-classes");
+        assertTrue(testClasses.mkdirs());
+
+        // the source root being parsed: the test file, no module-info
+        // (the module is provided by -Xnb-Xmodule), no Main.java
+        FileObject use = createFile("patch/Use.java",
+                "package patch;\nclass Use { void go() { Main.newMethod(); } }");
+        SourceUtilsTestUtil.setSourceLevel(use, "11");
+
+        // the module path contains only the fresh main output
+        SourceUtilsTestUtil.prepareTest(
+                sourceRoot, workFO.getFileObject("build"), workFO.getFileObject("cache"),
+                new FileObject[0],
+                new FileObject[] {FileUtil.toFileObject(freshOut)});
+
+        settings.commandLine = "-Xnb-Xmodule:patch";
+        binaryForSource.result = new BinaryForSourceQuery.Result() {
+            @Override
+            public URL[] getRoots() {
+                return new URL[] {
+                    FileUtil.urlForArchiveOrDir(testClasses),
+                    FileUtil.urlForArchiveOrDir(staleJar),
+                };
+            }
+            @Override
+            public void addChangeListener(ChangeListener l) {}
+            @Override
+            public void removeChangeListener(ChangeListener l) {}
+        };
+
+        // the editor-like parse of the test file: Main must be resolved from
+        // the fresh module output, not from the stale archive
+        JavaSource js = JavaSource.forFileObject(use);
+
+        js.runUserActionTask(new Task<CompilationController>() {
+            public void run(CompilationController parameter) throws Exception {
+                assertTrue(Phase.RESOLVED.compareTo(parameter.toPhase(Phase.RESOLVED)) <= 0);
+                assertEquals(parameter.getDiagnostics().toString(), 0, parameter.getDiagnostics().size());
+            }
+        }, true);
+    }
+
     @Override
     protected void tearDown() throws Exception {
         super.tearDown();
@@ -114,10 +194,50 @@ public class PatchModuleTest extends NbTestCase {
     }
 
     private FileObject createFile(String path, String content) throws Exception {
-        FileObject file = FileUtil.createData(sourceRoot, path);
+        return createFile(sourceRoot, path, content);
+    }
+
+    private FileObject createFile(FileObject parent, String path, String content) throws Exception {
+        FileObject file = FileUtil.createData(parent, path);
         TestUtilities.copyStringToFile(file, content);
 
         return file;
+    }
+
+    private static void compileTo(File outDir, FileObject... sources) throws Exception {
+        List<String> args = new ArrayList<>();
+        args.add("-d");
+        args.add(outDir.getPath());
+        for (FileObject f : sources) {
+            args.add(FileUtil.toFile(f).getPath());
+        }
+        int rc = ToolProvider.getSystemJavaCompiler().run(
+                System.in, System.out, System.err, args.toArray(new String[0]));
+        assertEquals("javac must succeed", 0, rc);
+    }
+
+    private static File createJar(File inDir, File jarFile) throws IOException {
+        try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(jarFile))) {
+            addJarEntries(jos, inDir, inDir);
+        }
+        return jarFile;
+    }
+
+    private static void addJarEntries(JarOutputStream jos, File dir, File base) throws IOException {
+        File[] children = dir.listFiles();
+        if (children != null) {
+            for (File c : children) {
+                if (c.isDirectory()) {
+                    addJarEntries(jos, c, base);
+                } else {
+                    String name = base.toPath().relativize(c.toPath())
+                            .toString().replace(File.separatorChar, '/');
+                    jos.putNextEntry(new JarEntry(name));
+                    Files.copy(c.toPath(), jos);
+                    jos.closeEntry();
+                }
+            }
+        }
     }
 
     private void prepareTest() throws Exception {

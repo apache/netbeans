@@ -62,6 +62,8 @@ import org.netbeans.api.editor.completion.Completion;
 import org.netbeans.api.editor.document.LineDocument;
 import org.netbeans.api.editor.document.LineDocumentUtils;
 import org.netbeans.api.editor.mimelookup.MimeRegistration;
+import org.netbeans.api.lexer.TokenHierarchy;
+import org.netbeans.api.lexer.TokenSequence;
 import org.netbeans.editor.BaseDocument;
 import org.netbeans.editor.Utilities;
 import org.netbeans.lib.editor.codetemplates.api.CodeTemplate;
@@ -203,10 +205,26 @@ public class CompletionProviderImpl implements CompletionProvider {
             items = completionResult.getRight().getItems();
             incomplete = completionResult.getRight().isIncomplete();
         }
-        int[] identSpan;
+        int[] identSpan = null;
         String ident;
         try {
-            identSpan = Utilities.getIdentifierBlock((BaseDocument) doc, caretOffset); //TODO: what is an identifier might (should?) be taken from language configuration?
+            TokenSequence<?> ts = TokenHierarchy.get(doc).tokenSequence();
+            if (ts != null) {
+                ts.move(caretOffset);
+                boolean success;
+                if (success = ts.moveNext()) {
+                    if (ts.offset() >= caretOffset) {
+                        success = ts.movePrevious();
+                    }
+                }
+                if (success) {
+                    identSpan = new int[] {ts.offset(), ts.offset() + ts.token().length()};
+                }
+            }
+            if (identSpan == null) {
+                //if the ident span cannot be detected from the lexer, fallback on the default in Document:
+                identSpan = Utilities.getIdentifierBlock((BaseDocument) doc, caretOffset);
+            }
             if (identSpan != null) {
                 int end = Math.min(caretOffset, identSpan[1]);
                 ident = doc.getText(identSpan[0], end - identSpan[0]);

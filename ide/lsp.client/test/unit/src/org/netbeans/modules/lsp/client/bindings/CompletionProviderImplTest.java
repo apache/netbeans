@@ -63,6 +63,8 @@ import org.eclipse.lsp4j.jsonrpc.messages.Tuple.Two;
 import org.eclipse.lsp4j.services.LanguageServer;
 import org.eclipse.lsp4j.services.TextDocumentService;
 import org.eclipse.lsp4j.services.WorkspaceService;
+import org.netbeans.api.java.lexer.JavaTokenId;
+import org.netbeans.api.lexer.Language;
 import org.netbeans.junit.MockServices;
 import org.netbeans.junit.NbTestCase;
 import org.netbeans.modules.editor.NbEditorKit;
@@ -373,6 +375,83 @@ public class CompletionProviderImplTest extends NbTestCase {
                      actualItems);
     }
 
+    public void testFilteringBasedOnLexer() throws IOException {
+        List<String> actualItems = new ArrayList<>();
+        CompletionValidator printItems = (c, items) -> {
+            actualItems.addAll(printCompletionItems(items));
+        };
+        TextDocumentService textDocumentService;
+        textDocumentService =
+            new TestTextDocumentService() {
+                @Override
+                public CompletableFuture<Either<List<CompletionItem>, CompletionList>> completion(CompletionParams position) {
+                    List<CompletionItem> result = new ArrayList<>();
+
+                    {
+                        CompletionItem resultItem = new CompletionItem("add_test1");
+
+                        result.add(resultItem);
+                    }
+                    {
+                        CompletionItem resultItem = new CompletionItem("X: add_test2");
+
+                        resultItem.setFilterText("add_test2");
+                        result.add(resultItem);
+                    }
+                    {
+                        CompletionItem resultItem = new CompletionItem("remove_test1");
+
+                        result.add(resultItem);
+                    }
+                    {
+                        CompletionItem resultItem = new CompletionItem("X: remove_test2");
+
+                        resultItem.setFilterText("remove_test2");
+                        result.add(resultItem);
+                    }
+
+                    return CompletableFuture.completedFuture(Either.forLeft(result));
+                }
+            };
+
+        actualItems.clear();
+        runCompletionTest("""
+                foo.add_|
+                """,
+                textDocumentService,
+                c -> {
+                    c.getDocument().putProperty(Language.class, JavaTokenId.language());
+                },
+                printItems);
+        assertEquals(List.of("add_test1",
+                             "X: add_test2"),
+                     actualItems);
+
+        actualItems.clear();
+        runCompletionTest("""
+                foo.add_|test
+                """,
+                textDocumentService,
+                c -> {
+                    c.getDocument().putProperty(Language.class, JavaTokenId.language());
+                },
+                printItems);
+        assertEquals(List.of("add_test1",
+                             "X: add_test2"),
+                     actualItems);
+
+        actualItems.clear();
+        runCompletionTest("foo.add_|",
+                textDocumentService,
+                c -> {
+                    c.getDocument().putProperty(Language.class, JavaTokenId.language());
+                },
+                printItems);
+        assertEquals(List.of("add_test1",
+                             "X: add_test2"),
+                     actualItems);
+    }
+
     public void testNoResolveProvider() throws IOException {
         AtomicBoolean notInvoked = new AtomicBoolean();
 
@@ -454,17 +533,32 @@ public class CompletionProviderImplTest extends NbTestCase {
     private void runCompletionTest(String testCodeWithCaret,
                                    TextDocumentService documentService,
                                    CompletionValidator validator) throws IOException {
+        runCompletionTest(testCodeWithCaret, documentService, c -> {}, validator);
+    }
+
+    private void runCompletionTest(String testCodeWithCaret,
+                                   TextDocumentService documentService,
+                                   Consumer<JTextComponent> initComponent,
+                                   CompletionValidator validator) throws IOException {
         runCompletionTest(testCodeWithCaret, documentService, init -> {
             init.getCapabilities().setCompletionProvider(new CompletionOptions(true, List.of()));
             return init;
-        }, validator);
+        }, initComponent, validator);
     }
 
     private void runCompletionTest(String testCodeWithCaret,
                                    TextDocumentService documentService,
                                    Function<InitializeResult, InitializeResult> adjustInitializeResult,
                                    CompletionValidator validator) throws IOException {
+        runCompletionTest(testCodeWithCaret, documentService, adjustInitializeResult, c -> {}, validator);
+    }
+    private void runCompletionTest(String testCodeWithCaret,
+                                   TextDocumentService documentService,
+                                   Function<InitializeResult, InitializeResult> adjustInitializeResult,
+                                   Consumer<JTextComponent> initComponent,
+                                   CompletionValidator validator) throws IOException {
         runAnyCompletionTest(testCodeWithCaret, documentService, adjustInitializeResult, c -> {
+            initComponent.accept(c);
             CompletionTask task = new CompletionProviderImpl().createTask(CompletionProvider.COMPLETION_QUERY_TYPE, c);
             CompletionResultSetImpl resultImpl = CompletionImpl.get().createTestResultSet(task, CompletionProvider.COMPLETION_QUERY_TYPE);
             task.query(resultImpl.getResultSet());

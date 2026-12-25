@@ -30,6 +30,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -145,45 +146,20 @@ public class MicronautLaunchService {
         return result.toString();
     }
 
-    public static class ApplicationType {
-
-        private String title;
-        private String value;
-
-        private ApplicationType(String name, String value) {
-            this.title = name;
-            this.value = value;
-        }
+    public record ApplicationType(String name, String value) {
 
         @Override
         public String toString() {
-            return title;
+            return name;
         }
     }
 
-    public static class Feature {
-        private String title;
-        private String name;
-        private String category;
-        private String description;
-
-        private Feature(String title, String name, String category, String description) {
-            this.title = title;
-            this.name = name;
-            this.category = category;
-            this.description = description;
-        }
-
-        public String getTitle() {
-            return title;
-        }
-
-        public String getCategory() {
-            return category;
-        }
-
-        public String getDescription() {
-            return description;
+    public record Feature(String title, String name, String category, String description) {
+        public Feature {
+            Objects.requireNonNull(title);
+            Objects.requireNonNull(name);
+            Objects.requireNonNull(category);
+            Objects.requireNonNull(description);
         }
     }
 }

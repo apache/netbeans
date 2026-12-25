@@ -2325,6 +2325,43 @@ public class InlineTest extends RefactoringTestBase {
         }, true);
     }
 
+    public void test9774() throws Exception {
+        String source = "package t;\n"
+                + "import java.util.function.IntSupplier;\n"
+                + "public class A {\n"
+                + "    private static int counter;\n"
+                + "    private int getValue() {\n"
+                + "        return counter;\n"
+                + "    }\n"
+                + "    private static A create() {\n"
+                + "        counter++;\n"
+                + "        return new A();\n"
+                + "    }\n"
+                + "    public int test() {\n"
+                + "        IntSupplier supplier = create()::getValue;\n"
+                + "        return supplier.getAsInt();\n"
+                + "    }\n"
+                + "}\n";
+        writeFilesAndWaitForScan(src, new File("t/A.java", source));
+        final InlineRefactoring[] r = new InlineRefactoring[1];
+        createInlineMethodRefactoring(src.getFileObject("t/A.java"), 2, r);
+                RefactoringSession rs = RefactoringSession.create("Session");
+        List<Problem> problems = new LinkedList<Problem>();
+        addAllProblems(problems, r[0].preCheck());
+        if (!problemIsFatal(problems)) {
+            addAllProblems(problems, r[0].prepare(rs));
+        }
+        assertTrue("Expected a fatal problem, got: " + problems, problemIsFatal(problems));
+        boolean found = false;
+        for (Problem p : problems) {
+            if (p.isFatal() && p.getMessage().contains("qualifier expression may have side effects")) {
+                found = true;
+            }
+        }
+        assertTrue("Expected the qualifier side effect problem, got: " + problems, found);
+        verifyContent(src, new File("t/A.java", source));
+    }
+
     private void createInlineMethodRefactoring(FileObject source, final int position, final InlineRefactoring[] r) throws IllegalArgumentException, IOException {
         JavaSource.forFileObject(source).runUserActionTask(new Task<CompilationController>() {
 

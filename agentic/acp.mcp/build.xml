@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements.  See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership.  The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License.  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied.  See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<project basedir="." default="build" name="agentic/acp.mcp">
+    <import file="../../nbbuild/templates/projectized.xml"/>
+
+    <!-- The stdio proxy runs outside the IDE, started by agents: it depends on nothing
+         but the JDK and is compiled for Java 17, so that any JDK 17 or later runs it. -->
+    <target name="compile-proxy" depends="init">
+        <mkdir dir="build/proxy-classes"/>
+        <javac srcdir="proxy-src" destdir="build/proxy-classes" release="17" includeantruntime="false"
+               debug="${build.compiler.debug}" deprecation="${build.compiler.deprecation}">
+            <compilerarg line="${javac.compilerargs}"/>
+        </javac>
+    </target>
+
+    <target name="jar-proxy" depends="compile-proxy">
+        <property name="proxy.jar" location="${cluster}/modules/ext/netbeans-mcp-proxy.jar"/>
+        <mkdir dir="${cluster}/modules/ext"/>
+        <nb-ext-jar jarfile="${proxy.jar}">
+            <manifest>
+                <attribute name="Main-Class" value="org.netbeans.modules.acp.mcp.proxy.McpStdioProxy"/>
+            </manifest>
+            <fileset dir="build/proxy-classes"/>
+        </nb-ext-jar>
+        <java jar="${proxy.jar}" fork="true" failonerror="true" outputproperty="proxy.version">
+            <arg value="--version"/>
+        </java>
+        <fail message="Unexpected answer of ${proxy.jar} --version: ${proxy.version}">
+            <condition>
+                <not><matches string="${proxy.version}" pattern="^netbeans-mcp-proxy [0-9.]+$"/></not>
+            </condition>
+        </fail>
+    </target>
+
+    <target name="netbeans-extra" depends="jar-proxy"/>
+
+    <target name="test-build" depends="jar-proxy,projectized.test-build"/>
+</project>

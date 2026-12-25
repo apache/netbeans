@@ -74,7 +74,7 @@ public class CachingAndExternalPathsTest extends NbTestCase {
     static Test create(SetExtDirProperty setter) throws IOException {
         Locale.setDefault(Locale.US);
         CountingSecurityManager.initialize("none", CountingSecurityManager.Mode.CHECK_READ, null);
-        System.setProperty("org.netbeans.Stamps.level", "ALL");
+        System.setProperty("org.netbeans.Stamps.level", "FINE");
         System.setProperty(NbModuleSuite.class.getName() + ".level", "FINE");
         System.setProperty("org.netbeans.modules.netbinox.level", "FINE");
 

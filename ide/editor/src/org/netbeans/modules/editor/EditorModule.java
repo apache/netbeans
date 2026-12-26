@@ -148,7 +148,7 @@ public class EditorModule extends ModuleInstall {
 
         // Now hook up to the JDK's editor kit registry
         // TODO: This all should be removed, see IZ #80110 or #9523
-        if (!Boolean.parseBoolean(System.getProperty("nb.disable.editorkit.hack", "false" /*TODO true in future*/))) {
+        if (!Boolean.parseBoolean(System.getProperty("nb.disable.editorkit.hack", "true"))) {
             LOG.log(Level.WARNING, 
                 """
                 Setting content type by mime type String for NetBeans editor kits is no longer supported and will fail on JDK 27 and later, obtain the EditorKit instead:

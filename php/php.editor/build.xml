@@ -206,4 +206,23 @@ public class ASTPHP5Parser extends java_cup.runtime.lr_parser {]]></replacevalue
     </target>
 
     <target name="gen-all-generated-code" depends="gen-lexer, gen-docscanner, gen-astscanner, gen-astparser" />
+
+    <!-- entry point for running the unit-test batches in parallel (CI):
+         runs -do-junit with the test.config.* includes/excludes, without compiling
+         or touching build/test/unit/data (make sure tests are built before running this).
+         Remove if: CI stops testing in parallel -->
+    <target name="batch-test-init" depends="test-init">
+        <property name="run.test.type" value="unit"/>
+        <property name="test.config" value="default"/>
+        <property name="test.config.default.includes" value="**/*Test.class"/>
+        <property name="test.config.${test.config}.includes" value="NOTHING"/>
+        <metaproperty name="test.includes" value="test.config.${test.config}.includes"/>
+        <property name="test.config.${test.config}.excludes" value=""/>
+        <metaproperty name="test.excludes" value="test.config.${test.config}.excludes"/>
+    </target>
+    <target name="batch-results-dir" depends="batch-test-init">
+        <mkdir dir="${build.test.unit.results.dir}"/>
+    </target>
+    <target name="batch-test" depends="batch-results-dir,-do-junit">
+    </target>
 </project>

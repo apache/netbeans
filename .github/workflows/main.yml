@@ -2495,13 +2495,26 @@ jobs:
       - name: pre-build background tests
         run: ant $OPTS -quiet -Dcluster.config=php -Dtest.modules=php/php.editor test -Dtest.includes=NoTestsJustBuild
 
-      # longest step (~40min): start it first, running concurrently to the rest
-      - name: php.editor
+      # longest steps (3-way split of the ~40min stable tests, balanced by measured per-class run times):
+      # start them first, running concurrently to the rest
+      - name: php.editor batch1
         background: true
         run: |
           # workaround: own moduleCluster.properties: see comment in java-modules job
-          mkdir -p $RUNNER_TEMP/mc-php-editor
-          ant $OPTS -Dtest.config=stable -DmoduleCluster.file=$RUNNER_TEMP/mc-php-editor/moduleCluster.properties -f php/php.editor test
+          mkdir -p $RUNNER_TEMP/mc-php-editor-b1
+          ant $OPTS -Dtest.config=batch1 -DmoduleCluster.file=$RUNNER_TEMP/mc-php-editor-b1/moduleCluster.properties -f php/php.editor batch-test
+
+      - name: php.editor batch2
+        background: true
+        run: |
+          mkdir -p $RUNNER_TEMP/mc-php-editor-b2
+          ant $OPTS -Dtest.config=batch2 -DmoduleCluster.file=$RUNNER_TEMP/mc-php-editor-b2/moduleCluster.properties -f php/php.editor batch-test
+
+      - name: php.editor batch3
+        background: true
+        run: |
+          mkdir -p $RUNNER_TEMP/mc-php-editor-b3
+          ant $OPTS -Dtest.config=batch3 -DmoduleCluster.file=$RUNNER_TEMP/mc-php-editor-b3/moduleCluster.properties -f php/php.editor batch-test
 
       - name: hudson.php
         run: ant $OPTS -f php/hudson.php test

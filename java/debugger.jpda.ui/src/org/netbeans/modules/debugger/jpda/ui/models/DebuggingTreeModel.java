@@ -787,12 +787,14 @@ public class DebuggingTreeModel extends CachedChildrenTreeModel {
     
     private final class DebuggingPreferenceChangeListener implements PreferenceChangeListener {
 
+        @Override
         public void preferenceChange(PreferenceChangeEvent evt) {
             String key = evt.getKey();
             if (SORT_ALPHABET.equals(key) || SORT_SUSPEND.equals(key) ||
                     SHOW_SYSTEM_THREADS.equals(key) || SHOW_THREAD_GROUPS.equals(key) ||
                     SHOW_SUSPENDED_THREADS_ONLY.equals(key) ||
-                    DebuggingNodeModel.SHOW_PACKAGE_NAMES.equals(key)) {
+                    DebuggingNodeModel.SHOW_PACKAGE_NAMES.equals(key) ||
+                    DebuggingViewSupportImpl.SHOW_ALL_STACK_FRAMES.equals(key)) {
                 // We have to catch the Throwables, so that the AbstractPreferences.EventDispatchThread
                 // is not killed. See http://bugs.sun.com/bugdatabase/view_bug.do?bug_id=6467096
                 try {

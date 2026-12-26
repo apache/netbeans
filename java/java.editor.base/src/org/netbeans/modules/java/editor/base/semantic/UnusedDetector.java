@@ -585,8 +585,16 @@ public class UnusedDetector {
                     addUse(el, UseTypes.READ);
                 }
             } else if (isPrivate | isPkgPrivate) {
-                if (el.getKind() != ElementKind.METHOD || recursionDetector != el)
-                addUse(el, UseTypes.USED);
+                if (el.getKind() != ElementKind.METHOD || recursionDetector != el) {
+                    addUse(el, UseTypes.USED);
+                }
+                if (isPrivate && el.getKind() == ElementKind.METHOD &&
+                    getCurrentPath().getLeaf().getKind() == Kind.MEMBER_REFERENCE) {
+                    // The method reference needs these parameters to match the functional interface.
+                    for (Element parameter : ((ExecutableElement) el).getParameters()) {
+                        addUse(parameter, UseTypes.READ);
+                    }
+                }
             }
         }
 

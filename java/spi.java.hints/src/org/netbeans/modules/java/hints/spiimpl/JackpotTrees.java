@@ -37,6 +37,7 @@ import com.sun.tools.javac.tree.JCTree.JCCase;
 import com.sun.tools.javac.tree.JCTree.JCCaseLabel;
 import com.sun.tools.javac.tree.JCTree.JCStatement;
 import com.sun.tools.javac.tree.JCTree.Visitor;
+import com.sun.tools.javac.tree.TreeCopier;
 import com.sun.tools.javac.tree.TreeMaker;
 import com.sun.tools.javac.util.Context;
 import com.sun.tools.javac.util.List;
@@ -48,14 +49,13 @@ import com.sun.tools.javac.util.Name;
  */
 public class JackpotTrees {
 
-
     public static class VariableDeclWildcard extends JCVariableDecl implements IdentifierTree {
 
         private final Name ident;
         private final JCIdent jcIdent;
 
         public VariableDeclWildcard(Name ident, JCIdent jcIdent, JCModifiers mods, Name name, JCExpression vartype, JCExpression init, VarSymbol sym) {
-            super(mods, name, vartype, init, sym);  // JDK 12-17+
+            super(mods, name, vartype, init, sym);
             this.ident = ident;
             this.jcIdent = jcIdent;
         }
@@ -75,9 +75,21 @@ public class JackpotTrees {
             v.visitIdent(jcIdent);
         }
 
+        /*
+         * javac's TreeCopier (used by DeferredAttr to copy a lambda before
+         * speculative attribution) must reconstruct the variable declaration,
+         * since the copied lambda paramlist must contain JCVariableDecls.
+         * Every other visitor (NetBeans' TreeScanner-based pattern checks, e.g. Utilities#containsError)
+         * needs to see the wildcard as an opaque identifier leaf, so that its synthetic
+         * JCErroneous vartype stays invisible to such scans.
+         */
         @Override
         public <R, D> R accept(TreeVisitor<R, D> v, D d) {
-            return v.visitIdentifier(this, d);
+            if (v instanceof TreeCopier) {
+                return v.visitVariable(this, d);
+            } else {
+                return v.visitIdentifier(this, d);
+            }
         }
 
         @Override
@@ -113,9 +125,14 @@ public class JackpotTrees {
             v.visitIdent(jcIdent);
         }
 
+        // see VariableDeclWildcard#accept(TreeVisitor, D)
         @Override
         public <R, D> R accept(TreeVisitor<R, D> v, D d) {
-            return v.visitIdentifier(this, d);
+            if (v instanceof TreeCopier) {
+                return v.visitCase(this, d);
+            } else {
+                return v.visitIdentifier(this, d);
+            }
         }
 
         @Override
@@ -151,9 +168,14 @@ public class JackpotTrees {
             v.visitIdent(jcIdent);
         }
 
+        // see VariableDeclWildcard#accept(TreeVisitor, D)
         @Override
         public <R, D> R accept(TreeVisitor<R, D> v, D d) {
-            return v.visitIdentifier(this, d);
+            if (v instanceof TreeCopier) {
+                return v.visitAnnotation(this, d);
+            } else {
+                return v.visitIdentifier(this, d);
+            }
         }
 
         @Override
@@ -162,7 +184,7 @@ public class JackpotTrees {
         }
 
     }
-    
+
     public static class CatchWildcard extends JCCatch implements IdentifierTree {
 
         private final Name ident;
@@ -189,9 +211,14 @@ public class JackpotTrees {
             v.visitIdent(jcIdent);
         }
 
+        // see VariableDeclWildcard#accept(TreeVisitor, D)
         @Override
         public <R, D> R accept(TreeVisitor<R, D> v, D d) {
-            return v.visitIdentifier(this, d);
+            if (v instanceof TreeCopier) {
+                return v.visitCatch(this, d);
+            } else {
+                return v.visitIdentifier(this, d);
+            }
         }
 
         @Override

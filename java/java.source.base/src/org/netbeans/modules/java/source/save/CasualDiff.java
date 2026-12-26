@@ -120,6 +120,7 @@ import com.sun.tools.javac.tree.JCTree.JCThrow;
 import com.sun.tools.javac.tree.JCTree.JCTry;
 import com.sun.tools.javac.tree.JCTree.JCTypeApply;
 import com.sun.tools.javac.tree.JCTree.JCTypeCast;
+import com.sun.tools.javac.tree.JCTree.JCTypeIntersection;
 import com.sun.tools.javac.tree.JCTree.JCTypeParameter;
 import com.sun.tools.javac.tree.JCTree.JCTypeUnion;
 import com.sun.tools.javac.tree.JCTree.JCUnary;
@@ -3352,8 +3353,24 @@ public class CasualDiff {
               return matchLabelled((JCLabeledStatement)t1, (JCLabeledStatement)t2);
           case SWITCH:
               return matchSwitch((JCSwitch)t1, (JCSwitch)t2);
+          case SWITCH_EXPRESSION:
+              return matchSwitchExpression((JCSwitchExpression)t1, (JCSwitchExpression)t2);
           case CASE:
               return matchCase((JCCase)t1, (JCCase)t2);
+          case CONSTANTCASELABEL:
+              return treesMatch(((JCConstantCaseLabel)t1).expr, ((JCConstantCaseLabel)t2).expr);
+          case PATTERNCASELABEL:
+              return treesMatch(((JCPatternCaseLabel)t1).pat, ((JCPatternCaseLabel)t2).pat);
+          case DEFAULTCASELABEL:
+              return true;
+          case ANYPATTERN:
+              return true;
+          case BINDINGPATTERN:
+              return treesMatch(((JCBindingPattern)t1).var, ((JCBindingPattern)t2).var);
+          case RECORDPATTERN:
+              return matchRecordPattern((JCRecordPattern)t1, (JCRecordPattern)t2);
+          case YIELD:
+              return treesMatch(((JCYield)t1).value, ((JCYield)t2).value);
           case SYNCHRONIZED:
               return matchSynchronized((JCSynchronized)t1, (JCSynchronized)t2);
           case TRY:
@@ -3414,6 +3431,10 @@ public class CasualDiff {
               return matchTypeParameter((JCTypeParameter)t1, (JCTypeParameter)t2);
           case WILDCARD:
               return matchWildcard((JCWildcard)t1, (JCWildcard)t2);
+          case TYPEUNION:
+              return listsMatch(((JCTypeUnion)t1).alternatives, ((JCTypeUnion)t2).alternatives);
+          case TYPEINTERSECTION:
+              return listsMatch(((JCTypeIntersection)t1).bounds, ((JCTypeIntersection)t2).bounds);
           case TYPEBOUNDKIND:
               return ((TypeBoundKind)t1).kind == ((TypeBoundKind)t2).kind;
           case ANNOTATION: case TYPE_ANNOTATION:
@@ -4143,6 +4164,17 @@ public class CasualDiff {
     protected int diffUnionType(JCTypeUnion oldT, JCTypeUnion newT, int[] bounds) {
         int localPointer = bounds[0];
         int pos = diffParameterList(oldT.alternatives, newT.alternatives, null, localPointer, Measure.MEMBER, diffContext.style.spaceAroundBinaryOps(), diffContext.style.spaceAroundBinaryOps(), ListType.NORMAL, "|");
+        return Math.min(pos, bounds[1]);
+    }
+
+    protected int diffTypeIntersection(JCTypeIntersection oldT, JCTypeIntersection newT, int[] bounds) {
+        int localPointer = bounds[0];
+        // the intersection node starts at its '(' (the parser builds it via F.at(lpPos).TypeIntersection(...)),
+        // so copy the opening paren up to the first bound before diffing the bounds
+        if (!oldT.bounds.isEmpty()) {
+            copyTo(localPointer, localPointer = getOldPos(oldT.bounds.head));
+        }
+        int pos = diffParameterList(oldT.bounds, newT.bounds, null, localPointer, Measure.MEMBER, diffContext.style.spaceAroundBinaryOps(), diffContext.style.spaceAroundBinaryOps(), ListType.NORMAL, "&");
         return Math.min(pos, bounds[1]);
     }
 
@@ -5935,6 +5967,14 @@ public class CasualDiff {
           case RECORDPATTERN:
               retVal = diffRecordPattern((JCRecordPattern) oldT, (JCRecordPattern) newT, elementBounds);
               break;
+          case ANYPATTERN:
+          case VARTYPE:
+              copyTo(elementBounds[0], elementBounds[1]);
+              retVal = elementBounds[1];
+              break;
+          case TYPEINTERSECTION:
+              retVal = diffTypeIntersection((JCTypeIntersection) oldT, (JCTypeIntersection) newT, elementBounds);
+              break;
           default:
               // handle special cases like field groups and enum constants
               if (oldT.getKind() == Kind.OTHER) {
@@ -6062,8 +6102,16 @@ public class CasualDiff {
         return treesMatch(t1.selector, t2.selector) && listsMatch(t1.cases, t2.cases);
     }
 
+    private boolean matchSwitchExpression(JCSwitchExpression t1, JCSwitchExpression t2) {
+        return treesMatch(t1.selector, t2.selector) && listsMatch(t1.cases, t2.cases);
+    }
+
     private boolean matchCase(JCCase t1, JCCase t2) {
-        return listsMatch(t1.labels, t2.labels) && listsMatch(t1.stats, t2.stats);
+        return listsMatch(t1.labels, t2.labels) && treesMatch(t1.guard, t2.guard) && listsMatch(t1.stats, t2.stats);
+    }
+
+    private boolean matchRecordPattern(JCRecordPattern t1, JCRecordPattern t2) {
+        return treesMatch(t1.deconstructor, t2.deconstructor) && listsMatch(t1.nested, t2.nested);
     }
 
     private boolean matchSynchronized(JCSynchronized t1, JCSynchronized t2) {

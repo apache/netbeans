@@ -49,7 +49,8 @@ import org.openide.filesystems.FileObject;
 public final class JavaCompletionItemFactory implements JavaCompletionTask.TypeCastableItemFactory<JavaCompletionItem>,
         JavaCompletionTask.LambdaItemFactory<JavaCompletionItem>,
         JavaCompletionTask.ModuleItemFactory<JavaCompletionItem>,
-        JavaCompletionTask.RecordPatternItemFactory<JavaCompletionItem> {
+        JavaCompletionTask.RecordPatternItemFactory<JavaCompletionItem>,
+        JavaCompletionTask.RecordConstructorItemFactory<JavaCompletionItem> {
 
     private final WhiteListQuery.WhiteList whiteList;
 
@@ -190,5 +191,10 @@ public final class JavaCompletionItemFactory implements JavaCompletionTask.TypeC
     @Override
     public JavaCompletionItem createRecordPatternItem(CompilationInfo info, TypeElement elem, DeclaredType type, int substitutionOffset, ReferencesCount referencesCount, boolean isDeprecated, boolean insideNew, boolean addTypeVars) {
         return JavaCompletionItem.createRecordPatternItem(info, elem, type, substitutionOffset, referencesCount, isDeprecated, insideNew, addTypeVars);
+    }
+
+    @Override
+    public JavaCompletionItem createRecordConstructorItem(CompilationInfo info, TypeElement record, int substitutionOffset, boolean compact) {
+        return JavaCompletionItem.createRecordConstructorItem(info, record, substitutionOffset, compact);
     }
 }

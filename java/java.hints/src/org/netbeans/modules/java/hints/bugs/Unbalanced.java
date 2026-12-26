@@ -26,6 +26,7 @@ import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.Tree.Kind;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -89,6 +90,12 @@ public class Unbalanced {
         if (state == null) return null;
 
         if (state.isEmpty() || state.size() == 2) return null;
+
+        // Record components can be supplied by callers and read through their accessors.
+        if (ctx.getPath().getLeaf() instanceof VariableTree variable
+                && ctx.getInfo().getTreeUtilities().isRecordComponent(variable)) {
+            return null;
+        }
 
         String warningKey = keyBase + state.iterator().next().name();
         String warning = NbBundle.getMessage(Array.class, warningKey, el.getSimpleName().toString());

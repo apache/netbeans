@@ -26,6 +26,7 @@ import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.Tree.Kind;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -79,6 +80,12 @@ public class Unbalanced {
         Element el = ctx.getInfo().getTrees().getElement(ctx.getPath());
 
         if (el == null) return null;
+
+        // Record components can be supplied by callers and read through their accessors.
+        if (ctx.getPath().getLeaf() instanceof VariableTree variable
+                && ctx.getInfo().getTreeUtilities().isRecordComponent(variable)) {
+            return null;
+        }
 
         Map<Element, Set<State>> cache = (Map<Element, Set<State>>)ctx.getInfo().getCachedValue(SEEN_KEY);
 

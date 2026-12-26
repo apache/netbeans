@@ -98,6 +98,26 @@ public class UnusedDetectorTest extends NbTestCase {
     }
 
     @Test
+    public void testPrivateMethodReferenceParameters() throws Exception {
+        performTest("test/Test",
+                    """
+                    package test;
+                    import java.util.function.Consumer;
+                    public class Test {
+                        private void handle(String ignored) {}
+                        private void handle(int unused) {}
+                        public Consumer<String> handler() {
+                            handle(42);
+                            return this::handle;
+                        }
+                        public Consumer<String> other() { return Test::accept; }
+                        private static void accept(String ignored) {}
+                    }
+                    """,
+                    "5:unused:NOT_READ");
+    }
+
+    @Test
     public void testMethodRecursion() throws Exception {
         performTest("test/Test.java",
                     "package test;\n" +

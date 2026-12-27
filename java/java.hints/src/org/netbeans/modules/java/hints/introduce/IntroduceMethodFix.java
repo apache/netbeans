@@ -24,7 +24,9 @@ import com.sun.source.tree.CaseTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ContinueTree;
+import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.PrimitiveTypeTree;
@@ -135,6 +137,16 @@ public final class IntroduceMethodFix extends IntroduceFixBase implements Fix {
         Element methodEl = info.getTrees().getElement(method);
         List<? extends StatementTree> parentStatements = IntroduceHint.getStatements(block);
         List<? extends StatementTree> statementsToWrap = parentStatements.subList(statements[0], statements[1] + 1);
+        if (methodEl != null && methodEl.getKind() == ElementKind.CONSTRUCTOR) {
+            for (StatementTree statement : statementsToWrap) {
+                if (statement instanceof ExpressionStatementTree expression
+                        && expression.getExpression() instanceof MethodInvocationTree invocation
+                        && TreeUtils.isConstructor(info, new TreePath(new TreePath(block.getParentPath(), statement), invocation))) {
+                    errorMessage.put(IntroduceKind.CREATE_METHOD, "ERR_Invalid_Selection");
+                    return null;
+                }
+            }
+        }
         ScanStatement scanner = createAndRunScanner(info, method, statementsToWrap.get(0), statementsToWrap.get(statementsToWrap.size() - 1), cancel);
         if (scanner == null) {
             return null;

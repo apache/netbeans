@@ -291,7 +291,7 @@ public class IntroduceHint implements CancellableTask<CompilationInfo> {
                         statik, allowFinalInCurrentMethod, end, !variableRewrite, TreePathHandle.create(pathToClass, info));
             }
 
-            if (!variableRewrite) {
+            if (!variableRewrite && !IntroduceExpressionBasedMethodFix.isResourceReference(resolved)) {
                 //introduce method based on expression:
                 Map<TypeMirror, TreePathHandle> typeVar2Def = new HashMap<TypeMirror, TreePathHandle>();
                 List<TreePathHandle> typeVars = new LinkedList<TreePathHandle>();
@@ -331,7 +331,8 @@ public class IntroduceHint implements CancellableTask<CompilationInfo> {
                     }
 
                     Pattern p = Pattern.createPatternWithRemappableVariables(resolved, scanner.usedLocalVariables.keySet(), true);
-                    Collection<? extends Occurrence> duplicates = Matcher.create(info).setCancel(cancel).match(p);
+                    Collection<? extends Occurrence> duplicates = IntroduceExpressionBasedMethodFix.findDuplicates(
+                            Matcher.create(info).setCancel(cancel), p);
                     int duplicatesCount = duplicates.size();
 
                     typeVars.retainAll(scanner.usedTypeVariables);

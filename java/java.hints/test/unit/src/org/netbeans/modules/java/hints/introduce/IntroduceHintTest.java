@@ -1379,6 +1379,49 @@ public class IntroduceHintTest extends NbTestCase {
                        4, 2);
     }
 
+    public void testIntroduceMethodResourceField() throws Exception {
+        sourceLevel = "17";
+        performCheckFixesTest("package test; import java.io.StringReader; public class Test { " +
+                              "static final StringReader resource = new StringReader(\"\"); " +
+                              "static void test() { try (|Test.resource|) {} } }",
+                              "[IntroduceFix:resource1:1:CREATE_VARIABLE]",
+                              "[IntroduceFix:RESOURCE:1:CREATE_CONSTANT]",
+                              "[IntroduceField:resource1:1:true:false:[3, 3]]",
+                              "[Introduce Parameter Fix]");
+    }
+
+    public void testIntroduceMethodResourceVariable() throws Exception {
+        sourceLevel = "17";
+        performCheckFixesTest("package test; import java.io.StringReader; public class Test { " +
+                              "void test(StringReader r) { try (|r|) {} } }",
+                              "[IntroduceFix:r1:1:CREATE_VARIABLE]",
+                              "[IntroduceField:r:1:false:false:[1, 1]]",
+                              "[Introduce Parameter Fix]");
+    }
+
+    public void testIntroduceMethodSkipResourceDuplicate() throws Exception {
+        sourceLevel = "17";
+        String prefix = "package test; import java.io.StringReader; public class Test { " +
+                        "static final StringReader resource = new StringReader(\"\"); ";
+        performFixTest(prefix + "void test() { StringReader a = |Test.resource|; " +
+                       "try (Test.resource) { StringReader b = Test.resource; } } }",
+                       prefix + "private static StringReader extracted() { return Test.resource; } " +
+                       "void test() { StringReader a = extracted(); " +
+                       "try (Test.resource) { StringReader b = extracted(); } } }",
+                       new DialogDisplayerImpl3("extracted", EnumSet.of(Modifier.PRIVATE), true, true),
+                       5, 3);
+    }
+
+    public void testIntroduceMethodResourceInitializer() throws Exception {
+        sourceLevel = "17";
+        String prefix = "package test; import java.io.StringReader; public class Test { ";
+        performFixTest(prefix + "void test() { try (StringReader r = |new StringReader(\"\")|) {} } }",
+                       prefix + "private static StringReader extracted() { return new StringReader(\"\"); } " +
+                       "void test() { try (StringReader r = extracted()) {} } }",
+                       new DialogDisplayerImpl3("extracted", EnumSet.of(Modifier.PRIVATE), true),
+                       5, 3);
+    }
+
     public void testIntroduceMethodReplaceDuplicates206193() throws Exception {
         performFixTest("package test;\n" +
                        "public class Test {\n" +

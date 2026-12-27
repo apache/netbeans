@@ -81,6 +81,7 @@ public class AutoUpdate extends Task {
     private File cluster;
     private URI catalog;
     private boolean force;
+    private String repos = DownloadBinaries.MAVEN_REPO;
 
     public void setUpdateCenter(URI u) {
         catalog = u;
@@ -109,6 +110,16 @@ public class AutoUpdate extends Task {
     /** Forces rewrite even the version of a module is not newer */
     public void setForce(boolean force) {
         this.force = force;
+    }
+
+    /**
+     * Space separated URL prefixes for maven repositories.
+     * Should generally include a trailing slash.
+     * You may include multiple URLs separated by spaces
+     * in which case they will be tried in order.
+     */
+    public void setRepos(String repos) {
+        this.repos = repos;
     }
 
     public Modules createModules() {
@@ -229,7 +240,8 @@ public class AutoUpdate extends Task {
                         log("Version " + info.get(0) + " of " + uu.getCodeName() + " needs update to " + uu.getSpecVersion(), Project.MSG_INFO);
                     }
                     if ("m2".equals(uu.getURL().getScheme())) {
-                        InputStream is = DownloadBinaries.downloadMaven(this, uu.getURL());
+                        String[] arr = repos.split(" ");
+                        InputStream is = DownloadBinaries.downloadMaven(this, uu.getURL(), arr);
                         Files.copy(is, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     } else {
                         Get get = new Get();

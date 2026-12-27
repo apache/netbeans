@@ -1,0 +1,16 @@
+// Simple Java CUP grammar skeleton
+
+import java_cup.runtime.*;
+
+init with {: scanner.init();              :};
+scan with {: return scanner.next_token(); :};
+
+terminal SEMI, PLUS;
+terminal Integer NUMBER;
+
+non terminal Integer expr;
+
+expr ::= expr PLUS expr
+       | expr SEMI
+       | NUMBER
+       ;

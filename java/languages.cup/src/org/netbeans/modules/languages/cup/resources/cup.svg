@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements.  See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership.  The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License.  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied.  See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+-->
+<svg
+   version="1"
+   viewBox="0 0 16 16"
+   id="svg1"
+   sodipodi:docname="cup.svg"
+   width="16"
+   height="16"
+   inkscape:version="1.4.3 (0d15f75042, 2025-12-25)"
+   inkscape:export-filename="cup.png"
+   inkscape:export-xdpi="15.36"
+   inkscape:export-ydpi="15.36"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1">
+    <inkscape:path-effect
+       effect="powerstroke"
+       message=""
+       id="path-effect2"
+       is_visible="true"
+       lpeversion="1.3"
+       scale_width="1"
+       interpolator_type="CentripetalCatmullRom"
+       interpolator_beta="0.75"
+       start_linecap_type="round"
+       end_linecap_type="round"
+       offset_points="46.62014,1.0341598"
+       linejoin_type="spiro"
+       miter_limit="4"
+       not_jump="true"
+       sort_points="true" />
+    <inkscape:path-effect
+       effect="simplify"
+       id="path-effect1"
+       is_visible="true"
+       lpeversion="1.3"
+       threshold="0.012"
+       steps="1"
+       smooth_angles="0"
+       helper_size="0"
+       simplify_individual_paths="false"
+       simplify_just_coalesce="false"
+       step="1" />
+  </defs>
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="24.174213"
+     inkscape:cx="10.631163"
+     inkscape:cy="9.9279343"
+     inkscape:window-width="1853"
+     inkscape:window-height="1014"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg1"
+     showgrid="false" />
+  <path
+     d="M 16,14.302035 H 0 c 0.00112,1.157125 0.88367999,1.694025 1.59408,1.697224 H 14.4064 C 15.2536,15.996015 15.99616,15.330092 16,14.302035 Z M 12.95968,6.1361057 H 3.4128 v 6.2604703 c 0.0016,0.850212 0.7340799,1.522576 1.5251199,1.524175 H 11.13152 c 0.8928,-0.0016 1.50192,-0.752172 1.49888,-1.524175 V 11.87727 c 1.76752,-0.0016 3.04992,-1.327935 3.04928,-2.8746606 6.4e-4,-1.5742341 -1.25648,-2.8676233 -2.72,-2.8665037 z M 12.6304,10.68256 V 7.3138624 h 0.32928 c 1.21088,-0.00192 1.59936,1.1428909 1.5936,1.6975434 0.0011,0.8956325 -0.6624,1.7544802 -1.92288,1.6713142 z"
+     id="path1"
+     style="stroke-width:0.159967" />
+  <path
+     d="M 4.0785318,0.57121113 C 4.8390833,0.81508896 5.2328749,1.2389853 5.2204281,2.031591 5.2135527,2.4697398 4.1955584,3.5521679 4.2025789,4.1065873 4.2111883,4.7864099 4.6581943,5.397132 5.4435707,5.3470701"
+     id="path-1"
+     style="fill:none;fill-rule:nonzero;stroke:#000000;stroke-width:1.19975;stroke-linecap:butt;stroke-linejoin:miter;stroke-dasharray:none;stroke-opacity:1"
+     sodipodi:nodetypes="cssc" />
+  <path
+     d="M 7.5182658,0.57121113 C 8.2788173,0.81508896 8.6726087,1.2389853 8.6601621,2.0315909 8.6532821,2.4697396 7.6352922,3.5521678 7.6423127,4.1065872 c 0.00861,0.6798226 0.4556154,1.2905447 1.2409919,1.2404827"
+     id="path-1-5"
+     style="fill:none;fill-rule:nonzero;stroke:#000000;stroke-width:1.19975;stroke-linecap:butt;stroke-linejoin:miter;stroke-dasharray:none;stroke-opacity:1"
+     sodipodi:nodetypes="cssc" />
+  <path
+     d="m 10.958,0.57121113 c 0.760551,0.24387783 1.154343,0.66777417 1.141896,1.46037977 -0.0069,0.4381487 -1.02487,1.5205769 -1.017849,2.0749963 0.0086,0.6798226 0.455615,1.2905447 1.240992,1.2404827"
+     id="path-1-2"
+     style="fill:none;fill-rule:nonzero;stroke:#000000;stroke-width:1.19975;stroke-linecap:butt;stroke-linejoin:miter;stroke-dasharray:none;stroke-opacity:1"
+     sodipodi:nodetypes="cssc" />
+</svg>

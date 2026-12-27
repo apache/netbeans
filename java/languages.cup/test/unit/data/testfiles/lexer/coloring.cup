@@ -1,0 +1,35 @@
+// CUP specification for a simple expression evaluator (no actions)
+
+import java_cup.runtime.*;
+
+/* Preliminaries to set up and use the scanner.  */
+init with {: scanner.init();              :};
+scan with {: return scanner.next_token(); :};
+
+/* Terminals (tokens returned by the scanner). */
+terminal            SEMI, PLUS, MINUS, TIMES, DIVIDE, MOD;
+terminal            UMINUS, LPAREN, RPAREN;
+terminal Integer    NUMBER;
+
+/* Non terminals */
+non terminal            expr_list, expr_part;
+non terminal Integer    expr, term, factor;
+
+/* Precedences */
+precedence left PLUS, MINUS;
+precedence left TIMES, DIVIDE, MOD;
+precedence left UMINUS;
+
+/* The grammar */
+expr_list ::= expr_list expr_part |
+              expr_part;
+expr_part ::= expr SEMI;
+expr      ::= expr:exp1  PLUS expr:exp2
+            | expr:exp1 MINUS expr:exp2
+            | expr:exp1 TIMES expr:exp2
+            | expr:exp1 DIVIDE expr:exp2
+            | expr:exp1 MOD expr:exp2
+	    | MINUS expr:exp1 %prec UMINUS
+            | LPAREN expr:exp1 RPAREN
+	    | NUMBER
+	    ;

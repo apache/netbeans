@@ -31,21 +31,27 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.prefs.Preferences;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.VariableElement;
+import org.netbeans.api.java.source.CompilationInfo;
 import org.netbeans.api.java.source.GeneratorUtilities;
 import org.netbeans.api.java.source.TreeMaker;
-import org.netbeans.api.java.source.TreePathHandle;
 import org.netbeans.api.java.source.TreeUtilities;
 import org.netbeans.api.java.source.WorkingCopy;
+import org.netbeans.modules.java.editor.codegen.EqualsHashCodeGenerator;
+import org.netbeans.modules.java.editor.codegen.ToStringGenerator;
 import org.netbeans.spi.editor.hints.ErrorDescription;
 import org.netbeans.spi.editor.hints.Severity;
+import org.netbeans.spi.java.hints.BooleanOption;
 import org.netbeans.spi.java.hints.ErrorDescriptionFactory;
 import org.netbeans.spi.java.hints.Hint;
 import org.netbeans.spi.java.hints.HintContext;
 import org.netbeans.spi.java.hints.JavaFix;
 import org.netbeans.spi.java.hints.TriggerTreeKind;
+import org.netbeans.spi.java.hints.UseOptions;
 import org.openide.util.NbBundle;
 import org.openide.util.NbBundle.Messages;
 
@@ -56,10 +62,27 @@ import org.openide.util.NbBundle.Messages;
  * implicit finality is preserved by a {@code final} class modifier, and an
  * explicit canonical constructor is generated when the record does not
  * declare one.
+ * <p>
+ * A record without explicit implementations of {@code equals()},
+ * {@code hashCode()} and {@code toString()} gets them from
+ * {@code java.lang.Record} based on its components, while a class would
+ * fall back to {@code Object}'s identity semantics. By default the
+ * conversion therefore regenerates the missing methods over the components
+ * with the same generators as the Generate actions; methods the record
+ * declares explicitly are kept as is. The
+ * {@link #OPTION_GENERATE_OBJECT_METHODS} option can turn the generation
+ * off.
  *
  * @author mbien
  */
 public class RecordToClass {
+
+    @BooleanOption(
+        displayName = "#OPT_RecordToClass_GenerateObjectMethods",
+        tooltip = "#DESC_RecordToClass_GenerateObjectMethods",
+        defaultValue = true
+    )
+    public static final String OPTION_GENERATE_OBJECT_METHODS = "recordtoclass.generate.object.methods"; //NOI18N
 
     @Hint(
         displayName = "#DN_convertRecordToClass",
@@ -77,12 +100,14 @@ public class RecordToClass {
         "FIX_ConvertRecordToClass=Convert record {0} to a class"
     })
     @TriggerTreeKind(Kind.RECORD)
+    @UseOptions(OPTION_GENERATE_OBJECT_METHODS)
     public static ErrorDescription convertRecordToClass(HintContext context) {
         if (testRecordMayBeClass(context.getInfo().getTrees(), context.getPath())) {
             ClassTree rec = (ClassTree) context.getPath().getLeaf();
             return ErrorDescriptionFactory.forName(context, rec, NbBundle.getMessage(RecordToClass.class, "MSG_RecordToClass", rec.getSimpleName()), //NOI18N
-                    new ConvertRecordToClassFixImpl(TreePathHandle.create(context.getPath(), context.getInfo()),
-                            NbBundle.getMessage(RecordToClass.class, "FIX_ConvertRecordToClass", rec.getSimpleName())).toEditorFix()); //NOI18N
+                    new ConvertRecordToClassFix(context.getInfo(), context.getPath(),
+                            NbBundle.getMessage(RecordToClass.class, "FIX_ConvertRecordToClass", rec.getSimpleName()), //NOI18N
+                            context.getPreferences()).toEditorFix());
         }
         return null;
     }
@@ -101,29 +126,78 @@ public class RecordToClass {
         return element != null && element.getKind() == ElementKind.RECORD;
     }
 
-    private static final class ConvertRecordToClassFixImpl extends JavaFix {
+    /**
+     * Converts the record to a class. The record components become
+     * {@code private final} fields, the implicit canonical constructor is
+     * made explicit and the remaining members are kept in the body.
+     * <p>
+     * When the {@link #OPTION_GENERATE_OBJECT_METHODS} option is enabled,
+     * the {@code equals()}/{@code hashCode()}/{@code toString()} methods the
+     * record does not declare itself are generated over the components with
+     * the same generators as the Generate actions - a class would otherwise
+     * fall back to {@code Object}'s identity semantics - and added to the
+     * new body. All of this is done in a single tree rewrite, so the fix is
+     * re-applying-safe: converting an already converted class leaves it
+     * unchanged.
+     */
+    private static final class ConvertRecordToClassFix extends JavaFix {
 
         private final String text;
+        private final Preferences prefs;
 
-        public ConvertRecordToClassFixImpl(TreePathHandle recHandle, String text) {
-            super(recHandle);
+        ConvertRecordToClassFix(CompilationInfo info, TreePath path, String text, Preferences prefs) {
+            super(info, path);
             this.text = text;
+            this.prefs = prefs;
         }
 
         @Override
-        public String getText() {
+        protected String getText() {
             return text;
         }
 
         @Override
-        protected void performRewrite(TransformationContext ctx) {
+        protected void performRewrite(TransformationContext ctx) throws Exception {
             WorkingCopy wc = ctx.getWorkingCopy();
-            GeneratorUtilities gu = GeneratorUtilities.get(wc);
             TreePath path = ctx.getPath();
             ClassTree rec = (ClassTree) path.getLeaf();
-            gu.importComments(rec, wc.getCompilationUnit());
-            TreeMaker make = wc.getTreeMaker();
+            Element element = wc.getTrees().getElement(path);
+            // when the fix is applied to the result of a previous
+            // application, the leaf is the already converted class
+            boolean record = element != null && element.getKind() == ElementKind.RECORD;
+            List<Tree> generated = new ArrayList<>();
+            if (record && prefs.getBoolean(OPTION_GENERATE_OBJECT_METHODS, true)) {
+                List<VariableElement> components = recordComponents(wc, path, rec);
+                boolean hasEquals = false;
+                boolean hasHashCode = false;
+                boolean hasToString = false;
+                TreeUtilities tu = wc.getTreeUtilities();
+                for (Tree member : rec.getMembers()) {
+                    if (member.getKind() != Kind.METHOD || tu.isSynthetic(new TreePath(path, member))) {
+                        continue;
+                    }
+                    MethodTree mth = (MethodTree) member;
+                    if (mth.getName().contentEquals("equals") && mth.getParameters().size() == 1) { //NOI18N
+                        hasEquals = true;
+                    } else if (mth.getName().contentEquals("hashCode") && mth.getParameters().isEmpty()) { //NOI18N
+                        hasHashCode = true;
+                    } else if (mth.getName().contentEquals("toString") && mth.getParameters().isEmpty()) { //NOI18N
+                        hasToString = true;
+                    }
+                }
+                if (!hasEquals || !hasHashCode) {
+                    generated.addAll(EqualsHashCodeGenerator.createEqualsAndHashCodeMethods(wc, path,
+                            hasEquals ? null : components,
+                            hasHashCode ? null : components));
+                }
+                if (!hasToString) {
+                    generated.add(ToStringGenerator.createToStringMethod(
+                            wc, components, rec.getSimpleName().toString(), false));
+                }
+            }
+            GeneratorUtilities gu = GeneratorUtilities.get(wc);
             TreeUtilities tu = wc.getTreeUtilities();
+            TreeMaker make = wc.getTreeMaker();
             List<VariableTree> components = new ArrayList<>();
             List<Tree> otherMembers = new ArrayList<>();
             for (Tree member : rec.getMembers()) {
@@ -172,10 +246,24 @@ public class RecordToClass {
                 members.add(makeCanonicalConstructor(make, rec, components));
             }
             members.addAll(otherMembers);
+            members.addAll(generated);
             ClassTree nue = make.Class(mods, rec.getSimpleName(), rec.getTypeParameters(), null, rec.getImplementsClause(), List.of(), members);
             gu.copyComments(rec, nue, true);
             gu.copyComments(rec, nue, false);
             wc.rewrite(path.getLeaf(), nue);
+        }
+
+        private static List<VariableElement> recordComponents(WorkingCopy wc, TreePath path, ClassTree rec) {
+            List<VariableElement> components = new ArrayList<>();
+            for (Tree member : rec.getMembers()) {
+                if (member.getKind() == Kind.VARIABLE && wc.getTreeUtilities().isRecordComponent((VariableTree) member)) {
+                    VariableElement element = (VariableElement) wc.getTrees().getElement(new TreePath(path, member));
+                    if (element != null) {
+                        components.add(element);
+                    }
+                }
+            }
+            return components;
         }
 
         // the compiler enforces that the canonical constructor's parameters
@@ -220,4 +308,3 @@ public class RecordToClass {
         }
     }
 }
-

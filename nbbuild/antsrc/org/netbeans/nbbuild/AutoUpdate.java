@@ -34,8 +34,9 @@ import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URL;
 import java.net.URLConnection;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -47,9 +48,11 @@ import java.util.jar.Manifest;
 import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
+
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 import javax.xml.xpath.XPathFactory;
+
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.DirectoryScanner;
 import org.apache.tools.ant.Project;
@@ -225,13 +228,18 @@ public class AutoUpdate extends Task {
                     } else {
                         log("Version " + info.get(0) + " of " + uu.getCodeName() + " needs update to " + uu.getSpecVersion(), Project.MSG_INFO);
                     }
-                    Get get = new Get();
-                    get.setProject(getProject());
-                    get.setTaskName("get:" + uu.getCodeName());
-                    get.setSrc(uu.getURL().toURL());
-                    get.setDest(tmp);
-                    get.setVerbose(true);
-                    get.execute();
+                    if ("m2".equals(uu.getURL().getScheme())) {
+                        InputStream is = DownloadBinaries.downloadMaven(this, uu.getURL());
+                        Files.copy(is, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    } else {
+                        Get get = new Get();
+                        get.setProject(getProject());
+                        get.setTaskName("get:" + uu.getCodeName());
+                        get.setSrc(uu.getURL().toURL());
+                        get.setDest(tmp);
+                        get.setVerbose(true);
+                        get.execute();
+                    }
                 }
                 if (downloadOnly) {
                     continue;

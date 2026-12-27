@@ -203,6 +203,7 @@ public class DownloadBinaries extends Task {
         for (String prefix : m2Repositories) {
             urls.add(prefix + cacheName);
         }
+        BuildException build = new BuildException("Could not download " + cacheName);
         for (String url : urls) {
             try {
                 if (url.startsWith("file:")) {
@@ -216,9 +217,10 @@ public class DownloadBinaries extends Task {
                 return downloadFromServer(task, u);
             } catch (IOException | URISyntaxException ex) {
                 //Try the next URL
+                build.addSuppressed(ex);
             }
         }
-        throw new BuildException("Could not download " + cacheName);
+        throw build;
     }
 
     private boolean fillInFile(String expectedHash, String baseName, File manifest, Downloader download) throws BuildException {

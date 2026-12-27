@@ -76,10 +76,10 @@ public class AutoUpdate extends Task {
     private File download;
     private File dir;
     private File cluster;
-    private URL catalog;
+    private URI catalog;
     private boolean force;
 
-    public void setUpdateCenter(URL u) {
+    public void setUpdateCenter(URI u) {
         catalog = u;
     }
 
@@ -142,9 +142,9 @@ public class AutoUpdate extends Task {
             for (String incl : s.getIncludedFiles()) {
                 File nbm = new File(basedir, incl);
                 try {
-                    URL u = new URL("jar:" + nbm.toURI() + "!/Info/info.xml");
+                    URI u = new URI("jar:" + nbm.toURI() + "!/Info/info.xml");
                     Map<String, ModuleItem> map;
-                    final URL url = nbm.toURI().toURL();
+                    final URI url = nbm.toURI();
                     try {
                         map = AutoUpdateCatalogParser.getUpdateItems(u, url, this);
                     } catch (FileNotFoundException ex) {
@@ -159,7 +159,7 @@ public class AutoUpdate extends Task {
                     assert map.size() == 1;
                     Map.Entry<String, ModuleItem> entry = map.entrySet().iterator().next();
                     units.put(entry.getKey(), entry.getValue().changeDistribution(url));
-                } catch (IOException ex) {
+                } catch (URISyntaxException | IOException ex) {
                     throw new BuildException(ex);
                 }
             }
@@ -198,12 +198,8 @@ public class AutoUpdate extends Task {
             boolean delete = false;
             File lastM = null;
             try {
-                if (download == null && uu.getURL().getProtocol().equals("file")) {
-                    try {
-                        tmp = new File(uu.getURL().toURI());
-                    } catch (URISyntaxException ex) {
-                        tmp = null;
-                    }
+                if (download == null && uu.getURL().getScheme().equals("file")) {
+                    tmp = new File(uu.getURL());
                     if (!tmp.exists()) {
                         tmp = null;
                     }
@@ -232,7 +228,7 @@ public class AutoUpdate extends Task {
                     Get get = new Get();
                     get.setProject(getProject());
                     get.setTaskName("get:" + uu.getCodeName());
-                    get.setSrc(uu.getURL());
+                    get.setSrc(uu.getURL().toURL());
                     get.setDest(tmp);
                     get.setVerbose(true);
                     get.execute();

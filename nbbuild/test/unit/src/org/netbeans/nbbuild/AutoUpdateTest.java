@@ -189,7 +189,7 @@ public class AutoUpdateTest extends TestBase {
         m.getMainAttributes().putValue("Manifest-Version", "1.0");
         m.getMainAttributes().putValue("Bundle-SymbolicName", "org.apache.commons.io");
         new JarOutputStream(os, m).close();
-        au.setUpdateCenter(catalog.toURI().toURL());
+        au.setUpdateCenter(catalog.toURI());
         au.execute();
         File tracking = new File(install, "ide/update_tracking/org-apache-commons-io.xml");
         assertTrue(tracking.isFile());
@@ -228,7 +228,7 @@ public class AutoUpdateTest extends TestBase {
         m.getMainAttributes().putValue("Manifest-Version", "1.0");
         m.getMainAttributes().putValue("Bundle-SymbolicName", "org.apache.commons.io");
         new JarOutputStream(os, m).close();
-        au.setUpdateCenter(catalog.toURI().toURL());
+        au.setUpdateCenter(catalog.toURI());
         au.execute();
         File tracking = new File(install, "ide/update_tracking/org-apache-commons-io.xml");
         assertTrue(tracking.isFile());

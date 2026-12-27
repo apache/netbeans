@@ -212,7 +212,7 @@ public class AutoUpdate extends Task {
             boolean delete = false;
             File lastM = null;
             try {
-                if (download == null && uu.getURL().getScheme().equals("file")) {
+                if (download == null && uu.hasScheme("file")) {
                     tmp = new File(uu.getURL());
                     if (!tmp.exists()) {
                         tmp = null;
@@ -239,10 +239,13 @@ public class AutoUpdate extends Task {
                     } else {
                         log("Version " + info.get(0) + " of " + uu.getCodeName() + " needs update to " + uu.getSpecVersion(), Project.MSG_INFO);
                     }
-                    if ("m2".equals(uu.getURL().getScheme())) {
+                    if (uu.hasScheme("m2")) {
                         String[] arr = repos.split(" ");
                         InputStream is = DownloadBinaries.downloadMaven(this, uu.getURL(), arr);
                         Files.copy(is, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    } else if (uu.getURL() == null) { 
+                        log("No distributionURL for " + uu.getCodeName(), Project.MSG_WARN);
+                        continue;
                     } else {
                         Get get = new Get();
                         get.setProject(getProject());

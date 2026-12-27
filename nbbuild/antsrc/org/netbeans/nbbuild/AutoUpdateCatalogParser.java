@@ -35,13 +35,16 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Stack;
 import java.util.jar.Manifest;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.zip.GZIPInputStream;
+
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
+
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Task;
 import org.xml.sax.Attributes;
@@ -542,8 +545,8 @@ class AutoUpdateCatalogParser extends DefaultHandler {
         public final String targetcluster;
 
         private ModuleItem(String moduleCodeName, String specVersion, URI distributionURL, String targetcluster) {
-            this.moduleCodeName = moduleCodeName;
-            this.specVersion = specVersion;
+            this.moduleCodeName = Objects.requireNonNull(moduleCodeName, "moduleCodeName");
+            this.specVersion = Objects.requireNonNull(specVersion, "No specVersion for " + moduleCodeName);
             this.distributionURL = distributionURL;
             this.targetcluster = targetcluster;
         }
@@ -583,6 +586,10 @@ class AutoUpdateCatalogParser extends DefaultHandler {
 
         URI getURL() {
             return distributionURL;
+        }
+
+        boolean hasScheme(String scheme) {
+            return distributionURL != null && scheme.equals(distributionURL.getScheme());
         }
 
         @Override

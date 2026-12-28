@@ -1365,12 +1365,14 @@ public class Utilities {
                 for (Dependency dep : depM.getDependencies()) {
                     if (dep.getType() == Dependency.TYPE_REQUIRES || dep.getType() == Dependency.TYPE_NEEDS) {
                         if (token.equals(dep.getName())) {
-                            // check other installed providers
-                            assert UpdateManagerImpl.getInstance().getInstalledProviders(token).contains(m) :
-                                    "Provides of token " + token + " " + UpdateManagerImpl.getInstance().getInstalledProviders(token) +
-                                    " contains " + m;
-                            if (UpdateManagerImpl.getInstance().getInstalledProviders(token).size() > 1) {
-                                alive.add(depM);
+                            // depM keeps working if another installed module provides the token. The module itself
+                            // need not be among the installed providers: one that requires another OS has no update
+                            // unit (#101515), like the JavaFX libraries of the other platforms.
+                            for (ModuleInfo provider : UpdateManagerImpl.getInstance().getInstalledProviders(token)) {
+                                if (!provider.equals(m)) {
+                                    alive.add(depM);
+                                    break;
+                                }
                             }
                         }
                     }

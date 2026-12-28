@@ -359,6 +359,96 @@ public class ClassToRecordTest extends NbTestCase {
     }
 
     @Test
+    public void testMorePermissiveCtor() throws Exception {
+        HintTest.create()
+                .input( """
+                        package test;
+                        class Test {
+                            private int a;
+                            public Test(int a) {
+                                if (a < 0)
+                                    throw new IllegalArgumentException();
+                                this.a = a;
+                            }
+                        }
+                        """)
+                .sourceLevel("16")
+                .run(ClassToRecord.class)
+                .findWarning("1:6-1:10:verifier:Class Test may be converted to a record")
+                .applyFix("Convert class Test to a record")
+                .assertCompilable()
+                .assertOutput(
+                        """
+                        package test;
+                        record Test(int a) {
+                            public Test(int a) {
+                                if (a < 0)
+                                    throw new IllegalArgumentException();
+                                this.a = a;
+                            }
+                        }
+                        """);
+    }
+
+    @Test
+    public void testRedundantPrivateCtorIsDropped() throws Exception {
+        HintTest.create()
+                .input( """
+                        package test;
+                        public class Test {
+                            private int a;
+                            private Test(int a) {
+                                this.a = a;
+                            }
+                        }
+                        """)
+                .sourceLevel("16")
+                .run(ClassToRecord.class)
+                .findWarning("1:13-1:17:verifier:Class Test may be converted to a record")
+                .applyFix("Convert class Test to a record")
+                .assertCompilable()
+                .assertOutput(
+                        """
+                        package test;
+                        public record Test(int a) {}
+                        """);
+    }
+
+    @Test
+    public void testNoHintForPrivateCtor() throws Exception {
+        HintTest.create()
+                .input( """
+                        package test;
+                        public class Test {
+                            private int a;
+                            private Test(int a) {
+                                this.a = Math.abs(a);
+                            }
+                        }
+                        """)
+                .sourceLevel("16")
+                .run(ClassToRecord.class)
+                .assertNotContainsWarnings("Class Test may be converted to a record");
+    }
+
+    @Test
+    public void testNoHintForPackagePrivateCtor() throws Exception {
+        HintTest.create()
+                .input( """
+                        package test;
+                        public class Test {
+                            private int a;
+                            Test(int a) {
+                                this.a = Math.abs(a);
+                            }
+                        }
+                        """)
+                .sourceLevel("16")
+                .run(ClassToRecord.class)
+                .assertNotContainsWarnings("Class Test may be converted to a record");
+    }
+
+    @Test
     public void testAnnotatedAccessor() throws Exception {
         HintTest.create()
                 .input( """

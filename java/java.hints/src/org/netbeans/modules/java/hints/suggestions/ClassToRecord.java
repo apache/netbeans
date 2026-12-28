@@ -182,11 +182,19 @@ public class ClassToRecord {
                         // a constructor is kept as the record's explicitly
                         // declared canonical constructor, unless it is
                         // redundant with the implicit one
-                        if (!isRedundantCanonicalConstructor(mth, componentNames, components, trees, types, treeUtilities, path)
-                                && hasSuperCall(mth, treeUtilities, path)) {
-                            // records extend java.lang.Record, an explicit
-                            // super(...) call would not be safe
-                            return false;
+                        if (!isRedundantCanonicalConstructor(mth, componentNames, components, trees, types, treeUtilities, path)) {
+                            if (hasSuperCall(mth, treeUtilities, path)) {
+                                // records extend java.lang.Record, an explicit
+                                // super(...) call would not be safe
+                                return false;
+                            }
+                            if (isCanonicalConstructor(mth, componentNames, components, trees, types, path)
+                                    && accessLevel(mth.getModifiers().getFlags()) < accessLevel(classModifiers)) {
+                                // a record's canonical constructor must not be
+                                // more restrictive than the record itself,
+                                // the converted record would not compile
+                                return false;
+                            }
                         }
                     } else if (mth.getParameters().isEmpty() && components.containsKey(mth.getName().toString())) {
                         // a no-arg method named after a component would
@@ -262,6 +270,46 @@ public class ClassToRecord {
             }
         }
         return true;
+    }
+
+    /**
+     * Checks whether the given constructor is the record's canonical
+     * constructor: its parameter list is compatible with the record
+     * components, the same number of parameters with the same types in
+     * the same order.
+     */
+    private static boolean isCanonicalConstructor(MethodTree ctor,
+            List<String> componentNames, Map<String, VariableTree> components,
+            Trees trees, Types types, TreePath classPath) {
+        List<? extends VariableTree> params = ctor.getParameters();
+        if (params.size() != componentNames.size()) {
+            return false;
+        }
+        TreePath ctorPath = new TreePath(classPath, ctor);
+        for (int i = 0; i < params.size(); i++) {
+            if (!types.isSameType(trees.getElement(new TreePath(ctorPath, params.get(i))).asType(),
+                    trees.getElement(new TreePath(classPath, components.get(componentNames.get(i)))).asType())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Ranks the access level of the given modifiers, from most to least
+     * permissive: public, protected, package and private.
+     */
+    private static int accessLevel(Set<Modifier> modifiers) {
+        if (modifiers.contains(Modifier.PUBLIC)) {
+            return 3;
+        }
+        if (modifiers.contains(Modifier.PROTECTED)) {
+            return 2;
+        }
+        if (!modifiers.contains(Modifier.PRIVATE)) {
+            return 1;
+        }
+        return 0;
     }
 
     /**

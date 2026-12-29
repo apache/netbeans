@@ -36,7 +36,6 @@ import javax.lang.model.util.Elements;
 import org.eclipse.persistence.jpa.jpql.JPQLQueryProblem;
 import org.eclipse.persistence.jpa.jpql.JPQLQueryProblemResourceBundle;
 import org.eclipse.persistence.jpa.jpql.parser.DefaultJPQLGrammar;
-import org.eclipse.persistence.jpa.jpql.tools.DefaultJPQLQueryHelper;
 import org.netbeans.api.java.project.JavaProjectConstants;
 import org.netbeans.api.java.source.ClasspathInfo;
 import org.netbeans.api.java.source.CompilationController;
@@ -53,6 +52,7 @@ import org.netbeans.modules.j2ee.persistence.dd.common.Persistence;
 import org.netbeans.modules.j2ee.persistence.dd.common.PersistenceUnit;
 import org.netbeans.modules.j2ee.persistence.provider.Provider;
 import org.netbeans.modules.j2ee.persistence.spi.EntityClassScopeProvider;
+import org.netbeans.modules.j2ee.persistence.spi.jpql.JPQLQueryHelper;
 import org.netbeans.modules.j2ee.persistence.spi.jpql.ManagedTypeProvider;
 
 /**
@@ -204,7 +204,7 @@ public class JPQLExecutor {
                             final Elements elms = controller.getElements();
                             entityMappingsModel.runReadAction( (EntityMappingsMetadata metadata) -> {
                                 ManagedTypeProvider mtp = new ManagedTypeProvider(project, metadata, elms);
-                                DefaultJPQLQueryHelper  helper = new DefaultJPQLQueryHelper (DefaultJPQLGrammar.instance());
+                                JPQLQueryHelper helper = new JPQLQueryHelper(DefaultJPQLGrammar.instance());
                                 helper.setQuery(new org.netbeans.modules.j2ee.persistence.spi.jpql.Query(null, jpql0, mtp));
 
                                 try {

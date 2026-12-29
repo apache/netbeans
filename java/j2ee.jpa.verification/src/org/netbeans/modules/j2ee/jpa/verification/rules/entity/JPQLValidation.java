@@ -42,14 +42,14 @@ import org.netbeans.api.project.Project;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemFinder;
 import org.eclipse.persistence.jpa.jpql.JPQLQueryProblemResourceBundle;
-import org.eclipse.persistence.jpa.jpql.parser.DefaultEclipseLinkJPQLGrammar;
-import org.eclipse.persistence.jpa.jpql.tools.DefaultJPQLQueryHelper;
+import org.eclipse.persistence.jpa.jpql.parser.DefaultJPQLGrammar;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.common.ProblemContext;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModel;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModelAction;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.EntityMappingsMetadata;
+import org.netbeans.modules.j2ee.persistence.spi.jpql.JPQLQueryHelper;
 import org.netbeans.modules.j2ee.persistence.spi.jpql.ManagedTypeProvider;
 import org.netbeans.modules.j2ee.persistence.spi.jpql.Query;
 import org.netbeans.spi.editor.hints.ErrorDescription;
@@ -162,7 +162,7 @@ public class JPQLValidation {
         if (ctx == null || hc.isCanceled()) {
             return null;
         }
-        final DefaultJPQLQueryHelper helper = new DefaultJPQLQueryHelper(DefaultEclipseLinkJPQLGrammar.instance());
+        final JPQLQueryHelper helper = new JPQLQueryHelper(DefaultJPQLGrammar.instance());
         Project project = FileOwnerQuery.getOwner(hc.getInfo().getFileObject());
         final List<JPQLQueryProblem> problems = new ArrayList<>();
         ManagedTypeProvider mtp = ModelUtils.getOrCreateCachedMTP(hc, project, ctx.getMetaData(), ctx.getCompilationInfo().getElements());

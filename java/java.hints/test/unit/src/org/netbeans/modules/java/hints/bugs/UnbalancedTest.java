@@ -80,6 +80,20 @@ public class UnbalancedTest extends NbTestCase {
                 .assertContainsWarnings("2:25-2:28:verifier:ERR_UnbalancedArrayREAD arr");
     }
 */
+    public void testArrayRecordComponent() throws Exception {
+        HintTest.create()
+                .sourceLevel(17)
+                .input("""
+                       package test;
+                       public record Test(byte[] data) {
+                           private static byte[] buffer;
+                           void copy() { data[0] = buffer[0]; }
+                       }
+                       """)
+                .run(Unbalanced.Array.class)
+                .assertWarnings("2:26-2:32:verifier:ERR_UnbalancedArrayREAD buffer");
+    }
+
     public void testArrayNeg1() throws Exception {
         HintTest
                 .create()
@@ -316,6 +330,20 @@ public class UnbalancedTest extends NbTestCase {
                        "}\n")
                 .run(Unbalanced.Collection.class)
                 .assertContainsWarnings("2:42-2:45:verifier:ERR_UnbalancedCollectionREAD map");
+    }
+
+    public void testMapRecordComponent() throws Exception {
+        HintTest.create()
+                .sourceLevel(17)
+                .input("""
+                       package test;
+                       public class Test {
+                           record Data(java.util.Map<String, String> values) {}
+                           String read(Data data) { return data.values.get("key"); }
+                       }
+                       """)
+                .run(Unbalanced.Collection.class)
+                .assertWarnings();
     }
 
     public void testCollectionNeg1() throws Exception {

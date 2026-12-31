@@ -178,29 +178,19 @@ public final class GsfSemanticLayer extends AbstractHighlightsContainer {
      * @return the index of the first SequenceElement that is left to the offset
      */
     static int firstSequenceElement(List<SequenceElement> l, int offset) {
+        // count elements with start offset <= the given offset
         int low = 0;
-        int high = l.size() - 1;
+        int high = l.size();
 
-        while (low <= high) {
+        while (low < high) {
             int mid = (low + high) >>> 1;
-            SequenceElement midVal = l.get(mid);
-            int cmp = midVal.start().getOffset() - offset;
-
-            if (cmp == 0) {
-                return mid;
-            } else if (low == high) {
-                if (mid > 0 && cmp >= 0) {
-                    return mid - 1;
-                } else {
-                    return low;
-                }
-            } else if (cmp < 0) {
+            if (l.get(mid).start().getOffset() <= offset) {
                 low = mid + 1;
-            } else if (cmp > 0) {
-                high = mid - 1;
+            } else {
+                high = mid;
             }
         }
-        return low;
+        return Math.max(low - 1, 0);
     }
 
 }

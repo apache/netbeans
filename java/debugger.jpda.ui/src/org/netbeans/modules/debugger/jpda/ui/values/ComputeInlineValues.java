@@ -38,6 +38,10 @@ import org.netbeans.api.java.source.support.CancellableTreePathScanner;
 public class ComputeInlineValues {
 
     public static Collection<InlineVariable> computeVariables(CompilationInfo info, int stackLine, int stackCol, AtomicBoolean cancel) {
+        // e.g. -1 for synthetic lambda trampoline frames
+        if (stackLine < 1) {
+            return List.of();
+        }
         int donePos = (int) info.getCompilationUnit().getLineMap().getPosition(stackLine, stackCol);
         int upcomingPos = (int) info.getCompilationUnit().getLineMap().getStartPosition(stackLine + 1);
         TreePath relevantPoint = info.getTreeUtilities().pathFor(donePos + 1);

@@ -49,6 +49,8 @@ import org.netbeans.spi.viewmodel.UnknownTypeException;
 import org.openide.util.ImageUtilities;
 import org.openide.util.NbBundle;
 
+import static org.netbeans.modules.debugger.jpda.ui.debugging.Bundle.*;
+
 /**
  *
  * @author Martin Entlicher
@@ -59,6 +61,14 @@ public class DebuggingViewSupportImpl extends DebuggingView.DVSupport {
     private final JPDADebuggerImpl debugger;
     private final Map<JPDAThreadImpl, JPDADVThread> threadsMap = new WeakCacheMap<>();
     private final Map<JPDAThreadGroupImpl, JPDADVThreadGroup> threadGroupsMap = new WeakCacheMap<>();
+
+    /**
+     * Name of the "Show All Stack Frames" Debugging View filter, i.e. the key
+     * of the preference holding its state. When the filter is deselected
+     * (the default), the Debugging View stack view hides JVM-internal
+     * dispatch and hidden-class frames.
+     */
+    public static final String SHOW_ALL_STACK_FRAMES = "showAllStackFrames"; // NOI18N
     
     public DebuggingViewSupportImpl(ContextProvider lookupProvider) {
         debugger = (JPDADebuggerImpl) lookupProvider.lookupFirst(null, JPDADebugger.class);
@@ -148,21 +158,35 @@ public class DebuggingViewSupportImpl extends DebuggingView.DVSupport {
         return dvds;
     }
 
+    @NbBundle.Messages({
+        "CTL_SHOW_ALL_STACK_FRAMES=Show All Stack Frames",
+        "HINT_SHOW_ALL_STACK_FRAMES=Show all frames in the stack, including lambda trampoline and JVM-internal dispatch frames"
+    })
     @Override
     protected List<DebuggingView.DVFilter> getFilters() {
-        List<DebuggingView.DVFilter> list = new ArrayList<DebuggingView.DVFilter>();
+        List<DebuggingView.DVFilter> list = new ArrayList<>();
         list.add(DebuggingView.DVFilter.getDefault(DebuggingView.DVFilter.DefaultFilter.showSuspendedThreadsOnly));
         list.add(DebuggingView.DVFilter.getDefault(DebuggingView.DVFilter.DefaultFilter.showThreadGroups));
         list.add(DebuggingView.DVFilter.getDefault(DebuggingView.DVFilter.DefaultFilter.showSuspendTable));
         list.add(DebuggingView.DVFilter.getDefault(DebuggingView.DVFilter.DefaultFilter.showSystemThreads));
         list.add(DebuggingView.DVFilter.getDefault(DebuggingView.DVFilter.DefaultFilter.showMonitors));
+        list.add(DebuggingView.DVFilter.create(SHOW_ALL_STACK_FRAMES,
+                CTL_SHOW_ALL_STACK_FRAMES(),
+                HINT_SHOW_ALL_STACK_FRAMES(),
+                ImageUtilities.loadImageIcon(
+                        "org/netbeans/modules/debugger/jpda/resources/show_all_stack_frames_16.png",
+                        false),
+                getFilterPreferences(),
+                SHOW_ALL_STACK_FRAMES,
+                false, // clean (filtered) stack view by default
+                null));
         list.add(DebuggingView.DVFilter.getDefault(DebuggingView.DVFilter.DefaultFilter.showQualifiedNames));
         list.add(DebuggingView.DVFilter.getDefault(DebuggingView.DVFilter.DefaultFilter.sortSuspend));
         list.add(DebuggingView.DVFilter.getDefault(DebuggingView.DVFilter.DefaultFilter.sortAlphabetic));
         list.add(DebuggingView.DVFilter.getDefault(DebuggingView.DVFilter.DefaultFilter.sortNatural));
         return list;
     }
-    
+
     private static Preferences preferences;
     public static Preferences getFilterPreferences() {
         if (preferences == null) {

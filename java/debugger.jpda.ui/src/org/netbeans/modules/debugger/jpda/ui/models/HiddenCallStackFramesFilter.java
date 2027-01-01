@@ -38,7 +38,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.Action;
-import org.netbeans.api.debugger.jpda.JPDAThread;
+import org.netbeans.modules.debugger.jpda.ui.debugging.DebuggingViewSupportImpl;
+import org.netbeans.modules.debugger.jpda.ui.debugging.JPDADVThread;
 import org.netbeans.spi.debugger.DebuggerServiceRegistration;
 import org.netbeans.spi.debugger.DebuggerServiceRegistrations;
 import org.netbeans.spi.viewmodel.NodeActionsProvider;
@@ -216,25 +217,54 @@ public class HiddenCallStackFramesFilter implements TreeModelFilter,
         int from, 
         int to
     ) throws UnknownTypeException {
-        if (parent.equals (original.getRoot ()) || parent instanceof JPDAThread) {
+        // Two entry points:
+        // - the root (Call Stack View: the thread node) groups frames not on
+        //   the source path plus the lambda trampoline skip
+        // - JPDADVThread (Debugging View thread nodes): in the "clean"
+        //   stack view (default) the lambda trampoline and JVM-internal
+        //   dispatch frames are hidden; the "Show All Stack Frames" filter
+        //   button switches to the full view. No source-path grouping.
+        boolean isRoot = parent.equals(original.getRoot());
+        if (isRoot || parent instanceof JPDADVThread) {
             Object[] originalCh = original.getChildren (
                 parent, 
                 0, 
                 original.getChildrenCount (parent)
             );
-            if (originalCh.length == 0 || !(originalCh[0] instanceof CallStackFrame)) {
+            if (originalCh.length == 0) {
+                return originalCh;
+            }
+            // The Debugging View thread node may serve a merged guest/host frame
+            // list (Truffle/GraalJS), where the top entries are guest frames, not
+            // CallStackFrames. Do not bail out there: the loop below passes
+            // non-CallStackFrame entries through untouched and applies the
+            // JVM-internal frame hiding to the host CallStackFrames mixed in.
+            if (isRoot && !(originalCh[0] instanceof CallStackFrame)) {
                 return originalCh;
             }
             int i, k = originalCh.length;
             ArrayList newCh = new ArrayList ();
             HiddenFrames hiddenFrames = null;
+            CallStackFrame currentFrame = debugger.getCurrentCallStackFrame();
+            // Stack View (root) is not affected by this filter.
+            boolean cleanView = !isRoot
+                    && !DebuggingViewSupportImpl.getFilterPreferences().getBoolean(DebuggingViewSupportImpl.SHOW_ALL_STACK_FRAMES, false);
             for (i = 0; i < k; i++) {
                 if (! (originalCh [i] instanceof CallStackFrame)) {
                     newCh.add (originalCh [i]);
                     continue;
                 }
                 CallStackFrame f = (CallStackFrame) originalCh [i];
-                if (!isOnSourcePath(f)) {
+                String className = f.getClassName();
+                // Lambda trampoline frame never adds information over the lambda body frame below it
+                if (isRoot && className.contains("$$Lambda") && !f.equals(currentFrame)) {   // NOI18N
+                    continue;
+                }
+                // Never hide the current frame.
+                if (cleanView && !f.equals(currentFrame) && isJvmInternalFrame(className, f)) {
+                    continue;
+                }
+                if (isRoot && !isOnSourcePath(f)) {
                     if (hiddenFrames == null) {
                         hiddenFrames = new HiddenFrames ();
                         newCh.add (hiddenFrames);
@@ -257,11 +287,26 @@ public class HiddenCallStackFramesFilter implements TreeModelFilter,
     }
     
     /**
+     * Returns true for lambda trampoline frames ("$$Lambda"), JEP 371 hidden
+     * class ("/0x", e.g. "java.lang.invoke.LambdaForm$MH/0x..."), or a bytecode-generated
+     * dispatch holder in the java.lang.invoke package that has no source line
+     * (e.g. Invokers$Holder, DirectMethodHandle$Holder).
+     * 
+     * Public API frames with real source lines (MethodHandle.invoke,
+     * java.lang.reflect.*, native and FFM methods) are kept.
+     */
+    static boolean isJvmInternalFrame(String className, CallStackFrame f) {
+        return className.contains("$$Lambda") // NOI18N
+                || className.contains("/0x") // NOI18N
+                || className.startsWith("java.lang.invoke.") && f.getLineNumber(null) < 1; // NOI18N
+    }
+
+    /**
      * Returns true if node is leaf. You should not throw UnknownTypeException
      * directly from this method!
-     * 
+     *
      * @param   original the original tree model
-     * @throws  UnknownTypeException this exception can be thrown from 
+     * @throws  UnknownTypeException this exception can be thrown from
      *          <code>original.isLeaf (...)</code> method call only!
      * @return  true if node is leaf
      */

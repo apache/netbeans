@@ -872,6 +872,9 @@ public class JPDAStepImpl extends JPDAStep implements Executor {
                     boolean filterSyntheticMethods = useStepFilters && p.getBoolean("FilterSyntheticMethods", true);
                     boolean filterStaticInitializers = useStepFilters && p.getBoolean("FilterStaticInitializers", false);
                     boolean filterConstructors = useStepFilters && p.getBoolean("FilterConstructors", false);
+                    // JEP 371 hidden class dispatch frames: re-issue the step while
+                    // step filtering is on.
+                    boolean filterHiddenClassFrames = useStepFilters;
                     int syntheticStep = isSyntheticMethod(m, loc);
                     if (filterSyntheticMethods && syntheticStep != 0) {
                         //S ystem.out.println("In synthetic method -> STEP INTO again");
@@ -879,6 +882,10 @@ public class JPDAStepImpl extends JPDAStep implements Executor {
                         if (syntheticStep > 0) {
                             doStepDepth = syntheticStep;
                         }
+                    }
+                    if (!doStepAgain && filterHiddenClassFrames && isHiddenClassFrame(loc)) {
+                        // doStepDepth is left untouched, so the original step is re-issued.
+                        doStepAgain = true;
                     }
                     if (filterStaticInitializers && MethodWrapper.isStaticInitializer(m) ||
                         filterConstructors && MethodWrapper.isConstructor(m)) {
@@ -1100,12 +1107,13 @@ public class JPDAStepImpl extends JPDAStep implements Executor {
             }
             return 0; // Do not treat Lambda methods as synthetic, because they contain user code.
         } else {
-            // Do check the class for being Lambda synthetic class:
+            // The trampoline frame never provides a useful stop, so report it
+            // as synthetic - the caller re-issues the original step.
             ReferenceType declaringType = LocationWrapper.declaringType(loc);
             try {
                 String className = ReferenceTypeWrapper.name(declaringType);
-                if (className.contains("$$Lambda$")) {                          // NOI18N
-                    // Lambda synthetic class
+                if (className.contains("$$Lambda")) {     // NOI18N
+                    // Lambda trampoline class
                     return -1;
                 }
             } catch (ObjectCollectedExceptionWrapper ex) {
@@ -1113,7 +1121,26 @@ public class JPDAStepImpl extends JPDAStep implements Executor {
         }
         return TypeComponentWrapper.isSynthetic(m) ? -1 : 0;
     }
-    
+
+    /**
+     * Test whether the location is in a JEP 371 hidden class: the binary name
+     * of such a class carries a "/0x" suffix, e.g. the lambda trampolines
+     * "Foo$$Lambda/0x" or the MethodHandle frames "java.lang.invoke.LambdaForm$DMH/0x".
+     * @param loc The location to test
+     * @return true when the declaring type of the location is a hidden class
+     */
+    private static boolean isHiddenClassFrame(Location loc) {
+        try {
+            ReferenceType declaringType = LocationWrapper.declaringType(loc);
+            String className = ReferenceTypeWrapper.name(declaringType);
+            return className.contains("/0x");     // NOI18N
+        } catch (InternalExceptionWrapper | VMDisconnectedExceptionWrapper | ObjectCollectedExceptionWrapper ex) {
+            // Be conservative: when we cannot resolve the declaring type,
+            // do not treat the frame as a hidden-class dispatch frame.
+            return false;
+        }
+    }
+
     private static CallStackFrame getTopFrame(JPDAThread thread) {
         CallStackFrame topFrame = null;
         try {

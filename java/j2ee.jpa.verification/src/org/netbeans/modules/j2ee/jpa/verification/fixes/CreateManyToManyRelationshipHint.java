@@ -34,8 +34,11 @@ public class CreateManyToManyRelationshipHint extends AbstractCreateRelationship
             ElementHandle<TypeElement> classHandle,
             AccessType accessType,
             String localAttrName,
-            String targetEntityClassName) {
+            String targetEntityClassName,
+            boolean isJakarta) {
         super(fileObject, classHandle, accessType, localAttrName, targetEntityClassName,
-                JPAAnnotations.MANY_TO_MANY, JPAAnnotations.MANY_TO_MANY);
+                isJakarta ? JPAAnnotations.JAKARTA_MANY_TO_MANY : JPAAnnotations.JAVAX_MANY_TO_MANY,
+                isJakarta ? JPAAnnotations.JAKARTA_MANY_TO_MANY : JPAAnnotations.JAVAX_MANY_TO_MANY,
+                isJakarta);
     }
 }

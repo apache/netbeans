@@ -32,11 +32,14 @@ import org.openide.util.NbBundle;
 public class CreateUnidirManyToOneRelationship extends AbstractCreateAnnotationHint{
 
     public CreateUnidirManyToOneRelationship(FileObject fileObject,
-            ElementHandle<TypeElement> classHandle,
-            ElementHandle<Element> elemHandle) {
-        super(fileObject, classHandle, elemHandle, JPAAnnotations.MANY_TO_ONE);
+            ElementHandle<TypeElement> classHandle, 
+            ElementHandle<Element> elemHandle,
+            boolean isJakarta) {
+        super(fileObject, classHandle, elemHandle, 
+                isJakarta ? JPAAnnotations.JAKARTA_MANY_TO_ONE : JPAAnnotations.JAVAX_MANY_TO_ONE);
     }
 
+    @Override
     public String getText(){
         return NbBundle.getMessage(CreateUnidirManyToOneRelationship.class, "LBL_CreateUnidirManyToOneRelationship");
     }

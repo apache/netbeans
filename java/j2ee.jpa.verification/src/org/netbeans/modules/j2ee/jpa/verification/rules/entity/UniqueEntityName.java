@@ -23,12 +23,12 @@ import com.sun.source.util.TreePath;
 import java.io.IOException;
 import javax.lang.model.element.TypeElement;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.model.ModelUtils;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemContext;
 import org.netbeans.modules.j2ee.jpa.verification.common.Utilities;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModel;
 import org.netbeans.modules.j2ee.metadata.model.api.MetadataModelAction;
-import org.netbeans.modules.j2ee.metadata.model.api.MetadataModelException;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.Entity;
 import org.netbeans.modules.j2ee.persistence.api.metadata.orm.EntityMappingsMetadata;
 import org.netbeans.spi.editor.hints.ErrorDescription;
@@ -37,7 +37,7 @@ import org.netbeans.spi.java.hints.ErrorDescriptionFactory;
 import org.netbeans.spi.java.hints.Hint;
 import org.netbeans.spi.java.hints.HintContext;
 import org.netbeans.spi.java.hints.TriggerPattern;
-import org.openide.util.Exceptions;
+import org.netbeans.spi.java.hints.TriggerPatterns;
 import org.openide.util.NbBundle;
 
 /**
@@ -56,9 +56,12 @@ import org.openide.util.NbBundle;
     "UniqueEntityName.desc=Entity names must not be the same in one persistence unit"})
 public class UniqueEntityName {
 
-    @TriggerPattern(value = JPAAnnotations.ENTITY)
+    @TriggerPatterns(value = {
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ENTITY)
+    })
     public static ErrorDescription apply(final HintContext hc) {
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if it is an annotation
         }
 

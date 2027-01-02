@@ -41,9 +41,9 @@ class CreateRelationshipPanel extends javax.swing.JPanel {
     public enum NameStatus {VALID, ILLEGAL_JAVA_ID, ILLEGAL_SQL_KEYWORD,  DUPLICATE};
     public enum AvailableSelection {INVERSE_ONLY, OWNING_ONLY, BOTH};
     private Collection<String> availableFields;
-    private DefaultComboBoxModel<String> mdlAvailableFields = new DefaultComboBoxModel<>();
+    private final DefaultComboBoxModel<String> mdlAvailableFields = new DefaultComboBoxModel<>();
     private FieldNameValidator nameValidator = null;
-    private Border brdrBlack = BorderFactory.createLineBorder(Color.BLACK);
+    private final Border brdrBlack = BorderFactory.createLineBorder(Color.BLACK);
     private DialogDescriptor dlgDescriptor = null;
     
     /** Creates new form ProvideIDAnnotationPanel */
@@ -51,6 +51,7 @@ class CreateRelationshipPanel extends javax.swing.JPanel {
         initComponents();
         
         radioPickUpExistingField.addChangeListener(new ChangeListener() {
+            @Override
             public void stateChanged(ChangeEvent e) {
                 boolean pickUpExisting = radioPickUpExistingField.isSelected();
                 lstExistingFields.setEnabled(pickUpExisting);
@@ -62,12 +63,15 @@ class CreateRelationshipPanel extends javax.swing.JPanel {
         txtNewFieldName.setSelectionEnd(txtNewFieldName.getText().length() - 1);
         
         txtNewFieldName.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
             public void changedUpdate(DocumentEvent documentEvent) {
                 update();
             }
+            @Override
             public void insertUpdate(DocumentEvent documentEvent) {
                 update();
             }
+            @Override
             public void removeUpdate(DocumentEvent documentEvent) {
                 update();
             }
@@ -233,7 +237,7 @@ class CreateRelationshipPanel extends javax.swing.JPanel {
         this.availableFields = availableFields;
         mdlAvailableFields.removeAllElements();
         
-        if (availableFields.size() == 0){
+        if (availableFields.isEmpty()){
             setChoosingExistingFieldEnabled(false);
         } else{
             setChoosingExistingFieldEnabled(true);
@@ -347,10 +351,12 @@ class CreateRelationshipPanel extends javax.swing.JPanel {
     public static class DefaultFieldNameValidator implements FieldNameValidator{
         private Collection<String> existingFieldNames;
         
+        @Override
         public void setExistingFieldNames(Collection<String> existingFieldNames){
             this.existingFieldNames = existingFieldNames;
         }
         
+        @Override
         public NameStatus checkName(String name){
             if (!Utilities.isJavaIdentifier(name)){
                 return NameStatus.ILLEGAL_JAVA_ID;

@@ -22,7 +22,6 @@ package org.netbeans.modules.j2ee.jpa.verification.fixes;
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ExpressionTree;
-import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.VariableTree;
@@ -76,17 +75,16 @@ import org.openide.util.NbBundle;
  * @author Tomasz.Slota@Sun.COM
  */
 public abstract class AbstractCreateRelationshipHint implements Fix {
-    private FileObject fileObject;
+    private final FileObject fileObject;
     private FileObject targetFileObject;
-    private ElementHandle<TypeElement> classHandle;
-    private AccessType accessType;
-    private String targetEntityClassName;
-    private String localAttrName;
-    
-    private String annotationClass;
-    private String complimentaryAnnotationClassName;
-    private String relationName;
-    
+    private final ElementHandle<TypeElement> classHandle;
+    private final AccessType accessType;
+    private final String targetEntityClassName;
+    private final String localAttrName;
+    private final String annotationClass;
+    private final String complimentaryAnnotationClassName;
+    private final String relationName;
+    private final boolean isJakarta;
     private Collection<String> fieldsExistingAtTargetClass;
     private Collection<String> compatibleFieldsExistingAtTargetClass;
     
@@ -96,7 +94,8 @@ public abstract class AbstractCreateRelationshipHint implements Fix {
             String localAttrName,
             String targetEntityClassName,
             String annotationClass,
-            String complimentaryAnnotationClassName) {
+            String complimentaryAnnotationClassName,
+            boolean isJakarta) {
         
         this.classHandle = classHandle;
         this.fileObject = fileObject;
@@ -105,11 +104,13 @@ public abstract class AbstractCreateRelationshipHint implements Fix {
         this.annotationClass = annotationClass;
         this.complimentaryAnnotationClassName = complimentaryAnnotationClassName;
         this.localAttrName = localAttrName;
+        this.isJakarta = isJakarta;
         
         int dotPos = annotationClass.lastIndexOf('.');
         relationName = dotPos > -1 ? annotationClass.substring(dotPos+1) : annotationClass;
     }
     
+    @Override
     public ChangeInfo implement(){
         examineTargetClass();
         boolean owningSide = isOwningSideByDefault();
@@ -166,12 +167,14 @@ public abstract class AbstractCreateRelationshipHint implements Fix {
     }
     
     private void examineTargetClass(){
-        fieldsExistingAtTargetClass = new TreeSet<String>();
-        compatibleFieldsExistingAtTargetClass = new TreeSet<String>();
+        fieldsExistingAtTargetClass = new TreeSet<>();
+        compatibleFieldsExistingAtTargetClass = new TreeSet<>();
         
         CancellableTask<CompilationController> task = new CancellableTask<CompilationController>(){
+            @Override
             public void cancel() {}
             
+            @Override
             public void run(CompilationController ccontrol) throws Exception {
                 ccontrol.toPhase(JavaSource.Phase.ELEMENTS_RESOLVED);
                 
@@ -193,7 +196,7 @@ public abstract class AbstractCreateRelationshipHint implements Fix {
                             if (typeArgs.size() == 1){
                                 typeElement = ccontrol.getTypes().asElement(typeArgs.get(0));
                             }
-                        };
+                        }
                     } else{
                         typeElement = ccontrol.getTypes().asElement(type);
                     }
@@ -222,19 +225,20 @@ public abstract class AbstractCreateRelationshipHint implements Fix {
             MetadataModel<EntityMappingsMetadata> emModel = ModelUtils.getModel(fileObject);
             mappedBy = emModel.runReadAction(new MetadataModelAction<EntityMappingsMetadata, String>() {
                 
+                @Override
                 public String run(EntityMappingsMetadata metadata) {
                     Entity remoteEntity = ModelUtils.getEntity(metadata, targetEntityClassName);
                     assert remoteEntity != null;
                     
-                    if (complimentaryAnnotationClassName.equals(JPAAnnotations.ONE_TO_ONE)){
+                    if (complimentaryAnnotationClassName.equals(isJakarta ? JPAAnnotations.JAKARTA_ONE_TO_ONE : JPAAnnotations.JAVAX_ONE_TO_ONE)){
                         return getMappedByFromOneToOne(remoteEntity);
                     }
                     
-                    if (complimentaryAnnotationClassName.equals(JPAAnnotations.MANY_TO_MANY)){
+                    if (complimentaryAnnotationClassName.equals(isJakarta ? JPAAnnotations.JAKARTA_MANY_TO_MANY : JPAAnnotations.JAVAX_MANY_TO_MANY)){
                         return getMappedByFromManyToMany(remoteEntity);
                     }
                     
-                    if (complimentaryAnnotationClassName.equals(JPAAnnotations.ONE_TO_MANY)){
+                    if (complimentaryAnnotationClassName.equals(isJakarta ? JPAAnnotations.JAKARTA_ONE_TO_MANY : JPAAnnotations.JAVAX_ONE_TO_MANY)){
                         return getMappedByFromOneToMany(remoteEntity);
                     }
                     
@@ -285,8 +289,10 @@ public abstract class AbstractCreateRelationshipHint implements Fix {
     
     private void modifyFiles(final boolean owningSide, final String mappedBy){
         CancellableTask<WorkingCopy> task = new CancellableTask<WorkingCopy>(){
+            @Override
             public void cancel() {}
             
+            @Override
             public void run(WorkingCopy workingCopy) throws Exception {
                 workingCopy.toPhase(JavaSource.Phase.RESOLVED);
                 
@@ -449,6 +455,7 @@ public abstract class AbstractCreateRelationshipHint implements Fix {
             MetadataModel<EntityMappingsMetadata> emModel = ModelUtils.getModel(fileObject);
             accessType = emModel.runReadAction(new MetadataModelAction<EntityMappingsMetadata, AccessType>() {
                 
+                @Override
                 public AccessType run(EntityMappingsMetadata metadata) {
                     Entity remoteEntity = ModelUtils.getEntity(metadata, targetEntityClassName);
                     assert remoteEntity != null;
@@ -487,6 +494,7 @@ public abstract class AbstractCreateRelationshipHint implements Fix {
         return defaultFieldName;
     }
     
+    @Override
     public String getText(){
         return NbBundle.getMessage(AbstractCreateRelationshipHint.class,
                 "LBL_CreateRelationHint", relationName);
@@ -501,12 +509,16 @@ public abstract class AbstractCreateRelationshipHint implements Fix {
     }
     
     protected boolean isMultiValuedAtTargetEntity(){
-        return JPAAnnotations.MANY_TO_MANY.equals(complimentaryAnnotationClassName)
-                || JPAAnnotations.ONE_TO_MANY.equals(complimentaryAnnotationClassName);
+        return (isJakarta ? JPAAnnotations.JAKARTA_MANY_TO_MANY : JPAAnnotations.JAVAX_MANY_TO_MANY).equals(complimentaryAnnotationClassName)
+                || (isJakarta ? JPAAnnotations.JAKARTA_ONE_TO_MANY : JPAAnnotations.JAVAX_ONE_TO_MANY).equals(complimentaryAnnotationClassName);
     }
     
     protected boolean isMultiValuedAtLocalEntity(){
-        return JPAAnnotations.MANY_TO_MANY.equals(annotationClass)
-                || JPAAnnotations.MANY_TO_ONE.equals(annotationClass);
+        return (isJakarta ? JPAAnnotations.JAKARTA_MANY_TO_MANY : JPAAnnotations.JAVAX_MANY_TO_MANY).equals(annotationClass)
+                || (isJakarta ? JPAAnnotations.JAKARTA_MANY_TO_ONE : JPAAnnotations.JAVAX_MANY_TO_ONE).equals(annotationClass);
+    }
+    
+    public boolean isJakarta() {
+        return isJakarta;
     }
 }

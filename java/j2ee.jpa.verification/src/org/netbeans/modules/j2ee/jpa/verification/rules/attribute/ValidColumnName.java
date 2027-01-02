@@ -38,6 +38,7 @@ import org.openide.util.NbBundle;
  */
 public class ValidColumnName extends JPAEntityAttributeCheck {
 
+    @Override
     public Collection<ErrorDescription> check(JPAProblemContext ctx, HintContext hc, AttributeWrapper attrib) {
         String columnName = attrib.getColumn().getName();
 

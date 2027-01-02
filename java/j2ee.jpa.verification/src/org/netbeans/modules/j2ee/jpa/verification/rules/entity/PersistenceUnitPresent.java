@@ -18,12 +18,12 @@
  */
 package org.netbeans.modules.j2ee.jpa.verification.rules.entity;
 
-import com.sun.source.tree.Tree;
 import java.io.IOException;
 import java.util.logging.Level;
 import org.netbeans.api.project.FileOwnerQuery;
 import org.netbeans.api.project.Project;
 import org.netbeans.modules.j2ee.jpa.model.JPAAnnotations;
+import org.netbeans.modules.j2ee.jpa.model.JPAHelper;
 import org.netbeans.modules.j2ee.jpa.verification.JPAProblemFinder;
 import org.netbeans.modules.j2ee.jpa.verification.api.JPAVerificationWarningIds;
 import org.netbeans.modules.j2ee.jpa.verification.api.VerificationWarningOverrider;
@@ -38,6 +38,7 @@ import org.netbeans.spi.java.hints.ErrorDescriptionFactory;
 import org.netbeans.spi.java.hints.Hint;
 import org.netbeans.spi.java.hints.HintContext;
 import org.netbeans.spi.java.hints.TriggerPattern;
+import org.netbeans.spi.java.hints.TriggerPatterns;
 import org.openide.filesystems.FileObject;
 import org.openide.util.NbBundle;
 
@@ -57,9 +58,12 @@ import org.openide.util.NbBundle;
 })
 public class PersistenceUnitPresent{
 
-    @TriggerPattern(value = JPAAnnotations.ENTITY)
+    @TriggerPatterns(value = {
+        @TriggerPattern(value = JPAAnnotations.JAKARTA_ENTITY),
+        @TriggerPattern(value = JPAAnnotations.JAVAX_ENTITY)
+    })
     public static ErrorDescription apply(HintContext hc) {
-        if (hc.isCanceled() || (hc.getPath().getLeaf().getKind() != Tree.Kind.IDENTIFIER || hc.getPath().getParentPath().getLeaf().getKind() != Tree.Kind.ANNOTATION)) {//NOI18N
+        if (hc.isCanceled() || !JPAHelper.isAnnotationTrigger(hc.getPath())) {//NOI18N
             return null;//we pass only if entity is an annotation
         }
         

@@ -42,10 +42,10 @@ import org.openide.filesystems.FileObject;
  * @author Tomasz.Slota@Sun.COM
  */
 abstract class AbstractCreateAnnotationHint implements Fix {
-    private FileObject fileObject;
-    private ElementHandle<TypeElement> classHandle;
-    private ElementHandle<Element> elemHandle;
-    private String annotationClass;
+    private final FileObject fileObject;
+    private final ElementHandle<TypeElement> classHandle;
+    private final ElementHandle<Element> elemHandle;
+    private final String annotationClass;
     
     public AbstractCreateAnnotationHint(FileObject fileObject,
             ElementHandle<TypeElement> classHandle,
@@ -57,10 +57,13 @@ abstract class AbstractCreateAnnotationHint implements Fix {
         this.elemHandle = elemHandle;
     }
     
+    @Override
     public ChangeInfo implement(){
         CancellableTask<WorkingCopy> task = new CancellableTask<WorkingCopy>(){
+            @Override
             public void cancel() {}
             
+            @Override
             public void run(WorkingCopy workingCopy) throws Exception {
                 workingCopy.toPhase(JavaSource.Phase.RESOLVED);
                 TypeElement clazz = classHandle.resolve(workingCopy);

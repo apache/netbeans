@@ -48,7 +48,7 @@ class PickOrCreateFieldPanel extends javax.swing.JPanel {
     private Object availableFields[];
     private DefaultComboBoxModel mdlAvailableFields = new DefaultComboBoxModel();
     private FieldNameValidator nameValidator = null;
-    private Border brdrBlack = BorderFactory.createLineBorder(Color.BLACK);
+    private final Border brdrBlack = BorderFactory.createLineBorder(Color.BLACK);
     private DialogDescriptor dlgDescriptor = null;
     private FileObject fileObject;
     private NotificationLineSupport notSupport;
@@ -58,6 +58,7 @@ class PickOrCreateFieldPanel extends javax.swing.JPanel {
         initComponents();
         
         radioPickUpExistingField.addChangeListener(new ChangeListener() {
+            @Override
             public void stateChanged(ChangeEvent e) {
                 boolean pickUpExisting = radioPickUpExistingField.isSelected();
                 lstExistingFields.setEnabled(pickUpExisting);
@@ -71,12 +72,15 @@ class PickOrCreateFieldPanel extends javax.swing.JPanel {
         txtNewFieldName.setSelectionEnd(txtNewFieldName.getText().length() - 1);
         
         txtNewFieldName.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
             public void changedUpdate(DocumentEvent documentEvent) {
                 update();
             }
+            @Override
             public void insertUpdate(DocumentEvent documentEvent) {
                 update();
             }
+            @Override
             public void removeUpdate(DocumentEvent documentEvent) {
                 update();
             }
@@ -314,10 +318,12 @@ class PickOrCreateFieldPanel extends javax.swing.JPanel {
     public static class DefaultFieldNameValidator implements FieldNameValidator{
         private Set<String> existingFieldNames;
         
+        @Override
         public void setExistingFieldNames(Set<String> existingFieldNames){
             this.existingFieldNames = existingFieldNames;
         }
         
+        @Override
         public NameStatus checkName(String name){
             if (!Utilities.isJavaIdentifier(name)){
                 return NameStatus.ILLEGAL_JAVA_ID;

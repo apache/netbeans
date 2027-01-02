@@ -2661,6 +2661,7 @@ public class CasualDiff {
     }
 
     protected int diffAssign(JCAssign oldT, JCAssign newT, JCTree parent, int[] bounds) {
+        boolean implicit = isImplicitAnnotationValue(oldT);
         int localPointer = bounds[0];
         // lhs
         int[] lhsBounds = getBounds(oldT.lhs);
@@ -2668,7 +2669,9 @@ public class CasualDiff {
             lhsBounds[0] = getOldPos(oldT.rhs);
             lhsBounds[1] = -1;
         }
-        copyTo(localPointer, lhsBounds[0]);
+        if (!implicit) {
+            copyTo(localPointer, lhsBounds[0]);
+        }
         localPointer = diffTree(oldT.lhs, newT.lhs, lhsBounds);
         int[] rhsBounds = getCommentCorrectedBounds(oldT.rhs);
 
@@ -2690,7 +2693,9 @@ public class CasualDiff {
         //#174552 end
         
         // rhs
-        copyTo(localPointer, rhsBounds[0]);
+        if (!implicit) {
+            copyTo(localPointer, rhsBounds[0]);
+        }
         localPointer = diffTree(oldT.rhs, newT.rhs, rhsBounds);
 
         copyTo(localPointer, bounds[1]);
@@ -5421,8 +5426,19 @@ public class CasualDiff {
         return doc.comment.getSourcePos(length-1);
     }
 
+    private static boolean isImplicitAnnotationValue(JCAssign assign) {
+        // javac inserts "value =" at the expression's preferred position,
+        // which may be the last '+' of a concatenation.
+        return assign.lhs.pos != Position.NOPOS && assign.lhs.pos == assign.rhs.pos
+                && assign.lhs instanceof JCIdent id && id.name.contentEquals("value"); // NOI18N
+    }
+
+    private static JCTree sourceTree(JCTree tree) {
+        return tree instanceof JCAssign assign && isImplicitAnnotationValue(assign) ? assign.rhs : tree;
+    }
+
     private static int getOldPos(JCTree oldT) {
-        return TreeInfo.getStartPos(oldT);
+        return TreeInfo.getStartPos(sourceTree(oldT));
     }
     
     private int getOldPos(DCTree oldT, DCDocComment doc) {
@@ -6041,6 +6057,7 @@ public class CasualDiff {
     }
 
     private int[] getCommentCorrectedBounds(JCTree tree) {
+        tree = sourceTree(tree);
         return new int[] {
             getCommentCorrectedOldPos(tree),
             getCommentCorrectedEndPos(tree)

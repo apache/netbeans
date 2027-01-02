@@ -25,6 +25,35 @@ import org.netbeans.modules.java.hints.test.api.HintTest;
 public class ConvertToTextBlockTest {
 
     @Test
+    public void testImplicitAnnotationValue() throws Exception {
+        HintTest.create()
+                .input("""
+                        package test;
+                        public class Test {
+                            @SuppressWarnings("first\\n"
+                                    + "second\\n"
+                                    + "third")
+                            public void probe() {}
+                        }
+                        """)
+                .sourceLevel(SourceVersion.latest().ordinal())
+                .run(ConvertToTextBlock.class)
+                .findWarning("2:22-2:31:verifier:" + Bundle.ERR_ConvertToTextBlock())
+                .applyFix()
+                .assertCompilable()
+                .assertVerbatimOutput("""
+                        package test;
+                        public class Test {
+                            @SuppressWarnings(\"""
+                                              first
+                                              second
+                                              third\""")
+                            public void probe() {}
+                        }
+                        """);
+    }
+
+    @Test
     public void testFixWorking() throws Exception {
         try {
             SourceVersion.valueOf("RELEASE_15");

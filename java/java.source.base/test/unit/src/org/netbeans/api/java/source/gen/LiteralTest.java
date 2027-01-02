@@ -18,6 +18,7 @@
  */
 package org.netbeans.api.java.source.gen;
 
+import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.LiteralTree;
@@ -261,6 +262,32 @@ public class LiteralTest extends GeneratorTestMDRCompat {
         String res = TestUtilities.copyFileToString(testFile);
         //System.err.println(res);
         assertEquals(golden, res);
+    }
+
+    public void testTextBlockInImplicitAnnotationValue() throws Exception {
+        testFile = new File(getWorkDir(), "Test.java");
+        TestUtilities.copyStringToFile(testFile, """
+                package test;
+                @SuppressWarnings("first\\n"
+                        + "second\\n"
+                        + "third")
+                public class Test {}
+                """);
+        getJavaSource(testFile).runModificationTask(wc -> {
+            wc.toPhase(Phase.RESOLVED);
+            ClassTree clazz = (ClassTree) wc.getCompilationUnit().getTypeDecls().get(0);
+            var annotation = clazz.getModifiers().getAnnotations().get(0);
+            AssignmentTree value = (AssignmentTree) annotation.getArguments().get(0);
+            wc.rewrite(value.getExpression(), wc.getTreeMaker().Literal(new String[] {"first", "second", "third"}));
+        }).commit();
+        assertEquals("""
+                package test;
+                @SuppressWarnings(\"""
+                                  first
+                                  second
+                                  third\""")
+                public class Test {}
+                """, TestUtilities.copyFileToString(testFile));
     }
 
     String getGoldenPckg() {

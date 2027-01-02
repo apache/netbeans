@@ -24,6 +24,7 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.TryTree;
 import com.sun.source.tree.TypeParameterTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
@@ -76,6 +77,18 @@ import org.openide.util.Union2;
  * @author sdedic
  */
 final class IntroduceExpressionBasedMethodFix extends IntroduceFixBase implements Fix {
+
+    static boolean isResourceReference(TreePath expression) {
+        // A method call can initialize a resource, but cannot replace a resource variable (JLS 14.20.3).
+        return expression.getParentPath().getLeaf() instanceof TryTree statement
+                && statement.getResources().contains(expression.getLeaf());
+    }
+
+    static Collection<? extends Occurrence> findDuplicates(Matcher matcher, Pattern pattern) {
+        return matcher.match(pattern).stream()
+                .filter(occurrence -> !isResourceReference(occurrence.getOccurrenceRoot()))
+                .toList();
+    }
 
     static List<TargetDescription> computeViableTargets(final CompilationInfo info, TreePath commonParent, Iterable<? extends Tree> toInclude, Iterable<? extends Occurrence> duplicates, 
             AtomicBoolean cancel, AtomicBoolean allIfaces) {
@@ -269,7 +282,8 @@ final class IntroduceExpressionBasedMethodFix extends IntroduceFixBase implement
                     //handle duplicates
                     Document doc = copy.getDocument();
                     Pattern p = Pattern.createPatternWithRemappableVariables(expression, parameters, true);
-                    for (Occurrence desc : Matcher.create(copy).setSearchRoot(pathToClass).setCancel(new AtomicBoolean()).match(p)) {
+                    Matcher matcher = Matcher.create(copy).setSearchRoot(pathToClass).setCancel(new AtomicBoolean());
+                    for (Occurrence desc : findDuplicates(matcher, p)) {
                         TreePath firstLeaf = desc.getOccurrenceRoot();
                         int startOff = (int) copy.getTrees().getSourcePositions().getStartPosition(firstLeaf.getLeaf());
                         int endOff = (int) copy.getTrees().getSourcePositions().getEndPosition(firstLeaf.getLeaf());

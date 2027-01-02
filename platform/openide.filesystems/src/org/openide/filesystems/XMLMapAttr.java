@@ -490,25 +490,26 @@ final class XMLMapAttr implements Map {
         /**
          *  added for future use - convert NbMarshalledObject to primitive data types and other supported types (if possible)
          */
-        static Object unMarshallObjectRecursively(Object mo) {
-            Object o = mo;
+        @SuppressWarnings("deprecation")
+        static Object unMarshallObjectRecursively(Object maybeMarshalled, Object fallback) {
+            Object o = maybeMarshalled;
 
-            while (o instanceof NbMarshalledObject) {
+            while (o instanceof NbMarshalledObject marObj) {
                 try {
                     // reading any object from the marshalled stream
-                    o = ((NbMarshalledObject) o).get(Object.class);
+                    o = marObj.get();
                 } catch (IOException e) {
                     ExternalUtil.exception(e);
 
-                    return mo;
+                    return fallback;
                 } catch (ClassNotFoundException e) {
                     ExternalUtil.exception(e);
 
-                    return mo;
+                    return fallback;
                 }
             }
 
-            return (o == null) ? mo : o;
+            return (o == null) ? fallback : o;
         }
 
         /**Method for back compatibility; called in write*/
@@ -519,7 +520,7 @@ final class XMLMapAttr implements Map {
                 return;
             }
 
-            Object unObj = unMarshallObjectRecursively(obj);
+            Object unObj = unMarshallObjectRecursively(obj, obj);
 
             if (unObj != null) {
                 if ((objType = XMLMapAttr.Attr.distinguishObject(unObj)) != XMLMapAttr.Attr.isValid("SERIALVALUE")) { // NOI18N

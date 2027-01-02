@@ -31,7 +31,10 @@ import java.io.ObjectStreamClass;
 import java.io.Serializable;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
 import org.openide.util.Exceptions;
 
 
@@ -46,16 +49,31 @@ import org.openide.util.Exceptions;
 * @see #readClassDescriptor
 */
 public class NbObjectInputStream extends ObjectInputStream {
+    /** Classloading strategy. It has two arguments.
+     * The descriptor of the class to load and classloader to load the class
+     * with (or {@code null}) to use existing strategy classloaders.
+     */
+    private final Strategy strategy;
     /** check to use on subsequent loads or {@code null} */
     private transient Check check;
 
     /** Create a new object input.
     * @param is underlying input stream
-    * @throws IOException for the usual reasons
+     * @throws IOException when I/O problems occur
     */
     public NbObjectInputStream(InputStream is) throws IOException {
-        super(is);
+        this(is, AllModules.INSTANCE);
+    }
 
+    /** Creates new object input stream with a custom classloading strategy.
+     *
+     * @param is underlying input stream
+     * @param strategy the strategy to use when loading classes
+     * @throws IOException when I/O problems occur
+     */
+    NbObjectInputStream(InputStream is, Strategy strategy) throws IOException {
+        super(is);
+        this.strategy = strategy;
         try {
             enableResolveObject(true);
         } catch (SecurityException ex) {
@@ -69,32 +87,26 @@ public class NbObjectInputStream extends ObjectInputStream {
     @Override
     protected Class<?> resolveClass(ObjectStreamClass v) throws IOException, ClassNotFoundException {
         Check current = check;
-        Class<?> waitingForInstanceOf = current == null ? null : current.waitingForInstanceOf();
-        ClassLoader cl = waitingForInstanceOf == null ? getNBClassLoader() : waitingForInstanceOf.getClassLoader();
-
-        Class<?> clazz;
-        try {
-            clazz = Class.forName(v.getName(), false, cl);
-        } catch (ClassNotFoundException cnfe) {
-            String msg = "Offending classloader: " + cl; // NOI18N
-            throw Exceptions.attachMessage(cnfe, msg);
-        }
-
-        if (waitingForInstanceOf == null && current != null) {
+        if (current != null && current.waitingForInstanceOf() == null) {
+            Class<?> clazz = strategy.loadWithCheck(current, v.getName());
             if (current.isExpectedType(clazz)) {
-                // first class is expected, no further checks
+                // class is expected, no further checks
                 check = null;
+                // and mark it's loader safe
+                strategy.markAsSafe(clazz.getClassLoader());
             } else {
                 if (current.canBeReplacer(clazz)) {
                     // support replacer-like pattern
+                    strategy.markAsSafe(clazz.getClassLoader());
                     check = current.withAwaitInstanceOf(clazz.getDeclaringClass());
                 } else {
                     throw new IOException("Expecting " + current.onlyAllow().getName() + " but got " + clazz.getName());
                 }
             }
+            return clazz;
+        } else {
+            return strategy.loadSafe(v.getName());
         }
-        return clazz;
-
     }
 
     @Override
@@ -108,13 +120,6 @@ public class NbObjectInputStream extends ObjectInputStream {
             }
         }
         return obj;
-    }
-
-    /** Lazy create default NB classloader for use during deserialization. */
-    private static ClassLoader getNBClassLoader() {
-        ClassLoader c = Lookup.getDefault().lookup(ClassLoader.class);
-
-        return (c != null) ? c : ClassLoader.getSystemClassLoader();
     }
 
     /** Provides a special handling for renaming of serialized classes.
@@ -162,9 +167,7 @@ public class NbObjectInputStream extends ObjectInputStream {
         }
 
         // otherwise reload the ObjectStreamClass to contain the local copy
-        ClassLoader cl = getNBClassLoader();
-        Class<?> clazz = Class.forName(newN, false, cl);
-
+        Class<?> clazz = strategy.loadSafe(newN);
         ObjectStreamClass newOse = ObjectStreamClass.lookup(clazz);
 
         // #28021 - it is possible that lookup return null. In that case the conversion
@@ -296,6 +299,99 @@ public class NbObjectInputStream extends ObjectInputStream {
                 return false;
             }
         }
+    }
 
+    static interface Strategy {
+        public Class<?> loadSafe(String name) throws ClassNotFoundException;
+        public Class<?> loadWithCheck(Check current, String name) throws ClassNotFoundException;
+        public void markAsSafe(ClassLoader clazz);
+    }
+
+    static final class AllModules implements Strategy {
+        static final AllModules INSTANCE = new AllModules();
+
+        private AllModules() {
+        }
+
+        @Override
+        public Class<?> loadSafe(String className) throws ClassNotFoundException {
+            ClassLoader cl = getNBClassLoader();
+            try {
+                return Class.forName(className, false, cl);
+            } catch (ClassNotFoundException cnfe) {
+                String msg = "Offending classloader: " + cl; // NOI18N
+                throw Exceptions.attachMessage(cnfe, msg);
+            }
+        }
+
+        @Override
+        public Class<?> loadWithCheck(Check current, String name) throws ClassNotFoundException {
+            return loadSafe(name);
+        }
+
+        @Override
+        public void markAsSafe(ClassLoader clazz) {
+        }
+
+        /** Lazy create default NB classloader for use during deserialization. */
+        private static ClassLoader getNBClassLoader() {
+            ClassLoader c = Lookup.getDefault().lookup(ClassLoader.class);
+
+            return (c != null) ? c : ClassLoader.getSystemClassLoader();
+        }
+    }
+
+    static Strategy incrementalStrategy(ClassLoader initial) {
+        return new IncrementalLoaders(initial, AllModules::getNBClassLoader);
+    }
+
+    static final class IncrementalLoaders implements Strategy {
+        private final Set<ClassLoader> known = new LinkedHashSet<>();
+        private final Supplier<ClassLoader> all;
+
+        IncrementalLoaders(ClassLoader initial, Supplier<ClassLoader> all) {
+            this.known.add(initial);
+            this.all = all;
+        }
+
+        @Override
+        public Class<?> loadSafe(String className) throws ClassNotFoundException {
+            ClassNotFoundException cnfe = null;
+            for (ClassLoader cl : known) {
+                try {
+                    return Class.forName(className, false, cl);
+                } catch (ClassNotFoundException ex) {
+                    cnfe = ex;
+                }
+            }
+            String msg = "Offending classloaders: " + known; // NOI18N
+            throw Exceptions.attachMessage(cnfe, msg);
+        }
+
+        @Override
+        public Class<?> loadWithCheck(Check current, String name) throws ClassNotFoundException {
+            ClassNotFoundException failure = null;
+            for (ClassLoader loader : known) {
+                try {
+                    return Class.forName(name, false, loader);
+                } catch (ClassNotFoundException ex) {
+                    failure = ex;
+                }
+            }
+            try {
+                Class<?> clazz = Class.forName(name, false, all.get());
+                return clazz;
+            } catch (ClassNotFoundException ex) {
+                if (failure != null) {
+                    ex.addSuppressed(failure);
+                }
+                throw ex;
+            }
+        }
+
+        @Override
+        public void markAsSafe(ClassLoader loader) {
+            known.add(loader);
+        }
     }
 }

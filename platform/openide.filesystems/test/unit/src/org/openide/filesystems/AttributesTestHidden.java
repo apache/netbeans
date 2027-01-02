@@ -23,7 +23,11 @@ package org.openide.filesystems;
 import java.util.*;
 import java.io.*;
 import java.lang.reflect.Method;
+import static junit.framework.TestCase.assertNotNull;
+import org.netbeans.junit.MockServices;
 import org.openide.util.BaseUtilities;
+import org.openide.util.Lookup;
+import org.openide.util.io.NbMarshalledObject;
 
 /**
  *
@@ -80,6 +84,83 @@ public class AttributesTestHidden extends TestBaseHid {
         } catch (InterruptedException iex){}
         list = (List)foTested.getAttribute (COMMON_ATTR_STRING);
         assertTrue ("Caching problem in attributes: "+list.size(),list.size() == i);
+    }
+    
+    public void testAttributeFromADifferentLoader() throws Exception {
+        assertTrue(TEST_ERR, testedFS != null);
+        if (testedFS.isReadOnly()) {
+            return;
+        }
+
+        FileObject foTested = testedFS.getRoot();
+        List<Object> list = new LinkedList<>();
+
+        MockServices.setServices(TheClassLoader.class);
+        ClassLoader loader = Lookup.getDefault().lookup(ClassLoader.class);
+        assertNotNull(loader);
+        Class<?> objectClass = Class.forName(TheObject.class.getName(), true, loader);
+
+        Object object = objectClass.getConstructor(String.class).newInstance("from another loader");
+
+        int i = 0;
+        for (i = 0; i < 20; i++) {
+            list.add(object);
+            foTested.setAttribute(COMMON_ATTR_STRING, new NbMarshalledObject(list));
+        }
+
+        System.gc();
+        System.gc();
+        try {
+            Thread.sleep(300);
+        } catch (InterruptedException iex) {
+        }
+        list = (List) foTested.getAttribute(COMMON_ATTR_STRING);
+        assertTrue("Caching problem in attributes: " + list.size(), list.size() == i);
+    }
+
+    public static final class TheClassLoader extends ClassLoader {
+
+        public TheClassLoader() {
+            super(AttributesTestHidden.class.getClassLoader());
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (name.equals(TheObject.class.getName())) {
+                Class<?> loaded = findLoadedClass(name);
+                if (loaded == null) {
+                    try (InputStream in = getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                        if (in == null) {
+                            throw new ClassNotFoundException(name);
+                        }
+                        byte[] bytes = in.readAllBytes();
+                        loaded = defineClass(name, bytes, 0, bytes.length);
+                    } catch (IOException ex) {
+                        throw new ClassNotFoundException(name, ex);
+                    }
+                }
+                if (resolve) {
+                    resolveClass(loaded);
+                }
+                return loaded;
+            }
+            return super.loadClass(name, resolve);
+        }
+    }
+
+    public static final class TheObject implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+        private final String value;
+
+        public TheObject(String value) {
+            this.value = value;
+        }
+
+        @Override
+        public String toString() {
+            return value;
+        }
     }
     
     /** NOI18N specific test. BugFix: #11076, #11127

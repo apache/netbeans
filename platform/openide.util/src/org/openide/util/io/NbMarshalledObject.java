@@ -22,10 +22,8 @@ package org.openide.util.io;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.io.ObjectStreamClass;
 import java.io.Serializable;
 import java.util.Arrays;
 
@@ -91,7 +89,7 @@ public final class NbMarshalledObject implements Serializable {
      */
     @Deprecated
     public Object get() throws IOException, ClassNotFoundException {
-        return get(Object.class);
+        return getImpl(NbObjectInputStream.AllModules.INSTANCE, Object.class);
     }
 
     /**
@@ -107,13 +105,18 @@ public final class NbMarshalledObject implements Serializable {
     * @since 9.44
     */
     public <T> T get(Class<T> type) throws IOException, ClassNotFoundException {
+        return getImpl(NbObjectInputStream.incrementalStrategy(type.getClassLoader()), type);
+    }
+
+    private <T> T getImpl(NbObjectInputStream.Strategy strategy, Class<T> type)
+    throws ClassNotFoundException, IOException {
         if (objBytes == null) {
             // must have been a null object
             return null;
         }
 
         ByteArrayInputStream bin = new ByteArrayInputStream(objBytes);
-        try (ObjectInputStream ois = new NbObjectInputStream(bin)) {
+        try (ObjectInputStream ois = new NbObjectInputStream(bin, strategy)) {
             return NbObjectInputStream.readObject(ois, type);
         } catch (RuntimeException weird) {
             // Probably need to know what the bad ser actually was.

@@ -40,6 +40,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.plaf.TextUI;
 import javax.swing.text.*;
+import org.netbeans.modules.diff.builtin.visualizer.DocumentEnd;
 import org.netbeans.api.editor.fold.FoldHierarchy;
 import org.netbeans.api.editor.fold.FoldUtilities;
 import org.netbeans.api.editor.fold.FoldHierarchyListener;
@@ -1087,8 +1088,8 @@ public class EditableDiffView extends DiffControllerImpl implements DiffView, Do
     private void initGlobalSizes() {
         StyledDocument doc1 = (StyledDocument) jEditorPane1.getEditorPane().getDocument();
         StyledDocument doc2 = (StyledDocument) jEditorPane2.getEditorPane().getDocument();
-        int numLines1 = org.openide.text.NbDocument.findLineNumber(doc1, doc1.getEndPosition().getOffset());
-        int numLines2 = org.openide.text.NbDocument.findLineNumber(doc2, doc2.getEndPosition().getOffset());
+        int numLines1 = DocumentEnd.lastLineIndex(doc1);
+        int numLines2 = DocumentEnd.lastLineIndex(doc2);
 
         int numLines = Math.max(numLines1, numLines2);
         if (numLines < 1) numLines = 1;

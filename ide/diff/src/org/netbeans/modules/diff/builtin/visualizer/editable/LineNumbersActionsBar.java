@@ -48,9 +48,13 @@ import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.text.AttributeSet;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.swing.text.Document;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.View;
 import org.netbeans.api.editor.document.LineDocumentUtils;
+import org.netbeans.modules.diff.builtin.visualizer.DocumentEnd;
 import org.netbeans.api.editor.mimelookup.MimeLookup;
 import org.netbeans.api.editor.settings.EditorStyleConstants;
 import org.netbeans.api.editor.settings.FontColorNames;
@@ -246,9 +250,18 @@ class LineNumbersActionsBar extends JPanel implements Scrollable, MouseMotionLis
 
     private void updateStateOnDocumentChange() {
         assert SwingUtilities.isEventDispatchThread();
-        StyledDocument doc = (StyledDocument) master.getEditorPane().getDocument();
-        int lastOffset = doc.getEndPosition().getOffset();
-        linesCount = org.openide.text.NbDocument.findLineNumber(doc, lastOffset);
+        Document document = master.getEditorPane().getDocument();
+        // linesCount keeps its historical meaning: the zero-based index of the last line.
+        if (document instanceof StyledDocument) {
+            linesCount = DocumentEnd.lastLineIndex((StyledDocument) document);
+        } else if (document instanceof BaseDocument) {
+            linesCount = Math.max(0, LineDocumentUtils.getLineCount((BaseDocument) document) - 1);
+        } else {
+            Logger.getLogger(LineNumbersActionsBar.class.getName()).log(Level.WARNING,
+                    "Line numbers not sized: unsupported document type ({0})", // NOI18N
+                    document == null ? null : document.getClass().getName());
+            linesCount = 0;
+        }
 
         Graphics g = getGraphics();
         if (g != null) checkLinesWidth(g);

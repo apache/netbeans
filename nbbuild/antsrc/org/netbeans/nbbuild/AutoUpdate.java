@@ -34,8 +34,9 @@ import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URL;
 import java.net.URLConnection;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -47,9 +48,11 @@ import java.util.jar.Manifest;
 import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
+
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 import javax.xml.xpath.XPathFactory;
+
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.DirectoryScanner;
 import org.apache.tools.ant.Project;
@@ -76,10 +79,11 @@ public class AutoUpdate extends Task {
     private File download;
     private File dir;
     private File cluster;
-    private URL catalog;
+    private URI catalog;
     private boolean force;
+    private String repos = DownloadBinaries.MAVEN_REPO;
 
-    public void setUpdateCenter(URL u) {
+    public void setUpdateCenter(URI u) {
         catalog = u;
     }
 
@@ -106,6 +110,16 @@ public class AutoUpdate extends Task {
     /** Forces rewrite even the version of a module is not newer */
     public void setForce(boolean force) {
         this.force = force;
+    }
+
+    /**
+     * Space separated URL prefixes for maven repositories.
+     * Should generally include a trailing slash.
+     * You may include multiple URLs separated by spaces
+     * in which case they will be tried in order.
+     */
+    public void setRepos(String repos) {
+        this.repos = repos;
     }
 
     public Modules createModules() {
@@ -142,9 +156,9 @@ public class AutoUpdate extends Task {
             for (String incl : s.getIncludedFiles()) {
                 File nbm = new File(basedir, incl);
                 try {
-                    URL u = new URL("jar:" + nbm.toURI() + "!/Info/info.xml");
+                    URI u = new URI("jar:" + nbm.toURI() + "!/Info/info.xml");
                     Map<String, ModuleItem> map;
-                    final URL url = nbm.toURI().toURL();
+                    final URI url = nbm.toURI();
                     try {
                         map = AutoUpdateCatalogParser.getUpdateItems(u, url, this);
                     } catch (FileNotFoundException ex) {
@@ -159,7 +173,7 @@ public class AutoUpdate extends Task {
                     assert map.size() == 1;
                     Map.Entry<String, ModuleItem> entry = map.entrySet().iterator().next();
                     units.put(entry.getKey(), entry.getValue().changeDistribution(url));
-                } catch (IOException ex) {
+                } catch (URISyntaxException | IOException ex) {
                     throw new BuildException(ex);
                 }
             }
@@ -198,12 +212,8 @@ public class AutoUpdate extends Task {
             boolean delete = false;
             File lastM = null;
             try {
-                if (download == null && uu.getURL().getProtocol().equals("file")) {
-                    try {
-                        tmp = new File(uu.getURL().toURI());
-                    } catch (URISyntaxException ex) {
-                        tmp = null;
-                    }
+                if (download == null && uu.hasScheme("file")) {
+                    tmp = new File(uu.getURL());
                     if (!tmp.exists()) {
                         tmp = null;
                     }
@@ -229,13 +239,22 @@ public class AutoUpdate extends Task {
                     } else {
                         log("Version " + info.get(0) + " of " + uu.getCodeName() + " needs update to " + uu.getSpecVersion(), Project.MSG_INFO);
                     }
-                    Get get = new Get();
-                    get.setProject(getProject());
-                    get.setTaskName("get:" + uu.getCodeName());
-                    get.setSrc(uu.getURL());
-                    get.setDest(tmp);
-                    get.setVerbose(true);
-                    get.execute();
+                    if (uu.hasScheme("m2")) {
+                        String[] arr = repos.split(" ");
+                        InputStream is = DownloadBinaries.downloadMaven(this, uu.getURL(), arr);
+                        Files.copy(is, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    } else if (uu.getURL() == null) { 
+                        log("No distributionURL for " + uu.getCodeName(), Project.MSG_WARN);
+                        continue;
+                    } else {
+                        Get get = new Get();
+                        get.setProject(getProject());
+                        get.setTaskName("get:" + uu.getCodeName());
+                        get.setSrc(uu.getURL().toURL());
+                        get.setDest(tmp);
+                        get.setVerbose(true);
+                        get.execute();
+                    }
                 }
                 if (downloadOnly) {
                     continue;

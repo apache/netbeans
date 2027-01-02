@@ -236,7 +236,10 @@
         </condition>
         <!-- modules with no API belong to org.netbeans.modules name space -->
         <condition property="nbm.distribution" value="m2:/org.netbeans.modules:${code.name.base.dashes}:${nbm.install.version}:nbm">
-            <equals arg1="${public.packages}" arg2="-"/>
+            <or>
+                <equals arg1="${public.packages}" arg2="-"/>
+                <isset property="friends"/>
+            </or>
         </condition>
         <!-- modules with API belong to org.netbeans.api namespace -->
         <property name="nbm.distribution" value="m2:/org.netbeans.api:${code.name.base.dashes}:${nbm.install.version}:nbm"/>

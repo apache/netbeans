@@ -35,13 +35,16 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Stack;
 import java.util.jar.Manifest;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.zip.GZIPInputStream;
+
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
+
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Task;
 import org.xml.sax.Attributes;
@@ -57,11 +60,11 @@ import org.xml.sax.helpers.DefaultHandler;
  */
 class AutoUpdateCatalogParser extends DefaultHandler {
     private final Map<String, ModuleItem> items;
-    private final URL provider;
+    private final URI provider;
     private final EntityResolver entityResolver;
     private final URI baseUri;
     
-    private AutoUpdateCatalogParser (Map<String, ModuleItem> items, URL provider, URI base) {
+    private AutoUpdateCatalogParser (Map<String, ModuleItem> items, URI provider, URI base) {
         this.items = items;
         this.provider = provider;
         this.entityResolver = newEntityResolver();
@@ -130,18 +133,18 @@ class AutoUpdateCatalogParser extends DefaultHandler {
 
     private static Map<String, ModuleItem> cache;
     private static URI cacheURI;
-    static synchronized Map<String, ModuleItem> getUpdateItems (URL url, URL provider, Task task) throws IOException {
+    static synchronized Map<String, ModuleItem> getUpdateItems (URI url, URI provider, Task task) throws IOException {
         return getUpdateItems(url, null, provider, task);
     }
-    static synchronized Map<String, ModuleItem> getUpdateItems (URL url, InputStream data, URL provider, Task task) throws IOException {
+    static synchronized Map<String, ModuleItem> getUpdateItems (URI url, InputStream data, URI provider, Task task) throws IOException {
 
         Map<String, ModuleItem> items = new HashMap<> ();
         URI base;
         try {
             if (provider != null) {
-                base = provider.toURI();
+                base = provider;
             } else {
-                base = url.toURI();
+                base = url;
             }
             if (cache != null && cacheURI.equals(base)) {
                 task.log("Using existing module item cache " + base, Project.MSG_INFO);
@@ -169,13 +172,13 @@ class AutoUpdateCatalogParser extends DefaultHandler {
                     }
                 }
             }
-        } catch (URISyntaxException ex) {
+        } catch (IOException ex) {
             ERR.log(Level.INFO, null, ex);
         }
         return items;
     }
     
-    private static boolean isGzip (URL url) {
+    private static boolean isGzip (URI url) {
         boolean res = false;
         if (url != null) {
             res = url.getPath ().toLowerCase ().endsWith (GZIP_EXTENSION);
@@ -186,9 +189,9 @@ class AutoUpdateCatalogParser extends DefaultHandler {
         return res;
     }
     
-    private static InputSource getInputSource(URL toParse, InputStream is, URL p, URI base) throws IOException {
+    private static InputSource getInputSource(URI toParse, InputStream is, URI p, URI base) throws IOException {
         if (is == null) {
-            is = toParse.openStream();
+            is = toParse.toURL().openStream();
         }
         if (isGzip (p)) {
             try {
@@ -202,7 +205,7 @@ class AutoUpdateCatalogParser extends DefaultHandler {
                 // Sometimes the .xml.gz file is downloaded as the pure .xml file due to the strange content-encoding processing
                 is.close();
                 is = null;
-                is = toParse.openStream();
+                is = toParse.toURL().openStream();
             }
         }
         InputSource src = new InputSource(new BufferedInputStream (is));
@@ -400,7 +403,7 @@ class AutoUpdateCatalogParser extends DefaultHandler {
     
     private static class ModuleDescriptor {
         private String moduleCodeName;
-        private URL distributionURL;
+        private URI distributionURL;
         private String targetcluster;
         private String homepage;
         private String downloadSize;
@@ -507,8 +510,8 @@ class AutoUpdateCatalogParser extends DefaultHandler {
         }
     }
     
-    private static URL getDistribution (String distribution, URI base) {
-        URL retval = null;
+    private static URI getDistribution (String distribution, URI base) {
+        URI retval = null;
         if (distribution != null && distribution.length () > 0) {
             try {
                 URI distributionURI = new URI (distribution);
@@ -517,8 +520,8 @@ class AutoUpdateCatalogParser extends DefaultHandler {
                         distributionURI = base.resolve (distributionURI);
                     }
                 }
-                retval = distributionURI.toURL ();
-            } catch (MalformedURLException | URISyntaxException ex) {
+                retval = distributionURI;
+            } catch (URISyntaxException ex) {
                 ERR.log (Level.INFO, null, ex);
             }
         }
@@ -538,17 +541,17 @@ class AutoUpdateCatalogParser extends DefaultHandler {
     public static final class ModuleItem {
         private final String moduleCodeName;
         private final String specVersion;
-        private final URL distributionURL;
+        private final URI distributionURL;
         public final String targetcluster;
 
-        private ModuleItem(String moduleCodeName, String specVersion, URL distributionURL, String targetcluster) {
-            this.moduleCodeName = moduleCodeName;
-            this.specVersion = specVersion;
+        private ModuleItem(String moduleCodeName, String specVersion, URI distributionURL, String targetcluster) {
+            this.moduleCodeName = Objects.requireNonNull(moduleCodeName, "moduleCodeName");
+            this.specVersion = Objects.requireNonNull(specVersion, "No specVersion for " + moduleCodeName);
             this.distributionURL = distributionURL;
             this.targetcluster = targetcluster;
         }
 
-        ModuleItem changeDistribution(URL u) {
+        ModuleItem changeDistribution(URI u) {
             return new ModuleItem(moduleCodeName, specVersion, u, targetcluster);
         }
 
@@ -556,7 +559,7 @@ class AutoUpdateCatalogParser extends DefaultHandler {
         static ModuleItem createModule(
             String moduleCodeName,
             String specVersion,
-            URL distributionURL,
+            URI distributionURL,
             String author,
             String downloadSize,
             String homepage,
@@ -581,8 +584,12 @@ class AutoUpdateCatalogParser extends DefaultHandler {
             return specVersion;
         }
 
-        URL getURL() {
+        URI getURL() {
             return distributionURL;
+        }
+
+        boolean hasScheme(String scheme) {
+            return distributionURL != null && scheme.equals(distributionURL.getScheme());
         }
 
         @Override

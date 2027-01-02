@@ -25,6 +25,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -189,7 +191,7 @@ public class AutoUpdateTest extends TestBase {
         m.getMainAttributes().putValue("Manifest-Version", "1.0");
         m.getMainAttributes().putValue("Bundle-SymbolicName", "org.apache.commons.io");
         new JarOutputStream(os, m).close();
-        au.setUpdateCenter(catalog.toURI().toURL());
+        au.setUpdateCenter(catalog.toURI());
         au.execute();
         File tracking = new File(install, "ide/update_tracking/org-apache-commons-io.xml");
         assertTrue(tracking.isFile());
@@ -204,6 +206,46 @@ public class AutoUpdateTest extends TestBase {
         File config = new File(install, "ide/config/Modules/org-apache-commons-io.xml");
         assertTrue(config.isFile());
         assertEquals("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE module PUBLIC \"-//NetBeans//DTD Module Status 1.0//EN\"\n                        \"http://www.netbeans.org/dtds/module-status-1_0.dtd\">\n<module name=\"org.apache.commons.io\">\n    <param name=\"autoload\">true</param>\n    <param name=\"eager\">false</param>\n    <param name=\"jar\">modules/org-apache-commons-io.jar</param>\n    <param name=\"reloadable\">false</param>\n</module>\n", readFile(config));
+    }
+
+    public void testM2Protocol() throws Exception {
+        File repo = new File(getWorkDir(), "m2repo");
+        File tmp = generateNBM("org-netbeans-api-annotations-common.nbm",
+            "netbeans/config/Modules/org-netbeans-api-annotations-common.xml",
+            "netbeans/modules/org-netbeans-api-annotations-common.jar");
+        File nbm = files(repo, "te", "st", "org-apache-commons-io", "3.7", "org-apache-commons-io-3.7.nbm");
+        nbm.getParentFile().mkdirs();
+        Files.copy(tmp.toPath(), nbm.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        assertEquals("Same size for both files", tmp.length(), nbm.length());
+
+        AutoUpdate au = new AutoUpdate();
+        au.setRepos(repo.toURI().toString());
+        au.setProject(new Project());
+        File install = new File(getWorkDir(), "install");
+        install.mkdirs();
+        au.setInstallDir(install);
+        AutoUpdate.Modules modules = au.createModules();
+        modules.setIncludes(".*");
+        modules.setClusters("platform|ide");
+        File catalog = extractString(
+                "<module_updates>\n" +
+                " <module codenamebase='org.apache.commons.io' distribution='m2:/te.st:org-apache-commons-io:3.7:nbm' downloadsize='109043' targetcluster='ide'>\n" +
+                "  <manifest AutoUpdate-Show-In-Client='false' OpenIDE-Module='org.apache.commons.io' OpenIDE-Module-Name='Apache Commons IO Bundle' OpenIDE-Module-Specification-Version='1.4'/>\n" +
+                " </module>\n" +
+                "</module_updates>\n");
+        au.setUpdateCenter(catalog.toURI());
+        au.execute();
+        File tracking = new File(install, "ide/update_tracking/org-apache-commons-io.xml");
+        assertTrue(tracking.isFile());
+        Document doc = XMLUtil.parse(new InputSource(tracking.toURI().toString()), false, false, null, null);
+        Set<String> files = new TreeSet<>();
+        NodeList nl = doc.getElementsByTagName("file");
+        for (int i = 0; i < nl.getLength(); i++) {
+            files.add(((Element) nl.item(i)).getAttribute("name"));
+        }
+        assertEquals("[config/Modules/org-netbeans-api-annotations-common.xml, modules/org-netbeans-api-annotations-common.jar]", files.toString());
+        File config = new File(install, "ide/config/Modules/org-netbeans-api-annotations-common.xml");
+        assertTrue(config.isFile());
     }
 
     public void testDownloadAndExtractExternal() throws Exception {
@@ -740,4 +782,11 @@ public class AutoUpdateTest extends TestBase {
         return f;
     }
 
+    private static File files(File root, String... children) {
+        File f = root;
+        for (String ch : children) {
+            f = new File(f, ch);
+        }
+        return f;
+    }
 }

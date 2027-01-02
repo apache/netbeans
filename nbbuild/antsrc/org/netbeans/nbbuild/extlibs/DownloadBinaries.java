@@ -24,6 +24,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -61,7 +62,7 @@ import org.apache.tools.ant.util.FileUtils;
  * Motivation: http://wiki.netbeans.org/wiki/view/HgMigration#section-HgMigration-Binaries
  */
 public class DownloadBinaries extends Task {
-    private static final String MAVEN_REPO = "https://repo.maven.apache.org/maven2/";
+    public static final String MAVEN_REPO = "https://repo.maven.apache.org/maven2/";
 
     private static final Pattern URL_PATTERN = Pattern.compile("((https?://|file:)\\S*[^/\\s]+)\\s+(\\S+)$");
 
@@ -184,8 +185,12 @@ public class DownloadBinaries extends Task {
     }
 
     public static InputStream downloadMaven(Task task, URI u) throws IOException {
+        return downloadMaven(task, u, MAVEN_REPO);
+    }
+
+    public static InputStream downloadMaven(Task task, URI u, String... repos) throws IOException {
         MavenCoordinate mc = MavenCoordinate.fromM2Url(u);
-        byte[] arr = downloadMavenFile(task, mc, MAVEN_REPO);
+        byte[] arr = downloadMavenFile(task, mc, repos);
         return new ByteArrayInputStream(arr);
     }
 
@@ -203,12 +208,13 @@ public class DownloadBinaries extends Task {
         for (String prefix : m2Repositories) {
             urls.add(prefix + cacheName);
         }
+        BuildException build = new BuildException("Could not download " + cacheName);
         for (String url : urls) {
             try {
                 if (url.startsWith("file:")) {
                     File file = new File(new URI(url));
                     if (!file.exists()) {
-                        continue;
+                        throw new FileNotFoundException(file.getPath());
                     }
                 }
                 URL u = new URL(url);
@@ -216,9 +222,10 @@ public class DownloadBinaries extends Task {
                 return downloadFromServer(task, u);
             } catch (IOException | URISyntaxException ex) {
                 //Try the next URL
+                build.addSuppressed(ex);
             }
         }
-        throw new BuildException("Could not download " + cacheName);
+        throw build;
     }
 
     private boolean fillInFile(String expectedHash, String baseName, File manifest, Downloader download) throws BuildException {

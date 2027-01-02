@@ -60,9 +60,11 @@ public class MicronautProjectWizardIterator implements WizardDescriptor.Progress
     public static class MavenMicronautProject extends MicronautProjectWizardIterator {
 
         @Override
+        @NbBundle.Messages("LBL_MavenWizardTitle=Micronaut Maven Project")
         public void initialize(WizardDescriptor wizard) {
             super.initialize(wizard);
             wizard.putProperty(BUILD_TOOL, "MAVEN");
+            wizard.putProperty("NewProjectWizard_Title", Bundle.LBL_MavenWizardTitle()); //NOI18N
         }
     }
 
@@ -70,9 +72,11 @@ public class MicronautProjectWizardIterator implements WizardDescriptor.Progress
     public static class GradleMicronautProject extends MicronautProjectWizardIterator {
 
         @Override
+        @NbBundle.Messages("LBL_GradleWizardTitle=Micronaut Gradle Project")
         public void initialize(WizardDescriptor wizard) {
             super.initialize(wizard);
             wizard.putProperty(BUILD_TOOL, "GRADLE");
+            wizard.putProperty("NewProjectWizard_Title", Bundle.LBL_GradleWizardTitle()); //NOI18N
         }
     }
 
@@ -139,10 +143,8 @@ public class MicronautProjectWizardIterator implements WizardDescriptor.Progress
     }
 
     @Override
-    @NbBundle.Messages("LBL_WizardTitle=Micronaut Maven Project")
     public void initialize(WizardDescriptor wizard) {
         this.wiz = wizard;
-        wiz.putProperty("NewProjectWizard_Title", Bundle.LBL_WizardTitle()); //NOI18N
         index = 0;
         panels = new WizardDescriptor.Panel[] {
             new NameAndLocationWizardPanel(),

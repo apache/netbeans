@@ -58,10 +58,10 @@ public class FeatureTogglePanel extends javax.swing.JPanel {
         featureCheckBox = new javax.swing.JCheckBox();
         descriptionLabel = new javax.swing.JLabel();
 
-        org.openide.awt.Mnemonics.setLocalizedText(featureCheckBox, feature.getTitle());
+        org.openide.awt.Mnemonics.setLocalizedText(featureCheckBox, feature.title());
 
         descriptionLabel.setFont(descriptionLabel.getFont().deriveFont(descriptionLabel.getFont().getStyle() & ~java.awt.Font.BOLD, descriptionLabel.getFont().getSize()-1));
-        org.openide.awt.Mnemonics.setLocalizedText(descriptionLabel, feature.getDescription());
+        org.openide.awt.Mnemonics.setLocalizedText(descriptionLabel, feature.description());
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);

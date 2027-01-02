@@ -20,14 +20,20 @@ package org.netbeans.modules.micronaut.newproject;
 
 import java.awt.Insets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
+import javax.swing.Box;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import org.netbeans.modules.micronaut.newproject.MicronautLaunchService.Feature;
 
 import org.openide.WizardDescriptor;
 import org.openide.WizardValidationException;
@@ -45,10 +51,31 @@ public class FeaturesVisual extends JPanel implements AsyncGUIJob {
     private boolean initialized = false;
     private boolean failed = false;
     private Map<String, List<FeatureTogglePanel>> featuresMap;
+    private Map<String, JLabel> categories = new HashMap<>();
+
+    private final DocumentListener searchListener = new DocumentListener() {
+        @Override
+        public void insertUpdate(DocumentEvent e) {
+            filter(tfSearch.getText());
+        }
+
+        @Override
+        public void removeUpdate(DocumentEvent e) {
+            filter(tfSearch.getText());
+        }
+
+        @Override
+        public void changedUpdate(DocumentEvent e) {
+            filter(tfSearch.getText());
+        }
+    };
 
     public FeaturesVisual(FeaturesWizardPanel panel) {
         this.panel = panel;
         initComponents();
+        tfSearch.getDocument().addDocumentListener(searchListener);
+        tfSearch.requestFocus();
+        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
     }
 
     @Override
@@ -62,31 +89,50 @@ public class FeaturesVisual extends JPanel implements AsyncGUIJob {
      */
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
-        java.awt.GridBagConstraints gridBagConstraints;
 
         scrollPane = new javax.swing.JScrollPane();
         nestedPanel = new javax.swing.JPanel();
+        lbSearch = new javax.swing.JLabel();
+        tfSearch = new javax.swing.JTextField();
 
         scrollPane.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
         nestedPanel.setLayout(new java.awt.GridBagLayout());
         scrollPane.setViewportView(nestedPanel);
 
+        lbSearch.setLabelFor(tfSearch);
+        org.openide.awt.Mnemonics.setLocalizedText(lbSearch, org.openide.util.NbBundle.getMessage(FeaturesVisual.class, "FeaturesVisual.lbSearch.text")); // NOI18N
+
+        tfSearch.setText(org.openide.util.NbBundle.getMessage(FeaturesVisual.class, "FeaturesVisual.tfSearch.text")); // NOI18N
+        tfSearch.setToolTipText(org.openide.util.NbBundle.getMessage(FeaturesVisual.class, "FeaturesVisual.tfSearch.toolTipText")); // NOI18N
+
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(scrollPane, javax.swing.GroupLayout.DEFAULT_SIZE, 556, Short.MAX_VALUE)
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
+                .addGap(0, 227, Short.MAX_VALUE)
+                .addComponent(lbSearch)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(tfSearch, javax.swing.GroupLayout.PREFERRED_SIZE, 250, javax.swing.GroupLayout.PREFERRED_SIZE))
+            .addComponent(scrollPane)
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(scrollPane, javax.swing.GroupLayout.DEFAULT_SIZE, 298, Short.MAX_VALUE)
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
+                .addComponent(scrollPane, javax.swing.GroupLayout.DEFAULT_SIZE, 269, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(lbSearch)
+                    .addComponent(tfSearch, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
         );
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JLabel lbSearch;
     private javax.swing.JPanel nestedPanel;
     private javax.swing.JScrollPane scrollPane;
+    private javax.swing.JTextField tfSearch;
     // End of variables declaration//GEN-END:variables
 
     boolean valid(WizardDescriptor wizardDescriptor) {
@@ -111,7 +157,7 @@ public class FeaturesVisual extends JPanel implements AsyncGUIJob {
     }
 
     void read(WizardDescriptor wd) {
-        Set<MicronautLaunchService.Feature> selectedFeatures = (Set<MicronautLaunchService.Feature>) wd.getProperty(MicronautProjectWizardIterator.FEATURES);
+        Set<Feature> selectedFeatures = (Set<Feature>) wd.getProperty(MicronautProjectWizardIterator.FEATURES);
         if (selectedFeatures != null && !selectedFeatures.isEmpty()) {
             for (List<FeatureTogglePanel> toggles : featuresMap.values()) {
                 for (FeatureTogglePanel toggle : toggles) {
@@ -143,7 +189,7 @@ public class FeaturesVisual extends JPanel implements AsyncGUIJob {
             String serviceUrl = (String) panel.wizardDescriptor.getProperty(MicronautProjectWizardIterator.SERVICE_URL);
             MicronautLaunchService.ApplicationType appType = (MicronautLaunchService.ApplicationType) panel.wizardDescriptor.getProperty(MicronautProjectWizardIterator.APPLICATION_TYPE);
             for (MicronautLaunchService.Feature feature : MicronautLaunchService.getInstance().getFeatures(serviceUrl, appType)) {
-                List<FeatureTogglePanel> toggles = featuresMap.computeIfAbsent(feature.getCategory(), (c) -> new ArrayList<>());
+                List<FeatureTogglePanel> toggles = featuresMap.computeIfAbsent(feature.category(), (c) -> new ArrayList<>());
                 toggles.add(new FeatureTogglePanel(feature));
             }
             java.awt.GridBagConstraints gridBagConstraints = new java.awt.GridBagConstraints();
@@ -158,11 +204,14 @@ public class FeaturesVisual extends JPanel implements AsyncGUIJob {
                 JLabel label = new JLabel(entry.getKey());
                 label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD));
                 nestedPanel.add(label, gridBagConstraints);
+                categories.put(entry.getKey(), label);
                 for (FeatureTogglePanel toggle : entry.getValue()) {
                     gridBagConstraints.gridy = i++;
                     nestedPanel.add(toggle, gridBagConstraints);
                 }
             }
+            gridBagConstraints.weighty = 1.0;
+            nestedPanel.add(Box.createVerticalGlue(), gridBagConstraints);
             nestedPanel.revalidate();
             initialized = true;
         } catch (Exception ex) {
@@ -174,6 +223,32 @@ public class FeaturesVisual extends JPanel implements AsyncGUIJob {
     @Override
     public void finished() {
         panel.fireChangeEvent();
+    }
+
+    private void filter(String text) {
+        boolean hasChange = false;
+        Pattern p = Pattern.compile(Pattern.quote(text), Pattern.CASE_INSENSITIVE);
+        for (Map.Entry<String, List<FeatureTogglePanel>> entry  : featuresMap.entrySet()) {
+            String category = entry.getKey();
+            boolean categoryVisible = false;
+            for (FeatureTogglePanel fp : entry.getValue()) {
+                Feature feat = fp.getFeature();
+                boolean currentState = fp.isVisible();
+                boolean filter = p.matcher(feat.title()).find() || p.matcher(feat.description()).find();
+                fp.setVisible(filter);
+
+                hasChange |= filter != currentState;
+                categoryVisible |= filter;
+            }
+            JLabel label = categories.get(category);
+            if (label != null) {
+                label.setVisible(categoryVisible);
+            }
+        }
+        if (hasChange) {
+            nestedPanel.revalidate();
+            nestedPanel.repaint();
+        }
     }
 
     private void refresh() {

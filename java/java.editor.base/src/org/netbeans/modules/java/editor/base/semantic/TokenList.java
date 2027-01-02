@@ -380,7 +380,11 @@ public class TokenList {
             }
 
             ts.moveIndex(index);
-            ts.moveNext();
+            if (!ts.moveNext()) {
+                // The index is out of range for the current sequence. This can only happen in
+                // non-Java-top-level (embedded) documents, e.g. jackpot hint files
+                ts = null;
+            }
         });
     }
 

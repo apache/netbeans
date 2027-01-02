@@ -345,7 +345,7 @@ public abstract class Group {
         ProjectUtilities.storeProjectOpenFiles(p, new ArrayList<>(urls), oldGroupName);
     }
 
-    private static Map<Project, Set<DataObject>> getOpenedDocuments(final Set<Project> listOfProjects, boolean shutdown) {
+    private static Map<Project, Set<DataObject>> getOpenedDocuments(final Set<? extends Project> listOfProjects, boolean shutdown) {
         Map<Project, Set<DataObject>> toRet = new LinkedHashMap<>();
         Runnable runnable = new Runnable() {
                 @Override
@@ -579,41 +579,34 @@ public abstract class Group {
             }
 
             Set<Project> newOpen = g != null ? g.getProjects(h, 10, 100) : Collections.emptySet();
-            final Set<Project> toClose = new HashSet<Project>(oldOpen);
+            final Set<Project> toClose = new HashSet<>(oldOpen);
             toClose.removeAll(newOpen);
-            final Set<Project> toOpen = new HashSet<Project>(newOpen);
+            final Set<Project> toOpen = new HashSet<>(newOpen);
             toOpen.removeAll(oldOpen);
-            final Set<Project> stayOpened = new HashSet<Project>(newOpen);
-            stayOpened.retainAll(oldOpen);
             assert !toClose.contains(null) : toClose;
             assert !toOpen.contains(null) : toOpen;
-            assert toClose.isEmpty() ? true : !new HashSet<Project>(toClose).removeAll(toOpen) : "close and open contained the same item, issue #236211?" + Arrays.toString(toClose.toArray()) + ":::" + Arrays.toString(toOpen.toArray());
+            assert toClose.isEmpty() ? true : !new HashSet<>(toClose).removeAll(toOpen) : "close and open contained the same item, issue #236211?" + Arrays.toString(toClose.toArray()) + ":::" + Arrays.toString(toOpen.toArray());
             IndexingBridge.Lock lock = IndexingBridge.getDefault().protectedMode();
             try {
                 h.progress(Group_progress_closing(toClose.size()), 110);
                 //close and remember the last opened files in the old group
-                opl.close(toClose.toArray(new Project[0]), false, oldGroupName);
+                var req = OpenProjectList.OpenCloseRequest.create(newOpen)
+                    .withClose(toClose)
+                    .withHandle(h)
+                    .withCloseGroup(oldGroupName);
+
+                if (g != null) {
+                    req.withMainProject(g.getMainProject());
+                }
+
                 h.switchToIndeterminate();
                 h.progress(Group_progress_opening(toOpen.size()));
                 //open the projects with current group
-                opl.open(toOpen.toArray(new Project[0]), false, false, h, null);
-                
-                if(!isNewGroup) {
-                    //for old and new group project intersection, save the old files list,
-                    // compare to the new one and only close the files missing in the new one and open files missing in old one..
-                    Map<Project, Set<DataObject>> documents = getOpenedDocuments(stayOpened, false);
-                    for (Project p : stayOpened) {
-                        Set<DataObject> oldDocuments = documents.get(p);
-                        persistDocumentsInGroup(p, oldDocuments, oldGroupName);
-                        Set<DataObject> newDocuments = openDocumentsInGroup(p, g);
-                        Set<DataObject> toCloseDocuments = new HashSet<DataObject>(oldDocuments != null ? oldDocuments : Collections.<DataObject>emptySet());
-                        toCloseDocuments.removeAll(newDocuments);
-                        closeDocuments(toCloseDocuments);
-                    }
-                }
-                
-                if (g != null) {
-                    opl.setMainProject(g.getMainProject());
+                var futureResponse = opl.modify(req);
+                if (!isNewGroup) {
+                    futureResponse.thenAccept((response) -> {
+                        adjustDocuments(response.getStayed(), oldGroupName, g);
+                    });
                 }
             } finally {
                 lock.release();
@@ -623,6 +616,20 @@ public abstract class Group {
             h.finish();
         }
         
+    }
+
+    private static void adjustDocuments(Set<? extends Project> stayOpened, String oldGroupName, final Group g) {
+        // for old and new group project intersection, save the old files list,
+        // compare to the new one and only close the files missing in the new one and open files missing in old one..
+        Map<Project, Set<DataObject>> documents = getOpenedDocuments(stayOpened, false);
+        for (Project p : stayOpened) {
+            Set<DataObject> oldDocuments = documents.get(p);
+            persistDocumentsInGroup(p, oldDocuments, oldGroupName);
+            Set<DataObject> newDocuments = openDocumentsInGroup(p, g);
+            Set<DataObject> toCloseDocuments = new HashSet<>(oldDocuments != null ? oldDocuments : Collections.<DataObject>emptySet());
+            toCloseDocuments.removeAll(newDocuments);
+            closeDocuments(toCloseDocuments);
+        }
     }
 
     protected void openProjectsEvent(String propertyName) {

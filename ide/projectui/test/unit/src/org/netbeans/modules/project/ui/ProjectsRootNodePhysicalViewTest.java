@@ -117,7 +117,7 @@ public class ProjectsRootNodePhysicalViewTest extends NbTestCase {
             // ok
         }
         
-        OpenProjectList.getDefault().close(new Project[] { ref.get() }, true);
+        OpenProjectList.getDefault().modify(OpenProjectList.OpenCloseRequest.create().withClose(ref.get()).withCloseUI(true));
         
         assertGC("Can be garbage collected when closed", ref);
     } 

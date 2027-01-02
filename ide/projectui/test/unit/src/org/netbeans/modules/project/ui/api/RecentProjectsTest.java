@@ -73,27 +73,27 @@ public class RecentProjectsTest extends NbTestCase {
         List<UnloadedProjectInformation> pil;
 
         for (Project p : testProjects) {
-            OpenProjectList.getDefault().open(p, false);
+            openProject(p, false);
         }
 
         // Close all projects in the list one by one
         for (int j = 0; j < testProjects.length; j++) {
-            OpenProjectList.getDefault().close(new Project[] {testProjects[j]}, false);
+            closeProject(new Project[] {testProjects[j]}, false);
             pil = RecentProjects.getDefault().getRecentProjectInformation();
             assertEquals(1, RecentProjects.getDefault().getRecentProjectInformation().size());
             assertEquals(tpDisplayNames[j], pil.get(0).getDisplayName());
             assertEquals(tpURLs[j], pil.get(0).getURL());
-            OpenProjectList.getDefault().open(testProjects[j], false);
+            openProject(testProjects[j], false);
         }
 
         assertEquals(0, RecentProjects.getDefault().getRecentProjectInformation().size());
 
         // Close rand number of rand modules
-        OpenProjectList.getDefault().close(new Project[] {testProjects[3]}, false);
-        OpenProjectList.getDefault().close(new Project[] {testProjects[4]}, false);
-        OpenProjectList.getDefault().close(new Project[] {testProjects[6]}, false);
-        OpenProjectList.getDefault().close(new Project[] {testProjects[10]}, false);
-        OpenProjectList.getDefault().close(new Project[] {testProjects[12]}, false);
+        closeProject(new Project[] {testProjects[3]}, false);
+        closeProject(new Project[] {testProjects[4]}, false);
+        closeProject(new Project[] {testProjects[6]}, false);
+        closeProject(new Project[] {testProjects[10]}, false);
+        closeProject(new Project[] {testProjects[12]}, false);
 
         pil = RecentProjects.getDefault().getRecentProjectInformation();
         assertEquals(5, RecentProjects.getDefault().getRecentProjectInformation().size());
@@ -113,17 +113,17 @@ public class RecentProjectsTest extends NbTestCase {
         assertEquals(tpDisplayNames[3], pil.get(4).getDisplayName());
         assertEquals(tpURLs[3], pil.get(4).getURL());
 
-        OpenProjectList.getDefault().open(testProjects[3], false);
-        OpenProjectList.getDefault().open(testProjects[4], false);
-        OpenProjectList.getDefault().open(testProjects[6], false);
-        OpenProjectList.getDefault().open(testProjects[10], false);
-        OpenProjectList.getDefault().open(testProjects[12], false);
+        openProject(testProjects[3], false);
+        openProject(testProjects[4], false);
+        openProject(testProjects[6], false);
+        openProject(testProjects[10], false);
+        openProject(testProjects[12], false);
 
         assertEquals(0, RecentProjects.getDefault().getRecentProjectInformation().size());
 
         // Close ten projects
         for (int k = 3; k < 13; k++) {
-            OpenProjectList.getDefault().close(new Project[] {testProjects[k]}, false);
+            closeProject(new Project[] {testProjects[k]}, false);
         }
         pil = RecentProjects.getDefault().getRecentProjectInformation();
         assertEquals(10, RecentProjects.getDefault().getRecentProjectInformation().size());
@@ -132,14 +132,14 @@ public class RecentProjectsTest extends NbTestCase {
             assertEquals(tpURLs[12 - l], pil.get(l).getURL());
         }
         for (int m = 3; m < 13; m++) {
-            OpenProjectList.getDefault().open(testProjects[m], false);
+            openProject(testProjects[m], false);
         }
 
         assertEquals(0, RecentProjects.getDefault().getRecentProjectInformation().size());
 
         // Open and close more than ten projects
         for (Project p : testProjects) {
-            OpenProjectList.getDefault().close(new Project[] {p}, false);
+            closeProject(new Project[] {p}, false);
         }
         pil = RecentProjects.getDefault().getRecentProjectInformation();
         assertEquals(10, RecentProjects.getDefault().getRecentProjectInformation().size());
@@ -148,13 +148,13 @@ public class RecentProjectsTest extends NbTestCase {
             assertEquals(tpURLs[testProjects.length - p], pil.get(p).getURL());
         }
         for (Project p : testProjects) {
-            OpenProjectList.getDefault().open(p, false);
+            openProject(p, false);
         }
 
         assertEquals(0, RecentProjects.getDefault().getRecentProjectInformation().size());
 
         // close array of projects
-        OpenProjectList.getDefault().close(new Project[] {testProjects[2], testProjects[5], testProjects[9], testProjects[11]}, false);
+        closeProject(new Project[] {testProjects[2], testProjects[5], testProjects[9], testProjects[11]}, false);
         pil = RecentProjects.getDefault().getRecentProjectInformation();
         assertEquals(4, RecentProjects.getDefault().getRecentProjectInformation().size());
 
@@ -170,6 +170,19 @@ public class RecentProjectsTest extends NbTestCase {
         assertEquals(tpDisplayNames[2], pil.get(3).getDisplayName());
         assertEquals(tpURLs[2], pil.get(3).getURL());
 
+    }
+
+    private void openProject(Project prj, boolean openSubprojects) {
+        var req = OpenProjectList.OpenCloseRequest.create(prj)
+            .withSubprojects(openSubprojects);
+        OpenProjectList.getDefault().modify(req);
+    }
+
+    private void closeProject(Project[] prjs, boolean notifyUI) {
+        var req = OpenProjectList.OpenCloseRequest.create()
+            .withClose(prjs)
+            .withCloseUI(notifyUI);
+        OpenProjectList.getDefault().modify(req);
     }
 
     // -------------------------------------------------------------------------

@@ -131,7 +131,9 @@ public class OpenProjectsTest extends NbTestCase {
             assertEquals("Same as our project", testProject, arr[0]);
 
             list.preEvent = null;
-            OpenProjectList.getDefault().close(new Project[] {testProject}, false);
+            var req = OpenProjectList.OpenCloseRequest.create()
+                .withClose(testProject);
+            OpenProjectList.getDefault().modify(req);
             assertNull("No pre-event delivered on close", list.preEvent);
         } finally {
             OpenProjects.getDefault().removePropertyChangeListener(list);

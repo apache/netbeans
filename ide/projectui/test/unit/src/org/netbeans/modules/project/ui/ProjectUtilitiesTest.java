@@ -240,7 +240,7 @@ public class ProjectUtilitiesTest extends NbTestCase {
         closeProjectWithOpenedFiles ();
         assertFalse("The project1 is not opened", OpenProjectList.getDefault ().isOpen(project1));
 
-        OpenProjectList.getDefault ().open (project1, false);
+        OpenProjectList.getDefault ().modify(OpenProjectList.OpenCloseRequest.create(project1));
         assertTrue("The project1 is opened", OpenProjectList.getDefault ().isOpen(project1));
 
         for (TopComponent tc : WindowManager.getDefault().getRegistry().getOpened()) {
@@ -250,7 +250,7 @@ public class ProjectUtilitiesTest extends NbTestCase {
         //The OpenProjectList.close calls ProjectUtilities.closeAllDocuments.
         //Calling the ProjectUtilities.closeAllDocuments and OpenProjectList.close
         //causes delete of opened documents -> call just OpenProjectList.close.
-        OpenProjectList.getDefault().close(new Project[] {project1}, false);
+        OpenProjectList.getDefault().modify(OpenProjectList.OpenCloseRequest.create().withClose(project1));
 
         AuxiliaryConfiguration aux = project1.getLookup().lookup(AuxiliaryConfiguration.class);
         Element openFilesEl = aux.getConfigurationFragment (ProjectUtilities.OPEN_FILES_ELEMENT, ProjectUtilities.OPEN_FILES_NS2, false);

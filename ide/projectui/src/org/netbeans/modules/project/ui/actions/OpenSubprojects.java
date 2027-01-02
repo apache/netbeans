@@ -117,7 +117,10 @@ public class OpenSubprojects extends NodeAction implements Presenter.Popup{
             for( int i = 0; i < activatedNodes.length; i++ ) {
                 Project p = activatedNodes[i].getLookup().lookup(Project.class);
                 if ( p != null ) {
-                    OpenProjectList.getDefault().open(new Project[] {p}, true, true);
+                    var req = OpenProjectList.OpenCloseRequest.create(p)
+                        .withSubprojects(true)
+                        .withAsync(true);
+                    OpenProjectList.getDefault().modify(req);
                 }
             }
         }
@@ -181,7 +184,10 @@ public class OpenSubprojects extends NodeAction implements Presenter.Popup{
                     JMenuItem selectPrjAction = new JMenuItem(new AbstractAction() {
                         @Override
                         public void actionPerformed(ActionEvent e) {
-                            OpenProjectList.getDefault().open(new Project[] {prjIter}, true, true);
+                            var req = OpenProjectList.OpenCloseRequest.create(prjIter)
+                                .withSubprojects(true)
+                                .withAsync(true);
+                            OpenProjectList.getDefault().modify(req);
                         }
                     });
                     selectPrjAction.setText(ProjectUtils.getInformation(prjIter).getDisplayName());

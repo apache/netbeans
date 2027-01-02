@@ -30,6 +30,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletionStage;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.AbstractAction;
@@ -165,7 +166,6 @@ public class RecentProjects extends AbstractAction implements Presenter.Menu, Pr
                 jmi.addActionListener( jmiActionListener );
         }
         RP.post(new Runnable() {
-
             @Override
             public void run() {
                 for (URL u : urls) {
@@ -178,7 +178,6 @@ public class RecentProjects extends AbstractAction implements Presenter.Menu, Pr
                 }
             }
         });
-        
     }
 
     // Implementation of change listener ---------------------------------------
@@ -200,65 +199,60 @@ public class RecentProjects extends AbstractAction implements Presenter.Menu, Pr
     // Innerclasses ------------------------------------------------------------
     
     private static class MenuItemActionListener implements ActionListener {
-
-        private static final RequestProcessor RP = new RequestProcessor(MenuItemActionListener.class); // #205652
-        
         @Messages({
             "# {0} - URL to project directory", "STATUS_loading_recent=Loading project at {0}...",
             "ERR_InvalidProject=The project is either not valid or deleted"
         })
-        @Override public void actionPerformed(ActionEvent e) {
-            
-            if ( e.getSource() instanceof JMenuItem ) {
-                JMenuItem jmi = (JMenuItem)e.getSource();
-                final URL url = (URL)jmi.getClientProperty( PROJECT_URL_KEY );
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            if (e.getSource() instanceof JMenuItem) {
+                JMenuItem jmi = (JMenuItem) e.getSource();
+                final URL url = (URL) jmi.getClientProperty(PROJECT_URL_KEY);
                 StatusDisplayer.getDefault().setStatusText(STATUS_loading_recent(url));
                 RP.post(new Runnable() {
-                    @Override public void run() {
-                Project project = null;
+                    @Override
+                    public void run() {
+                        Project project = null;
 
-                FileObject dir = URLMapper.findFileObject( url );
-                if ( dir != null && dir.isFolder() ) {
-                    try {
-                        project = ProjectManager.getDefault().findProject( dir );
-                    }       
-                    catch ( IOException ioEx ) {
-                        // Ignore invalid folders
-                    }
-                }
-                
-                if ( project != null ) {
-                    OpenProjectList.getDefault().open( new Project[] {project}, false, true );
-                    final String name = ProjectUtils.getInformation(project).getName();
-                    EventQueue.invokeLater(new Runnable() {
-                        @Override public void run() {
-                    ProjectTab ptLogical = ProjectTab.findDefault(ProjectTab.ID_LOGICAL);
-                    Node root = ptLogical.getExplorerManager ().getRootContext ();
-                    Node projNode = root.getChildren().findChild(name);
-                    if (projNode != null) {
-                        try {
-                            ptLogical.getExplorerManager().setSelectedNodes(new Node[] {projNode});
-                        } catch (PropertyVetoException ignore) {
-                            // may ignore it
+                        FileObject dir = URLMapper.findFileObject(url);
+                        if (dir != null && dir.isFolder()) {
+                            try {
+                                project = ProjectManager.getDefault().findProject(dir);
+                            } catch (IOException ioEx) {
+                                // Ignore invalid folders
+                            }
                         }
-                    } else {
-                        Logger.getLogger(RecentProjects.class.getName()).log(Level.WARNING, "Could not find {0} among {1}",
-                                new Object[] {name, Arrays.asList(root.getChildren().getNodes())});
-                    }
-                    ProjectUtilities.makeProjectTabVisible();
+
+                        if (project != null) {
+                            final String name = ProjectUtils.getInformation(project).getName();
+                            var req = OpenProjectList.OpenCloseRequest.create(project)
+                                    .withAsync(true);
+                            CompletionStage<OpenProjectList.OpenCloseResponse> whenOpened = OpenProjectList.getDefault().modify(req);
+                            whenOpened.thenRunAsync(() -> {
+                                ProjectTab ptLogical = ProjectTab.findDefault(ProjectTab.ID_LOGICAL);
+                                Node root = ptLogical.getExplorerManager().getRootContext();
+                                Node projNode = root.getChildren().findChild(name);
+                                if (projNode != null) {
+                                    try {
+                                        ptLogical.getExplorerManager().setSelectedNodes(new Node[]{projNode});
+                                    } catch (PropertyVetoException ignore) {
+                                        // may ignore it
+                                    }
+                                } else {
+                                    Logger.getLogger(RecentProjects.class.getName()).log(Level.WARNING, "Could not find {0} among {1}",
+                                            new Object[]{name, Arrays.asList(root.getChildren().getNodes())});
+                                }
+                                ProjectUtilities.makeProjectTabVisible();
+                            }, EventQueue::invokeLater);
+                        } else {
+                            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(ERR_InvalidProject()));
                         }
-                    });
-                } else {
-                    DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(ERR_InvalidProject()));
-                }
                     }
                 });
             }
-            
         }
-        
     }
-    
+
     private class ProjectDirListener extends FileChangeAdapter {
         @Override public void fileDeleted(FileEvent fe) {
             recreate = true;

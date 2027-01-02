@@ -57,7 +57,7 @@ public class ProjectSupport {
                 @Override
                 public void run() {
                     OpenProjectList.getDefault().addPropertyChangeListener(listener);
-                    OpenProjectList.getDefault().open(project);
+                    OpenProjectList.getDefault().modify(OpenProjectList.OpenCloseRequest.create(project));
                 }
             });
             // WAIT PROJECT OPEN - start
@@ -125,7 +125,7 @@ public class ProjectSupport {
                     public void run() {
                         discardChanges(project);
                         OpenProjectList.getDefault().addPropertyChangeListener(listener);
-                        OpenProjectList.getDefault().close(new Project[] {project}, true);
+                        OpenProjectList.getDefault().modify(OpenProjectList.OpenCloseRequest.create().withClose(project).withCloseUI(true));
                     }
                 });
                 // WAIT PROJECT CLOSED - start

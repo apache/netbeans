@@ -1447,6 +1447,32 @@ public class IntroduceHintTest extends NbTestCase {
                        1, 0);
     }
 
+    public void testIntroduceMethodThisConstructorCall() throws Exception {
+        performErrorMessageTest("package test; public class Test { Test() { |this(4);| } Test(int x) {} }",
+                                IntroduceKind.CREATE_METHOD,
+                                "ERR_Invalid_Selection");
+    }
+
+    public void testIntroduceMethodSuperConstructorCall() throws Exception {
+        performErrorMessageTest("package test; public class Test { Test() { |super(); run();| } void run() {} }",
+                                IntroduceKind.CREATE_METHOD,
+                                "ERR_Invalid_Selection");
+    }
+
+    public void testIntroduceMethodQualifiedSuperConstructorCall() throws Exception {
+        performErrorMessageTest("package test; class Outer { class Base {} } " +
+                                "public class Test extends Outer.Base { Test(Outer outer) { |outer.super();| } }",
+                                IntroduceKind.CREATE_METHOD,
+                                "ERR_Invalid_Selection");
+    }
+
+    public void testIntroduceMethodSuperMethodCall() throws Exception {
+        performFixTest("package test; public class Test { Test() { |super.toString();| } }",
+                       "package test; public class Test { Test() { extracted(); } " +
+                       "private void extracted() { super.toString(); } }",
+                       new DialogDisplayerImpl3("extracted", EnumSet.of(Modifier.PRIVATE), true));
+    }
+
     public void testIntroduceMethodNPE() throws Exception {
         performErrorMessageTest("package test; public class Test { |private static class F { public static void test(int y) {for ( ; ; y++) {if (y == 0) break; else y++;}}}| }",
                                 IntroduceKind.CREATE_METHOD,

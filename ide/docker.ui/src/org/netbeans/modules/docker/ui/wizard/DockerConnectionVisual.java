@@ -47,8 +47,14 @@ public class DockerConnectionVisual extends javax.swing.JPanel implements Change
         initComponents();
         this.panel = panel;
 
+        if (Utilities.isWindows()) {
+            // the local Docker Engine listens on a named pipe, not on TCP
+            explanationLabel.setText(NbBundle.getMessage(DockerConnectionVisual.class,
+                    "DockerConnectionVisual.explanationLabel.windows.text")); // NOI18N
+        }
+
         if (DockerSupport.getDefault().isSocketSupported()) {
-            configPanel = new ConfigurationLinuxPanel();
+            configPanel = new ConfigurationSocketOrUrlPanel();
         } else {
             // do not show the port binding explanation on mac and windows
             if (Utilities.isMac() || Utilities.isWindows()) {

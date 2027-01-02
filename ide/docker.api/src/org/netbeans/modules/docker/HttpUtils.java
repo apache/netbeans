@@ -67,23 +67,57 @@ public final class HttpUtils {
         return new Response(responseCode, message, headers);
     }
 
+    /**
+     * Reads the body of the response, using the framing declared by its headers
+     * (RFC 9112, section 6.3), so that a persistent connection is never read past
+     * the end of the message.
+     *
+     * @param is the stream positioned at the start of the body; either the raw
+     *          connection stream or the one returned by {@link #getResponseStream}
+     * @param response the response whose body is read
+     * @return the body, or {@code null} if the response has no body
+     * @throws IOException if the body cannot be read
+     */
     @CheckForNull
     public static String readContent(InputStream is, Response response) throws IOException {
-        Integer length = getLength(response.getHeaders());
-        if (length == null || length == 0) {
+        int code = response.getCode();
+        if (code < 200 || code == 204 || code == 304) {
+            // these responses never have a body
             return null;
         }
-        Charset encoding = getCharset(response.getHeaders().get("CONTENT-TYPE")); // NOI18N
-        byte[] content = new byte[length];
-        int count = 0;
-        do {
-             int current = is.read(content, count, length - count);
-             if (current < 0 && count < length) {
-                 throw new IOException("Stream closed before reading content");
-             }
-             count += current;
-        } while (count < length);
-        return new String(content, encoding);
+
+        Map<String, String> headers = response.getHeaders();
+        byte[] content;
+        if (isChunked(headers)) {
+            InputStream chunked = is instanceof ChunkedInputStream ? is : new ChunkedInputStream(is);
+            content = readToEnd(chunked);
+        } else {
+            Integer length = getLength(headers);
+            if (length != null) {
+                content = is.readNBytes(length);
+                if (content.length < length) {
+                    throw new IOException("Stream closed before reading content");
+                }
+            } else {
+                // no framing, the body ends when the server closes the connection
+                content = readToEnd(is);
+            }
+        }
+        if (content.length == 0) {
+            return null;
+        }
+        return new String(content, getCharset(headers.get("CONTENT-TYPE"))); // NOI18N
+    }
+
+    private static byte[] readToEnd(InputStream is) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int count;
+        // ChunkedInputStream returns 0 when the underlying stream ends early
+        while ((count = is.read(buffer)) > 0) {
+            bos.write(buffer, 0, count);
+        }
+        return bos.toByteArray();
     }
 
     public static InputStream getResponseStream(InputStream is, Response response, boolean allowSocketStream) throws IOException {

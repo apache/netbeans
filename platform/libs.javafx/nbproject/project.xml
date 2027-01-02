@@ -53,21 +53,25 @@
                 <package>javafx.collections</package>
                 <package>javafx.concurrent</package>
                 <package>javafx.css</package>
+                <package>javafx.css.converter</package>
                 <package>javafx.embed.swing</package>
                 <package>javafx.event</package>
                 <package>javafx.fxml</package>
                 <package>javafx.geometry</package>
+                <package>javafx.print</package>
                 <package>javafx.scene</package>
                 <package>javafx.scene.canvas</package>
                 <package>javafx.scene.chart</package>
                 <package>javafx.scene.control</package>
                 <package>javafx.scene.control.cell</package>
+                <package>javafx.scene.control.skin</package>
                 <package>javafx.scene.effect</package>
                 <package>javafx.scene.image</package>
                 <package>javafx.scene.input</package>
                 <package>javafx.scene.layout</package>
                 <package>javafx.scene.media</package>
                 <package>javafx.scene.paint</package>
+                <package>javafx.scene.robot</package>
                 <package>javafx.scene.shape</package>
                 <package>javafx.scene.text</package>
                 <package>javafx.scene.transform</package>

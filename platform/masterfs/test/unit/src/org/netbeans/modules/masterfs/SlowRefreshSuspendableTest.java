@@ -75,7 +75,6 @@ public class SlowRefreshSuspendableTest extends NbTestCase {
         testFolder = FileUtil.toFileObject(dir);
         assertNotNull("Test folder created", testFolder);
 
-        System.setSecurityManager(new FileChangedManager());
     }
 
     @RandomlyFails // NB-Core-Build #4386: Background I/O access needs to stop before we finish our task
@@ -169,6 +168,7 @@ public class SlowRefreshSuspendableTest extends NbTestCase {
                     LOG.log(Level.INFO, "Created {0}", busyFile);
                     for (int i = 0; i  < 2000; i ++) {
                         assertTrue("Can be read", busyFile.canRead());
+                        FileChangedManager.getInstance().checkRead(busyFile.getPath());
                         LOG.log(Level.INFO, "Touched {0}", i);
                         if (i > 100) {
                             synchronized (this) {

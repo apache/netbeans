@@ -116,23 +116,20 @@ final class TagRegistery {
         addTag("@linkplain", true, ALL_KINDS);
         addTag("@literal", true, ALL_KINDS);
         addTag("@value", true, EnumSet.of(ElementKind.FIELD));
+        addTag("@return", true, EnumSet.of(ElementKind.METHOD), true);
     }
     
     void addTag(String name, boolean isInline, Set<ElementKind> where) {
+        addTag(name, isInline, where, false);
+    }
+
+    void addTag(String name, boolean isInline, Set<ElementKind> where, boolean firstTagOnly) {
         if (name == null || where == null) {
             throw new NullPointerException();
         }
-        TagEntry te = new TagEntry();
-        te.name = name;
-        te.isInline = isInline;
-        te.whereUsed = where;
+        TagEntry te = new TagEntry(name, isInline, where, firstTagOnly);
         this.tags.add(te);
     }
     
-    static final class TagEntry {
-        String name;
-        boolean isInline;
-        Set<ElementKind> whereUsed;
-        String format;
-    }
+    static record TagEntry(String name, boolean isInline, Set<ElementKind> whereUsed, boolean firstTagOnly) {}
 }

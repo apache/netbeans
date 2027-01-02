@@ -73,6 +73,30 @@ final class Clusters implements Stamps.Updater {
         return dirs;
     }
 
+    /**
+     * @return {@code true} if the path is inside the user directory, the
+     *   platform or another cluster, the places {@link Stamps} watches
+     */
+    static boolean contains(String path) {
+        if (isInside(path, System.getProperty("netbeans.user")) || isInside(path, System.getProperty("netbeans.home"))) { // NOI18N
+            return true;
+        }
+        for (String dir : dirs()) {
+            if (isInside(path, dir)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isInside(String path, String dir) {
+        if (dir == null || dir.isEmpty() || !path.startsWith(dir)) {
+            return false;
+        }
+        return dir.endsWith(File.separator)
+                || path.length() > dir.length() && path.charAt(dir.length()) == File.separatorChar;
+    }
+
     static int findCommonPrefix(String s1, String s2) {
         int len = Math.min(s1.length(), s2.length());
         int max = 0;

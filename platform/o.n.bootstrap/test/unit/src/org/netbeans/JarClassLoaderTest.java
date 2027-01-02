@@ -35,6 +35,7 @@ import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
@@ -42,7 +43,9 @@ import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
+import java.util.logging.Handler;
 import java.util.logging.Level;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.security.Permission;
 import java.util.Arrays;
@@ -451,6 +454,155 @@ public class JarClassLoaderTest extends NbTestCase {
         assertNotNull(loadedClass);
     }
 
+    public void testIndexedLookupKeepsSourceOrder() throws Exception {
+        File a = new File(getWorkDir(), "a.jar");
+        TestFileUtils.writeZipFile(a, "pkg/both.txt:A", "pkg/onlyA.txt:A");
+        File b = new File(getWorkDir(), "b.jar");
+        TestFileUtils.writeZipFile(b, "pkg/both.txt:B", "pkg/onlyB.txt:B");
+        JarClassLoader jcl = new JarClassLoader(Arrays.asList(a, b), new ProxyClassLoader[0]);
+
+        assertEquals("A", readResource(jcl.findResource("pkg/both.txt")));
+        assertEquals("A", readResource(jcl.findResource("pkg/onlyA.txt")));
+        assertEquals("B", readResource(jcl.findResource("pkg/onlyB.txt")));
+        assertNull(jcl.findResource("pkg/none.txt"));
+        assertEquals(Arrays.asList("A", "B"), readResources(jcl.findResources("pkg/both.txt")));
+        assertEquals(Arrays.asList("B"), readResources(jcl.findResources("pkg/onlyB.txt")));
+        assertFalse(jcl.findResources("pkg/none.txt").hasMoreElements());
+    }
+
+    public void testFindResourcesIncludesUnlistedDirectory() throws Exception {
+        File dir = new File(getWorkDir(), "dir");
+        TestFileUtils.writeFile(new File(dir, "pkg/r.txt"), "D");
+        File jar = new File(getWorkDir(), "j.jar");
+        TestFileUtils.writeZipFile(jar, "pkg/r.txt:J");
+        JarClassLoader jcl = new JarClassLoader(Arrays.asList(dir, jar), new ProxyClassLoader[0]);
+
+        assertEquals(Arrays.asList("D", "J"), readResources(jcl.findResources("pkg/r.txt")));
+        assertEquals("D", readResource(jcl.findResource("pkg/r.txt")));
+
+        // a directory is never listed, so files added later are still found
+        TestFileUtils.writeFile(new File(dir, "pkg/late.txt"), "late");
+        assertEquals("late", readResource(jcl.findResource("pkg/late.txt")));
+    }
+
+    public void testMissingJarDoesNotHideOtherSources() throws Exception {
+        File missing = new File(getWorkDir(), "missing.jar");
+        File jar = new File(getWorkDir(), "present.jar");
+        TestFileUtils.writeZipFile(jar, "pkg/r.txt:P");
+        JarClassLoader jcl = new JarClassLoader(Arrays.asList(missing, jar), new ProxyClassLoader[0]);
+
+        assertEquals("P", readResource(jcl.findResource("pkg/r.txt")));
+        assertEquals(Arrays.asList("P"), readResources(jcl.findResources("pkg/r.txt")));
+    }
+
+    public void testVersionedOnlyClassWinsOverLaterJar() throws Exception {
+        File mrJar = prepareMultireleaseTestJar();
+        // a later jar with a base entry for the class that mrJar has only in META-INF/versions/9
+        File classes = new File(getWorkDir(), "other-classes");
+        classes.mkdirs();
+        ToolProvider.getSystemJavaCompiler()
+                .getTask(
+                        null,
+                        null,
+                        d -> { throw new IllegalStateException(d.toString()); },
+                        Arrays.asList("-d", classes.getAbsolutePath(), "-proc:none"),
+                        null,
+                        Arrays.asList(
+                                new SourceFileObject("internal/Demo.java", "package internal; public class Demo { public static String get() { return \"other\"; } }")
+                        ))
+                .call();
+        Map<String, byte[]> content = new LinkedHashMap<>();
+        content.put("internal/Demo.class", TestFileUtils.readFileBin(new File(new File(classes, "internal"), "Demo.class")));
+        File other = new File(getWorkDir(), "other.jar");
+        try (OutputStream out = new FileOutputStream(other)) {
+            TestFileUtils.writeZipFile(out, content);
+        }
+
+        JarClassLoader jcl = new JarClassLoader(Arrays.asList(mrJar, other), new ProxyClassLoader[0]);
+        Class<?> demo = jcl.loadClass("internal.Demo");
+        assertEquals("9", demo.getMethod("get").invoke(null));
+    }
+
+    /**
+     * A module with many jars on its Class-Path used to open every jar in
+     * front of the one that has a class, and every jar for a missing
+     * resource such as a localized bundle. Once there are more jars than
+     * org.netbeans.JarClassLoader.limit_fd allows open, each of these opens
+     * is repeated over and over.
+     */
+    public void testLookupInManyJarsOpensOnlyJarsWithThePackage() throws Exception {
+        final int count = 50;
+        List<File> jars = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            File jar = new File(getWorkDir(), "lib" + i + ".jar");
+            TestFileUtils.writeZipFile(jar, "pkg" + i + "/Bundle.properties:" + i);
+            jars.add(jar);
+        }
+        JarClassLoader jcl = new JarClassLoader(jars, new ProxyClassLoader[0]);
+        // build the resource index, then start again with every jar closed
+        assertNotNull(jcl.findResource("pkg0/Bundle.properties"));
+        jcl.releaseJars();
+
+        String last = "pkg" + (count - 1) + "/";
+        assertEquals("only the jar with the package is opened", 1,
+                countJarOpens(() -> assertNotNull(jcl.findResource(last + "Bundle.properties"))));
+        jcl.releaseJars();
+        assertEquals("a missing bundle opens only the jar with the package", 1,
+                countJarOpens(() -> assertNull(jcl.findResource(last + "Bundle_xx.properties"))));
+        jcl.releaseJars();
+    }
+
+    private interface Lookup {
+        void run() throws Exception;
+    }
+
+    /** @return how many jars {@code lookup} opens */
+    private static int countJarOpens(Lookup lookup) throws Exception {
+        Logger log = Logger.getLogger(JarClassLoader.class.getName());
+        int[] opens = {0};
+        Handler h = new Handler() {
+            @Override
+            public void publish(LogRecord r) {
+                if (r.getMessage() != null && r.getMessage().startsWith("Opening module JAR")) {
+                    opens[0]++;
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Level old = log.getLevel();
+        log.setLevel(Level.FINE);
+        log.addHandler(h);
+        try {
+            lookup.run();
+        } finally {
+            log.removeHandler(h);
+            log.setLevel(old);
+        }
+        return opens[0];
+    }
+
+    private static String readResource(URL url) throws IOException {
+        assertNotNull(url);
+        try (InputStream is = url.openStream()) {
+            return new String(is.readAllBytes(), UTF_8);
+        }
+    }
+
+    private static List<String> readResources(Enumeration<URL> urls) throws IOException {
+        List<String> ret = new ArrayList<>();
+        while (urls.hasMoreElements()) {
+            ret.add(readResource(urls.nextElement()));
+        }
+        return ret;
+    }
+
     public File prepareMultireleaseTestJar() throws URISyntaxException, IOException {
         // Prepare multi-release jar file
         File classes = new File(getWorkDir(), "classes");
@@ -488,7 +640,7 @@ public class JarClassLoaderTest extends NbTestCase {
                 .filter(p -> Files.isRegularFile(p))
                 .forEach(p -> {
                     try {
-                        jarContent.put(classesPath.relativize(p).toString(), TestFileUtils.readFileBin(p.toFile()));
+                        jarContent.put(classesPath.relativize(p).toString().replace(File.separatorChar, '/'), TestFileUtils.readFileBin(p.toFile()));
                     } catch (IOException ex) {
                         throw new IllegalStateException(ex);
                     }

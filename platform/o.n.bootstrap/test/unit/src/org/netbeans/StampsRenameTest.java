@@ -24,7 +24,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.logging.Level;
 import org.netbeans.junit.NbTestCase;
-import org.openide.util.BaseUtilities;
 
 /**
  *
@@ -68,6 +67,11 @@ public class StampsRenameTest extends NbTestCase implements Stamps.Updater{
         assertEquals("Stamps of caches shall be the same as stamps of .lastModified",
             f.lastModified(), previousLastModified
         );
+
+        File i2 = new File(getWorkDir(), "inst2");
+        assertTrue("Rename of the dir successful", install.renameTo(i2));
+        
+        setNetBeansProperties(i2, userdir, Stamps.moduleJARs());
         
         Thread.sleep(500);
 

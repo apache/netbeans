@@ -661,6 +661,12 @@ final class DocumentOpenClose {
                         documentStatus = DocumentStatus.OPENED; // common for both reload and open
                     }
                     loadSuccess = true;
+                    // remember the content as a base for merging external changes
+                    try {
+                        ces.setMergeBase(loadDoc.getText(0, loadDoc.getLength()));
+                    } catch (BadLocationException ex) {
+                        LOG.log(Level.FINE, null, ex);
+                    }
                 }
 
                 // Handle UserQuestionException thrown during reload operation

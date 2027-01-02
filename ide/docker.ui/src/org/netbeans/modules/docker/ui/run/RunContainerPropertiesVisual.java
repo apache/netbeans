@@ -18,14 +18,13 @@
  */
 package org.netbeans.modules.docker.ui.run;
 
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.Vector;
+import java.awt.Component;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableCellEditor;
+import javax.swing.table.AbstractTableModel;
 import org.netbeans.modules.docker.ui.UiUtils;
 import org.openide.util.ChangeSupport;
 import org.openide.util.NbBundle;
@@ -38,11 +37,18 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
 
     private final ChangeSupport changeSupport = new ChangeSupport(this);
 
+    private final VolumesModel volumesModel = new VolumesModel();
+
     /**
      * Creates new form ContainerImagePanel
      */
     public RunContainerPropertiesVisual() {
         initComponents();
+        volumesTable.setModel(volumesModel);
+        volumesTable.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE); // NOI18N
+        volumesModel.addRow(new VolumeMapping("", ""));
+        volumesModel.addTableModelListener(e -> changeSupport.fireChange());
+        volumesTable.getSelectionModel().addListSelectionListener(e -> updateDeleteButton());
         volumesTable.setVisible(mountVolumesCheckBox.isSelected());
         nameTextField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -131,23 +137,133 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
     public void setMountVolumesSelected(boolean selected) {
         mountVolumesCheckBox.setSelected(selected);
     }
-    public Map<String, String> getVolumesTable() {
-        Map<String, String> result = new TreeMap<>();
-        DefaultTableModel model = (DefaultTableModel) volumesTable.getModel();
-        if (volumesTable.isEditing()) {
-            volumesTable.getCellEditor().stopCellEditing();
-        }
-        for (Object o : model.getDataVector()) {
-            Vector<String> v = (Vector<String>)o;
-            String target = v.elementAt(0);
-            String source = v.elementAt(1);
-            if (target != null && source != null) {
-                result.put(target, source);
+
+    /**
+     * Returns the trimmed volume mappings, skipping rows left entirely
+     * empty. Partially filled rows are returned so that they can be
+     * reported by validation.
+     */
+    public List<VolumeMapping> getVolumes() {
+        List<VolumeMapping> result = new ArrayList<>();
+        for (VolumeMapping mapping : volumesModel.getMappings()) {
+            if (!mapping.isBlank()) {
+                result.add(mapping.trimmed());
             }
         }
         return result;
     }
-    
+
+    public void setVolumes(List<VolumeMapping> volumes) {
+        if (volumesTable.isEditing()) {
+            volumesTable.getCellEditor().cancelCellEditing();
+        }
+        volumesModel.setMappings(volumes);
+        if (volumesModel.getRowCount() == 0) {
+            volumesModel.addRow(new VolumeMapping("", ""));
+        }
+    }
+
+    /**
+     * Commits a cell edit in progress, so that {@link #getVolumes()} sees it.
+     * Not done by {@code getVolumes()} itself: the resulting model change
+     * triggers validation, which reads the volumes again.
+     */
+    public void stopVolumesEditing() {
+        if (volumesTable.isEditing()) {
+            volumesTable.getCellEditor().stopCellEditing();
+        }
+    }
+
+    private void updateDeleteButton() {
+        deleteButton.setEnabled(mountVolumesCheckBox.isSelected() && volumesTable.getSelectedRowCount() > 0);
+    }
+
+    private static final class VolumesModel extends AbstractTableModel {
+
+        private static final int HOST_PATH_COLUMN = 0;
+
+        private static final int CONTAINER_PATH_COLUMN = 1;
+
+        private final List<VolumeMapping> mappings = new ArrayList<>();
+
+        @Override
+        public int getRowCount() {
+            return mappings.size();
+        }
+
+        @Override
+        public int getColumnCount() {
+            return 2;
+        }
+
+        @Override
+        public Object getValueAt(int rowIndex, int columnIndex) {
+            VolumeMapping mapping = mappings.get(rowIndex);
+            switch (columnIndex) {
+                case HOST_PATH_COLUMN -> { return mapping.hostPath(); }
+                case CONTAINER_PATH_COLUMN -> { return mapping.containerPath(); }
+                default -> throw new IllegalStateException("Unknown column index: " + columnIndex);
+            }
+        }
+
+        @Override
+        public void setValueAt(Object aValue, int rowIndex, int columnIndex) {
+            if (rowIndex < 0 || rowIndex >= mappings.size()) {
+                return;
+            }
+            VolumeMapping mapping = mappings.get(rowIndex);
+            switch (columnIndex) {
+                case HOST_PATH_COLUMN -> mappings.set(rowIndex, new VolumeMapping((String) aValue, mapping.containerPath()));
+                case CONTAINER_PATH_COLUMN -> mappings.set(rowIndex, new VolumeMapping(mapping.hostPath(), (String) aValue));
+                default -> throw new IllegalStateException("Unknown column index: " + columnIndex);
+            }
+            fireTableCellUpdated(rowIndex, columnIndex);
+        }
+
+        @NbBundle.Messages({
+            "LBL_VolumeHostPath=Host path",
+            "LBL_VolumeContainerPath=Container path"
+        })
+        @Override
+        public String getColumnName(int columnIndex) {
+            switch (columnIndex) {
+                case HOST_PATH_COLUMN -> { return Bundle.LBL_VolumeHostPath(); }
+                case CONTAINER_PATH_COLUMN -> { return Bundle.LBL_VolumeContainerPath(); }
+                default -> throw new IllegalStateException("Unknown column index: " + columnIndex);
+            }
+        }
+
+        @Override
+        public Class<?> getColumnClass(int columnIndex) {
+            return String.class;
+        }
+
+        @Override
+        public boolean isCellEditable(int rowIndex, int columnIndex) {
+            return true;
+        }
+
+        public void addRow(VolumeMapping mapping) {
+            mappings.add(mapping);
+            fireTableRowsInserted(mappings.size() - 1, mappings.size() - 1);
+        }
+
+        public void removeRow(int row) {
+            mappings.remove(row);
+            fireTableRowsDeleted(row, row);
+        }
+
+        public List<VolumeMapping> getMappings() {
+            return new ArrayList<>(mappings);
+        }
+
+        public void setMappings(List<VolumeMapping> mappings) {
+            this.mappings.clear();
+            this.mappings.addAll(mappings);
+            fireTableDataChanged();
+        }
+    }
+
 
     /**
      * This method is called from within the constructor to initialize the form.
@@ -198,36 +314,23 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
 
         org.openide.awt.Mnemonics.setLocalizedText(addButton, org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.addButton.text")); // NOI18N
         addButton.setEnabled(false);
+        addButton.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                addButtonActionPerformed(evt);
+            }
+        });
 
         org.openide.awt.Mnemonics.setLocalizedText(deleteButton, org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.deleteButton.text")); // NOI18N
         deleteButton.setEnabled(false);
-
-        volumesTable.setModel(new javax.swing.table.DefaultTableModel(
-            new Object [][] {
-                {null, null},
-                {null, null},
-                {null, null},
-                {null, null}
-            },
-            new String [] {
-                "Target", "Source"
-            }
-        ) {
-            Class[] types = new Class [] {
-                java.lang.String.class, java.lang.String.class
-            };
-
-            public Class getColumnClass(int columnIndex) {
-                return types [columnIndex];
+        deleteButton.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                deleteButtonActionPerformed(evt);
             }
         });
+
         volumesTable.setEnabled(false);
         volumesTable.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         jScrollPane2.setViewportView(volumesTable);
-        if (volumesTable.getColumnModel().getColumnCount() > 0) {
-            volumesTable.getColumnModel().getColumn(0).setHeaderValue(org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.volumesTable.columnModel.title0")); // NOI18N
-            volumesTable.getColumnModel().getColumn(1).setHeaderValue(org.openide.util.NbBundle.getMessage(RunContainerPropertiesVisual.class, "RunContainerPropertiesVisual.volumesTable.columnModel.title1")); // NOI18N
-        }
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);
@@ -292,8 +395,41 @@ public class RunContainerPropertiesVisual extends javax.swing.JPanel {
         volumesTable.setVisible(selected);
         volumesTable.setEnabled(selected);
         addButton.setEnabled(selected);
-        deleteButton.setEnabled(selected);
+        updateDeleteButton();
+        changeSupport.fireChange();
     }//GEN-LAST:event_mountVolumesCheckBoxStateChanged
+
+    private void addButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_addButtonActionPerformed
+        if (volumesTable.isEditing()) {
+            volumesTable.getCellEditor().stopCellEditing();
+        }
+        volumesModel.addRow(new VolumeMapping("", ""));
+        int row = volumesModel.getRowCount() - 1;
+        volumesTable.setRowSelectionInterval(row, row);
+        volumesTable.scrollRectToVisible(volumesTable.getCellRect(row, 0, true));
+        if (volumesTable.editCellAt(row, 0)) {
+            Component editor = volumesTable.getEditorComponent();
+            if (editor != null) {
+                editor.requestFocusInWindow();
+            }
+        }
+    }//GEN-LAST:event_addButtonActionPerformed
+
+    private void deleteButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_deleteButtonActionPerformed
+        if (volumesTable.isEditing()) {
+            volumesTable.getCellEditor().cancelCellEditing();
+        }
+        int selectedRow = volumesTable.getSelectedRow();
+        if (selectedRow < 0) {
+            return;
+        }
+        volumesModel.removeRow(selectedRow);
+        int rowCount = volumesModel.getRowCount();
+        if (rowCount > 0) {
+            int newSelectedRow = Math.min(selectedRow, rowCount - 1);
+            volumesTable.setRowSelectionInterval(newSelectedRow, newSelectedRow);
+        }
+    }//GEN-LAST:event_deleteButtonActionPerformed
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

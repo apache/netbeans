@@ -24,6 +24,7 @@ import java.util.*;
 import java.util.concurrent.Callable;
 
 import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
 import static javax.lang.model.element.ElementKind.METHOD;
 import javax.lang.model.element.ExecutableElement;
 import static javax.lang.model.element.Modifier.*;
@@ -38,6 +39,7 @@ import com.sun.source.tree.*;
 import com.sun.source.tree.Tree.Kind;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
+import com.sun.source.util.TreeScanner;
 import org.netbeans.api.java.source.support.ErrorAwareTreeScanner;
 import javax.lang.model.element.Name;
 
@@ -108,6 +110,86 @@ abstract class BaseTask extends UserTask {
             tree = it.hasNext() ? it.next() : null;
         }
         return tree;
+    }
+
+    /**
+     * Obtains the scope of the body of the given lambda when the lambda is
+     * contained in a field initializer and no enclosing method/class block
+     * is available, by re-attributing the initializer as the assignment
+     * {@code fieldName = initializer} in the scope of the class declaring
+     * the field.
+     * 
+     * The declared type of the field then serves as the target type of the
+     * lambda, so the untyped parameters get the types inferred from it (the
+     * same approach as used for method references in field initializers).
+     *
+     * @return the scope in which the (re-parsed) body of the lambda is
+     *         attributed, or {@code null} if the lambda is not contained in
+     *         a field initializer or the re-attribution did not succeed.
+     */
+    private Scope getLambdaScopeFromFieldInitializer(CompilationController controller, TreeUtilities tu, TreePath lambdaPath, Tree lambda) throws IOException {
+        TreePath varPath = null;
+        for (TreePath p = lambdaPath; p != null; p = p.getParentPath()) {
+            if (p.getLeaf().getKind() == Tree.Kind.VARIABLE
+                    && p.getParentPath() != null
+                    && TreeUtilities.CLASS_TREE_KINDS.contains(p.getParentPath().getLeaf().getKind())) {
+                varPath = p;
+                break;
+            }
+            if (p.getLeaf().getKind() == Tree.Kind.METHOD) {
+                return null;
+            }
+        }
+        if (varPath == null) {
+            return null;
+        }
+        VariableTree var = (VariableTree) varPath.getLeaf();
+        Element varEl = controller.getTrees().getElement(varPath);
+        if (varEl == null || varEl.getKind() != ElementKind.FIELD) {
+            return null;
+        }
+        Tree initializer = unwrapErrTree(var.getInitializer());
+        if (initializer == null) {
+            return null;
+        }
+        boolean lambdaInInitializer = false;
+        for (TreePath p = lambdaPath; p != null && p != varPath; p = p.getParentPath()) {
+            if (p.getLeaf() == initializer) {
+                lambdaInInitializer = true;
+                break;
+            }
+        }
+        if (!lambdaInInitializer) {
+            return null;
+        }
+        SourcePositions sourcePositions = controller.getTrees().getSourcePositions();
+        int initPos = (int) sourcePositions.getStartPosition(initializer);
+        String initText = controller.getText().substring(initPos, (int) sourcePositions.getEndPosition(initializer));
+        if (initText.isEmpty()) {
+            return null;
+        }
+        String assignmentPrefix = var.getName() + " = ";
+        final SourcePositions[] sp = new SourcePositions[1];
+        AssignmentTree assign = (AssignmentTree) tu.parseExpression(assignmentPrefix + initText, sp);
+        if (assign == null || sp[0] == null || assign.getKind() != Tree.Kind.ASSIGNMENT) {
+            return null;
+        }
+        int expectedLambdaPos = assignmentPrefix.length() + (int) sourcePositions.getStartPosition(lambda) - initPos;
+        Tree[] reParsedBody = new Tree[1];
+        new TreeScanner<Void, Void>() {
+            @Override
+            public Void visitLambdaExpression(LambdaExpressionTree t, Void data) {
+                if (sp[0].getStartPosition(t) == expectedLambdaPos) {
+                    reParsedBody[0] = t.getBody();
+                }
+                return super.visitLambdaExpression(t, data);
+            }
+        }.scan(assign, null);
+        if (reParsedBody[0] == null) {
+            return null;
+        }
+        Scope classScope = controller.getTrees().getScope(varPath);
+        return tu.reattributeTreeTo(assign, classScope, reParsedBody[0]);
     }
 
     TypeMirror asMemberOf(Element element, TypeMirror type, Types types) {
@@ -482,7 +564,10 @@ abstract class BaseTask extends UserTask {
                 blockPath = blockPath.getParentPath();
             }
             if (scope == null) {
-                scope = controller.getTrees().getScope(new TreePath(path, lambdaBody));
+                scope = getLambdaScopeFromFieldInitializer(controller, tu, path, tree);
+                if (scope == null) {
+                    scope = controller.getTrees().getScope(new TreePath(path, lambdaBody));
+                }
                 bodyPos = (int) sourcePositions.getStartPosition(lambdaBody);
                 if (bodyPos >= offset) {
                     TokenSequence<JavaTokenId> ts = controller.getTokenHierarchy().tokenSequence(JavaTokenId.language());

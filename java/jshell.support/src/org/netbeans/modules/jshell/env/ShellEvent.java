@@ -82,7 +82,7 @@ public final class ShellEvent extends EventObject {
     }
     
     public JShell getEngine() {
-        return session.getShell();
+        return session.getShell(false);
     }
     
     public boolean isEngineRestart() {

@@ -404,29 +404,51 @@ public class EqualsHashCodeGenerator implements CodeGenerator {
     }
 
     public static void generateEqualsAndHashCode(WorkingCopy wc, TreePath path, Iterable<? extends VariableElement> equalsFields, Iterable<? extends VariableElement> hashCodeFields, int offset) {
+        List<MethodTree> methods = createEqualsAndHashCodeMethods(wc, path, equalsFields, hashCodeFields);
+        if (!methods.isEmpty()) {
+            ClassTree nue = (ClassTree)path.getLeaf();
+            wc.rewrite(nue, GeneratorUtils.insertClassMembers(wc, nue, methods, offset));
+        }
+    }
+    
+    /**Creates the {@code equals()} and/or {@code hashCode()} method trees the same way
+     * {@link #generateEqualsAndHashCode(WorkingCopy, TreePath, Iterable, Iterable, int) } does,
+     * but without adding them to the class and without modifying the {@link WorkingCopy}.
+     *
+     * @param wc the working copy the methods will be built in
+     * @param path a path of the class the methods are generated for, its element
+     *             must be resolvable
+     * @param equalsFields the fields to compare in the generated {@code equals()} method,
+     *        or {@code null} to skip the method
+     * @param hashCodeFields the fields to hash in the generated {@code hashCode()} method,
+     *        or {@code null} to skip the method
+     * @return the created methods, the {@code hashCode()} first when both are created,
+     *         or an empty list when the element at the given path is not a type element
+     */
+    public static List<MethodTree> createEqualsAndHashCodeMethods(WorkingCopy wc, TreePath path, Iterable<? extends VariableElement> equalsFields, Iterable<? extends VariableElement> hashCodeFields) {
         assert TreeUtilities.CLASS_TREE_KINDS.contains(path.getLeaf().getKind());
         TypeElement te = (TypeElement)wc.getTrees().getElement(path);
-        if (te != null) {
-            ClassTree nue = (ClassTree)path.getLeaf();
-            Scope scope = wc.getTrees().getScope(path);
-            List<Tree> members = new ArrayList<>();
-            if (hashCodeFields != null) {
-                members.add(createHashCodeMethod(wc, hashCodeFields, scope));
-            }
-            if (equalsFields != null) {
-                DeclaredType dt = (DeclaredType)te.asType();
-                if (!dt.getTypeArguments().isEmpty()) {
-                    WildcardType wt = wc.getTypes().getWildcardType(null, null);
-                    TypeMirror[] typeArgs = new TypeMirror[dt.getTypeArguments().size()];
-                    Arrays.fill(typeArgs, wt);
-                    dt = dt.getEnclosingType().getKind() == TypeKind.DECLARED
-                            ? wc.getTypes().getDeclaredType((DeclaredType)dt.getEnclosingType(), te, typeArgs)
-                            : wc.getTypes().getDeclaredType(te, typeArgs);
-                }
-                members.add(createEqualsMethod(wc, equalsFields, dt, scope));
-            }
-            wc.rewrite(nue, GeneratorUtils.insertClassMembers(wc, nue, members, offset));
+        if (te == null) {
+            return Collections.emptyList();
         }
+        Scope scope = wc.getTrees().getScope(path);
+        List<MethodTree> methods = new ArrayList<>();
+        if (hashCodeFields != null) {
+            methods.add(createHashCodeMethod(wc, hashCodeFields, scope));
+        }
+        if (equalsFields != null) {
+            DeclaredType dt = (DeclaredType)te.asType();
+            if (!dt.getTypeArguments().isEmpty()) {
+                WildcardType wt = wc.getTypes().getWildcardType(null, null);
+                TypeMirror[] typeArgs = new TypeMirror[dt.getTypeArguments().size()];
+                Arrays.fill(typeArgs, wt);
+                dt = dt.getEnclosingType().getKind() == TypeKind.DECLARED
+                        ? wc.getTypes().getDeclaredType((DeclaredType)dt.getEnclosingType(), te, typeArgs)
+                        : wc.getTypes().getDeclaredType(te, typeArgs);
+            }
+            methods.add(createEqualsMethod(wc, equalsFields, dt, scope));
+        }
+        return methods;
     }
 
     private static MethodTree createEqualsMethod(WorkingCopy wc, Iterable<? extends VariableElement> equalsFields, DeclaredType type, Scope scope) {

@@ -23,14 +23,15 @@ import java.awt.Color;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
-import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Caret;
@@ -79,7 +80,11 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
     private final boolean extendsEOL;
     private final boolean extendsEmptyLine;
     
-    private final PositionsBag selectionsBag;
+    /** Bag bound to the component's current document; replaced on document change. */
+    private volatile PositionsBag selectionsBag;
+
+    /** Listeners registered on this container; moved to each new {@link #selectionsBag}. */
+    private final List<HighlightsChangeListener> highlightsListeners = new CopyOnWriteArrayList<>();
     
     private AttributeSet attribs;
     
@@ -139,12 +144,18 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
 
     @Override
     public void addHighlightsChangeListener(HighlightsChangeListener listener) {
-        selectionsBag.addHighlightsChangeListener(listener);
+        synchronized (this) {
+            highlightsListeners.add(listener);
+            selectionsBag.addHighlightsChangeListener(listener);
+        }
     }
 
     @Override
     public void removeHighlightsChangeListener(HighlightsChangeListener listener) {
-        selectionsBag.removeHighlightsChangeListener(listener);
+        synchronized (this) {
+            highlightsListeners.remove(listener);
+            selectionsBag.removeHighlightsChangeListener(listener);
+        }
     }
 
     // ------------------------------------------------
@@ -153,7 +164,8 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
     
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (evt.getPropertyName() == null || "caret".equals(evt.getPropertyName())) { //NOI18N
+        String propName = evt.getPropertyName();
+        if (propName == null || "caret".equals(propName)) { //NOI18N
             if (caret != null) {
                 caret.removeChangeListener(caretListener);
                 caretListener = null;
@@ -167,7 +179,35 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
             }
             
             updateLineInfo(true);
+        } else if ("document".equals(propName)) { //NOI18N
+            documentChanged();
         }
+    }
+
+    /**
+     * Rebinds the highlights to the component's new document. The highlights of
+     * the previous document are dropped at once. The new ones are computed later,
+     * since the caret may not have reset its offsets to the new document yet
+     * (its own "document" listener may run after this one).
+     */
+    private void documentChanged() {
+        synchronized (this) {
+            PositionsBag oldBag = selectionsBag;
+            // Notifies listeners that the highlights of the previous document are gone
+            oldBag.clear();
+            PositionsBag newBag = new PositionsBag(component.getDocument(), false);
+            for (HighlightsChangeListener l : highlightsListeners) {
+                oldBag.removeHighlightsChangeListener(l);
+                newBag.addHighlightsChangeListener(l);
+            }
+            selectionsBag = newBag;
+        }
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                updateLineInfo(true);
+            }
+        });
     }
     
     // ------------------------------------------------
@@ -186,19 +226,26 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
     // ------------------------------------------------
     
     private final void updateLineInfo(boolean fire) {
-        ((AbstractDocument) component.getDocument()).readLock();
-        try {
-            PositionsBag newPositions = getCurrentBlockPositions(component.getDocument());
-            synchronized (this) {
-                if (newPositions != null) {
-                    selectionsBag.setHighlights(newPositions);
-                } else { // newBlock is null => selection removed
-                    selectionsBag.clear();
+        // Use Document.render() so that any Document implementation is read-locked
+        // (no AbstractDocument cast) and the same document instance is locked,
+        // used and unlocked even if the component's document changes meanwhile.
+        final Document document = component.getDocument();
+        if (document == null) {
+            return;
+        }
+        document.render(new Runnable() {
+            @Override
+            public void run() {
+                PositionsBag newPositions = getCurrentBlockPositions(document);
+                synchronized (CaretBasedBlockHighlighting.this) {
+                    if (newPositions != null) {
+                        selectionsBag.setHighlights(newPositions);
+                    } else { // newBlock is null => selection removed
+                        selectionsBag.clear();
+                    }
                 }
             }
-        } finally {
-            ((AbstractDocument) component.getDocument()).readUnlock();
-        }
+        });
     }
     
     protected final AttributeSet getAttribs() {
@@ -247,6 +294,14 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
         }
     }
     
+    /**
+     * Whether the offset lies in the document. A caret may briefly report an offset
+     * outside of it, e.g. while the component's document is being replaced.
+     */
+    private static boolean isValidOffset(Document document, int offset) {
+        return offset >= 0 && offset <= document.getLength();
+    }
+
     private static String positionToString(Position p) {
         return p == null ? "null" : p.toString(); //NOI18N
     }
@@ -274,6 +329,9 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
                     List<CaretInfo> carets = editorCaret.getCarets();
                     for (CaretInfo c : carets) {
                         int caretOffset = c.getDot();
+                        if (!isValidOffset(document, caretOffset)) {
+                            continue;
+                        }
                         try {
                             int startOffset = DocUtils.getRowStart(document, caretOffset, 0);
                             int endOffset = DocUtils.getRowEnd(document, caretOffset);
@@ -288,6 +346,9 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
                     }
                 } else {
                     int caretOffset = caret.getDot();
+                    if (!isValidOffset(document, caretOffset)) {
+                        return selections;
+                    }
                     try {
                         int startOffset = DocUtils.getRowStart(document, caretOffset, 0);
                         int endOffset = DocUtils.getRowEnd(document, caretOffset);
@@ -330,36 +391,37 @@ public abstract class CaretBasedBlockHighlighting implements HighlightsContainer
                 if(caret instanceof EditorCaret) {
                     EditorCaret editorCaret = (EditorCaret) caret;
                     for (CaretInfo caretInfo : editorCaret.getCarets()) {
-                        int caretOffset = caretInfo.getDot();
-                        int markOffset = caretInfo.getMark();
-
-                        if (caretOffset != markOffset) {
-                            try {
-                                Position start = document.createPosition(Math.min(caretOffset, markOffset));
-                                Position end = document.createPosition(Math.max(caretOffset, markOffset));
-                                selections.addHighlight(start, end, getAttribs());
-                            } catch (BadLocationException e) {
-                                LOG.log(Level.WARNING, e.getMessage(), e);
-                            }
-                        }
+                        addSelection(document, selections, caretInfo.getDot(), caretInfo.getMark());
                     }
                 } else {
-                    int caretOffset = caret.getDot();
-                    int markOffset = caret.getMark();
-
-                    if (caretOffset != markOffset) {
-                        try {
-                            Position start = document.createPosition(Math.min(caretOffset, markOffset));
-                            Position end = document.createPosition(Math.max(caretOffset, markOffset));
-                            selections.addHighlight(start, end, getAttribs());
-                        } catch (BadLocationException e) {
-                            LOG.log(Level.WARNING, e.getMessage(), e);
-                        }
-                    }
+                    addSelection(document, selections, caret.getDot(), caret.getMark());
                 }
             }
             
             return selections;
+        }
+
+        /**
+         * Adds the selection between dot and mark, clamped to the document bounds
+         * since a caret may briefly report offsets outside of the document.
+         */
+        private void addSelection(Document document, PositionsBag selections, int dot, int mark) {
+            int docLength = document.getLength();
+            int startOffset = clampOffset(Math.min(dot, mark), docLength);
+            int endOffset = clampOffset(Math.max(dot, mark), docLength);
+            if (startOffset < endOffset) {
+                try {
+                    Position start = document.createPosition(startOffset);
+                    Position end = document.createPosition(endOffset);
+                    selections.addHighlight(start, end, getAttribs());
+                } catch (BadLocationException e) {
+                    LOG.log(Level.WARNING, e.getMessage(), e);
+                }
+            }
+        }
+
+        private static int clampOffset(int offset, int docLength) {
+            return Math.max(0, Math.min(offset, docLength));
         }
 
         @Override
